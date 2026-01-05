@@ -10,7 +10,7 @@ use std::collections::HashMap;
 const MIN_PHRASE_LENGTH: usize = 6;
 
 /// Minimum occurrences to consider for dictionary hoisting.
-const MIN_OCCURRENCES: usize = 3;
+const MIN_OCCURRENCES: usize = 2;
 
 /// Semantic deduplication dictionary.
 ///
@@ -119,7 +119,9 @@ impl Dictionary {
         for (var, phrase) in entries {
             header.push_str(var);
             header.push_str("=\"");
-            header.push_str(phrase);
+            // Escape quotes inside the phrase
+            let escaped = phrase.replace('\\', "\\\\").replace('"', "\\\"");
+            header.push_str(&escaped);
             header.push_str("\"\n");
         }
         header.push('\n');

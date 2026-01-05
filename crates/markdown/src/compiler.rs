@@ -180,6 +180,10 @@ impl DxMarkdown {
                 if let Event::End(tag) = &event {
                     if tag == end_tag {
                         skip_until_end = None;
+                        // Reset the corresponding flag
+                        if *tag == TagEnd::Image {
+                            in_image = false;
+                        }
                     }
                 }
                 continue;
@@ -191,28 +195,35 @@ impl DxMarkdown {
                     let url = dest_url.to_string();
                     // Check if it's a file path (no protocol, or relative path)
                     let is_file_path = !url.contains("://") && !url.starts_with("//");
+                    // Check if it's an anchor link (starts with #)
+                    let is_anchor = url.starts_with('#');
                     
-                    if self.config.strip_urls && !is_file_path {
-                        in_link = true;
-                        link_text.clear();
+                    in_link = true;
+                    link_text.clear();
+                    
+                    if self.config.strip_urls && !is_file_path && !is_anchor {
+                        // Strip external URLs
                         current_link_url.clear();
                     } else {
-                        // Keep file paths
-                        in_link = true;
-                        link_text.clear();
+                        // Keep file paths and anchors
                         current_link_url = url;
                     }
                 }
                 Event::End(TagEnd::Link) => {
                     if in_link {
                         if !current_link_url.is_empty() {
-                            // Output link with file path preserved
-                            output.push_str(&link_text);
-                            output.push_str(" (");
-                            output.push_str(&current_link_url);
-                            output.push(')');
+                            // For anchor links, just output the text (anchor is redundant)
+                            if current_link_url.starts_with('#') {
+                                output.push_str(&link_text);
+                            } else {
+                                // Output link with URL preserved
+                                output.push_str(&link_text);
+                                output.push_str(" (");
+                                output.push_str(&current_link_url);
+                                output.push(')');
+                            }
                         } else {
-                            // Output just the link text
+                            // Output just the link text (URL was stripped)
                             output.push_str(&link_text);
                         }
                         in_link = false;
@@ -760,19 +771,75 @@ fn shorten_verbose_phrases(_text: &str) -> String {
     _text.to_string()
 }
 
+/// Strip GitHub-specific admonition markers like [!TIP], [!NOTE], [!WARNING]
+/// These are visual markers that waste tokens - LLMs understand context without them.
+fn strip_admonition_markers(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    
+    for line in text.lines() {
+        let trimmed = line.trim();
+        
+        // Skip lines that are just admonition markers
+        if trimmed == "[!TIP]" || trimmed == "[!NOTE]" || trimmed == "[!WARNING]" 
+            || trimmed == "[!IMPORTANT]" || trimmed == "[!CAUTION]" {
+            continue;
+        }
+        
+        // Remove inline admonition markers at start of line
+        let cleaned = if trimmed.starts_with("[!TIP] ") {
+            &trimmed[7..]
+        } else if trimmed.starts_with("[!NOTE] ") {
+            &trimmed[8..]
+        } else if trimmed.starts_with("[!WARNING] ") {
+            &trimmed[11..]
+        } else if trimmed.starts_with("[!IMPORTANT] ") {
+            &trimmed[13..]
+        } else if trimmed.starts_with("[!CAUTION] ") {
+            &trimmed[11..]
+        } else {
+            trimmed
+        };
+        
+        if !cleaned.is_empty() {
+            result.push_str(cleaned);
+            result.push('\n');
+        }
+    }
+    
+    result
+}
+
+/// Remove orphaned parentheses content like "(./LICENSE)" that's left over from badge stripping
+fn strip_orphan_parens(text: &str) -> String {
+    use regex::Regex;
+    
+    // Remove lines that are just parenthesized paths like "(./LICENSE)"
+    let re_orphan_path = Regex::new(r"^\s*\(\./[^)]+\)\s*$").unwrap();
+    
+    let mut result = String::new();
+    for line in text.lines() {
+        if !re_orphan_path.is_match(line) {
+            result.push_str(line);
+            result.push('\n');
+        }
+    }
+    
+    result
+}
+
 /// Post-process the output to clean up remaining issues.
 fn post_process(text: &str) -> String {
     let text = strip_ascii_art(text);
-    // Note: remove_empty_sections is disabled as it's too aggressive for some use cases
-    // let text = remove_empty_sections(&text);
     let text = clean_broken_urls_outside_code(&text);
+    let text = strip_admonition_markers(&text);
+    let text = strip_orphan_parens(&text);
     let text = collapse_multiple_newlines(&text);
     let text = shorten_verbose_phrases(&text);
     
     // Final cleanup: remove unnecessary spaces and newlines
     let mut result = String::with_capacity(text.len());
     let mut prev_was_newline = false;
-    let mut prev_was_space = false;
+    let mut _prev_was_space = false;
     let mut in_code_block = false;
     
     for line in text.lines() {
@@ -788,7 +855,7 @@ fn post_process(text: &str) -> String {
             result.push_str(line.trim_end());
             result.push('\n');
             prev_was_newline = true;
-            prev_was_space = false;
+            _prev_was_space = false;
             continue;
         }
         
@@ -805,7 +872,7 @@ fn post_process(text: &str) -> String {
         result.push_str(trimmed);
         result.push('\n');
         prev_was_newline = true;
-        prev_was_space = false;
+        _prev_was_space = false;
     }
     
     result.trim().to_string()

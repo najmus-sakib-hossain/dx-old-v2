@@ -24,15 +24,21 @@ pub fn minify_code(code: &str, language: &str) -> String {
         "html" | "htm" | "xml" => minify_html(code),
         "yaml" | "yml" => minify_yaml(code),
         "toml" => minify_toml(code),
-        // For markdown code blocks - strip URLs and tables but preserve content
-        "markdown" | "md" => strip_markdown_overhead(code),
+        "bash" | "sh" | "shell" | "zsh" => minify_bash(code),
+        // For markdown code blocks - preserve content as-is (including URLs)
+        // These are examples/documentation that should not be modified
+        "markdown" | "md" => code.to_string(),
         // Don't minify plain text or unknown formats
         "text" | "txt" | "plain" | "" => code.to_string(),
         _ => strip_comments_generic(code),
     };
     
-    // Strip https:// from all URLs in all code blocks
-    strip_url_protocols(&minified)
+    // Strip https:// from URLs in code blocks (except markdown which should preserve examples)
+    if language.to_lowercase() != "markdown" && language.to_lowercase() != "md" {
+        strip_url_protocols(&minified)
+    } else {
+        minified
+    }
 }
 
 /// Strip https:// and http:// from URLs - they're redundant.
@@ -65,7 +71,7 @@ fn strip_url_protocols(code: &str) -> String {
 }
 
 /// Strip markdown overhead from markdown code blocks.
-/// Removes tables (keeping only the data), badges, and other visual elements.
+/// Removes tables (keeping only the data) but preserves other content including badges.
 fn strip_markdown_overhead(code: &str) -> String {
     let mut result = String::new();
     let mut in_table = false;
@@ -79,10 +85,8 @@ fn strip_markdown_overhead(code: &str) -> String {
             continue;
         }
         
-        // Skip badge lines ([![...](...)
-        if trimmed.starts_with("[![") {
-            continue;
-        }
+        // Don't skip badge lines - preserve them in code blocks
+        // (badges are only stripped from the main document, not from code examples)
         
         // Detect table start (line with |)
         if trimmed.starts_with('|') && trimmed.ends_with('|') {
@@ -203,7 +207,15 @@ fn minify_js(code: &str) -> String {
             if !prev_was_space && !result.is_empty() {
                 // Check if we need a space (between identifiers/keywords)
                 let last = result.chars().last().unwrap_or(' ');
-                if needs_space_after(last) {
+                // Look ahead to see what the next non-whitespace char is
+                let mut j = i + 1;
+                while j < len && chars[j].is_whitespace() {
+                    j += 1;
+                }
+                let next_char = chars.get(j).copied().unwrap_or(' ');
+                
+                // Only add space if both sides need it (identifier to identifier)
+                if needs_space_after(last) && needs_space_before(next_char) {
                     result.push(' ');
                 }
             }
@@ -223,6 +235,11 @@ fn minify_js(code: &str) -> String {
 
 /// Check if a character needs a space after it to separate tokens.
 fn needs_space_after(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+/// Check if a character needs a space before it.
+fn needs_space_before(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '$'
 }
 
@@ -857,6 +874,43 @@ fn remove_toml_inline_comment(line: &str) -> String {
 
         result.push(c);
         i += 1;
+    }
+
+    result.trim_end().to_string()
+}
+
+/// Minify bash/shell code.
+/// - Removes comment-only lines (lines starting with #, except shebang)
+/// - Removes empty lines
+/// - Preserves strings
+fn minify_bash(code: &str) -> String {
+    let mut result = String::with_capacity(code.len());
+    let mut first_line = true;
+
+    for line in code.lines() {
+        let trimmed = line.trim();
+
+        // Skip empty lines
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        // Keep shebang on first line
+        if first_line && trimmed.starts_with("#!") {
+            result.push_str(trimmed);
+            result.push('\n');
+            first_line = false;
+            continue;
+        }
+        first_line = false;
+
+        // Skip comment-only lines
+        if trimmed.starts_with('#') {
+            continue;
+        }
+
+        result.push_str(trimmed);
+        result.push('\n');
     }
 
     result.trim_end().to_string()
