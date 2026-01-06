@@ -18,6 +18,9 @@ mod no_var;
 mod no_with;
 mod prefer_const;
 
+#[cfg(test)]
+mod tests;
+
 pub use eqeqeq::Eqeqeq;
 pub use no_alert::NoAlert;
 pub use no_console::NoConsole;

@@ -9,12 +9,10 @@
 
 use proptest::prelude::*;
 
-// Import error types
-use dx_js_runtime::error::{JsErrorType, JsException};
-
-// Import exception handling functions from the main crate
+// Import error types and exception handling functions from the main crate
 use dx_js_runtime::{
     get_structured_exception, set_structured_exception, clear_structured_exception,
+    JsErrorType, JsException,
 };
 
 // ============================================================================
