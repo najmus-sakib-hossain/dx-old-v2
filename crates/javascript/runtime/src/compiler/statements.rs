@@ -686,6 +686,10 @@ impl StatementLowerer {
     }
 
     fn lower_for_statement(&mut self, for_stmt: &ForStatement) -> DxResult<Option<LocalId>> {
+        self.lower_for_statement_with_label(for_stmt, None)
+    }
+
+    fn lower_for_statement_with_label(&mut self, for_stmt: &ForStatement, label: Option<&str>) -> DxResult<Option<LocalId>> {
         // for (init; test; update) body
 
         // Lower init
@@ -718,6 +722,11 @@ impl StatementLowerer {
         // Save loop targets for break/continue
         self.break_blocks.push(exit_block);
         self.continue_blocks.push(update_block);
+
+        // If this is a labeled loop, register the continue block for the label
+        if let Some(label_name) = label {
+            self.label_continue_blocks.insert(label_name.to_string(), update_block);
+        }
 
         // Jump to test
         self.builder.set_terminator(Terminator::Goto(test_block));
@@ -769,6 +778,10 @@ impl StatementLowerer {
     }
 
     fn lower_for_in_statement(&mut self, for_in: &ForInStatement) -> DxResult<Option<LocalId>> {
+        self.lower_for_in_statement_with_label(for_in, None)
+    }
+
+    fn lower_for_in_statement_with_label(&mut self, for_in: &ForInStatement, label: Option<&str>) -> DxResult<Option<LocalId>> {
         // for (var in obj) body
         // Iterate over enumerable property names
 
@@ -817,6 +830,11 @@ impl StatementLowerer {
         // Save loop targets for break/continue
         self.break_blocks.push(exit_block);
         self.continue_blocks.push(update_block);
+
+        // If this is a labeled loop, register the continue block for the label
+        if let Some(label_name) = label {
+            self.label_continue_blocks.insert(label_name.to_string(), update_block);
+        }
 
         // Jump to test
         self.builder.set_terminator(Terminator::Goto(test_block));
@@ -901,6 +919,10 @@ impl StatementLowerer {
     }
 
     fn lower_for_of_statement(&mut self, for_of: &ForOfStatement) -> DxResult<Option<LocalId>> {
+        self.lower_for_of_statement_with_label(for_of, None)
+    }
+
+    fn lower_for_of_statement_with_label(&mut self, for_of: &ForOfStatement, label: Option<&str>) -> DxResult<Option<LocalId>> {
         // for (var of iterable) body
         // Iterate over iterable values
 
@@ -939,6 +961,11 @@ impl StatementLowerer {
         // Save loop targets for break/continue
         self.break_blocks.push(exit_block);
         self.continue_blocks.push(update_block);
+
+        // If this is a labeled loop, register the continue block for the label
+        if let Some(label_name) = label {
+            self.label_continue_blocks.insert(label_name.to_string(), update_block);
+        }
 
         // Jump to test
         self.builder.set_terminator(Terminator::Goto(test_block));
@@ -1020,6 +1047,10 @@ impl StatementLowerer {
     }
 
     fn lower_while_statement(&mut self, while_stmt: &WhileStatement) -> DxResult<Option<LocalId>> {
+        self.lower_while_statement_with_label(while_stmt, None)
+    }
+
+    fn lower_while_statement_with_label(&mut self, while_stmt: &WhileStatement, label: Option<&str>) -> DxResult<Option<LocalId>> {
         // while (test) body
 
         let test_block = self.builder.new_block();
@@ -1029,6 +1060,11 @@ impl StatementLowerer {
         // Save loop targets
         self.break_blocks.push(exit_block);
         self.continue_blocks.push(test_block);
+
+        // If this is a labeled loop, register the continue block for the label
+        if let Some(label_name) = label {
+            self.label_continue_blocks.insert(label_name.to_string(), test_block);
+        }
 
         // Jump to test
         self.builder.set_terminator(Terminator::Goto(test_block));
@@ -1067,6 +1103,14 @@ impl StatementLowerer {
         &mut self,
         do_while: &DoWhileStatement,
     ) -> DxResult<Option<LocalId>> {
+        self.lower_do_while_statement_with_label(do_while, None)
+    }
+
+    fn lower_do_while_statement_with_label(
+        &mut self,
+        do_while: &DoWhileStatement,
+        label: Option<&str>,
+    ) -> DxResult<Option<LocalId>> {
         // do body while (test)
 
         let body_block = self.builder.new_block();
@@ -1076,6 +1120,11 @@ impl StatementLowerer {
         // Save loop targets
         self.break_blocks.push(exit_block);
         self.continue_blocks.push(test_block);
+
+        // If this is a labeled loop, register the continue block for the label
+        if let Some(label_name) = label {
+            self.label_continue_blocks.insert(label_name.to_string(), test_block);
+        }
 
         // Jump to body (execute at least once)
         self.builder.set_terminator(Terminator::Goto(body_block));
@@ -1256,11 +1305,28 @@ impl StatementLowerer {
         let exit_block = self.builder.new_block();
         self.label_break_blocks.insert(label.clone(), exit_block);
 
-        // If the body is a loop, we need to set up continue target too
-        // For now, we'll handle this in the loop lowering
+        // Check if the body is a loop statement - if so, we need to set up continue target
+        // The continue target will be set by the loop lowering functions
+        let is_loop = matches!(
+            &labeled.body,
+            Statement::ForStatement(_)
+                | Statement::ForInStatement(_)
+                | Statement::ForOfStatement(_)
+                | Statement::WhileStatement(_)
+                | Statement::DoWhileStatement(_)
+        );
 
-        // Lower the body
-        let result = self.lower_statement(&labeled.body)?;
+        // For loops, we'll create a placeholder continue block that will be updated
+        // by the loop lowering. For non-loops, continue is not valid.
+        if is_loop {
+            // The actual continue block will be set by the loop lowering
+            // We need to pass the label to the loop so it can register its continue block
+            // For now, we'll use a different approach: check if we're in a labeled context
+            // and register the continue block from within the loop lowering
+        }
+
+        // Lower the body - loop lowering will check for active labels and register continue blocks
+        let result = self.lower_labeled_loop_body(&labeled.body, &label)?;
 
         // Jump to exit block if we haven't already terminated
         self.builder.set_terminator(Terminator::Goto(exit_block));
@@ -1272,6 +1338,20 @@ impl StatementLowerer {
         self.label_continue_blocks.remove(&label);
 
         Ok(result)
+    }
+
+    /// Lower a statement that may be a loop inside a labeled statement
+    /// This allows us to register the continue block for labeled loops
+    fn lower_labeled_loop_body(&mut self, stmt: &Statement, label: &str) -> DxResult<Option<LocalId>> {
+        match stmt {
+            Statement::ForStatement(for_stmt) => self.lower_for_statement_with_label(for_stmt, Some(label)),
+            Statement::ForInStatement(for_in) => self.lower_for_in_statement_with_label(for_in, Some(label)),
+            Statement::ForOfStatement(for_of) => self.lower_for_of_statement_with_label(for_of, Some(label)),
+            Statement::WhileStatement(while_stmt) => self.lower_while_statement_with_label(while_stmt, Some(label)),
+            Statement::DoWhileStatement(do_while) => self.lower_do_while_statement_with_label(do_while, Some(label)),
+            // For non-loop statements, just lower normally
+            _ => self.lower_statement(stmt),
+        }
     }
 
     pub fn finish(self) -> FunctionBuilder {

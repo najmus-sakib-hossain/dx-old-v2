@@ -1939,8 +1939,58 @@ extern "C" fn builtin_create_async_function(function_id: f64, captured_count: f6
     id as f64
 }
 
+/// Tag constants for null/undefined checks (from tagged.rs)
+const TAG_NULL_BITS: u64 = 0xFFFB_0000_0000_0000;
+const TAG_UNDEFINED_BITS: u64 = 0xFFFC_0000_0000_0000;
+
+/// Check if an f64 value represents JavaScript null
+#[inline]
+fn is_null_value(value: f64) -> bool {
+    value.to_bits() == TAG_NULL_BITS
+}
+
+/// Check if an f64 value represents JavaScript undefined
+#[inline]
+fn is_undefined_value(value: f64) -> bool {
+    value.to_bits() == TAG_UNDEFINED_BITS
+}
+
+/// Check if an f64 value represents JavaScript null or undefined (nullish)
+#[inline]
+fn is_nullish_value(value: f64) -> bool {
+    is_null_value(value) || is_undefined_value(value)
+}
+
+/// Get the type name for an f64 value (for error messages)
+fn get_type_name(value: f64) -> &'static str {
+    if is_null_value(value) {
+        "null"
+    } else if is_undefined_value(value) {
+        "undefined"
+    } else if value.is_nan() {
+        "NaN"
+    } else if is_bigint_id(value) {
+        "bigint"
+    } else if is_string_id(value) {
+        "string"
+    } else {
+        "number"
+    }
+}
+
 // Property access runtime functions
 extern "C" fn builtin_get_property(object_id: f64, offset: f64) -> f64 {
+    // Check for null/undefined property access - throw TypeError
+    // Requirements: 2.4, 14.1, 14.2
+    if is_nullish_value(object_id) {
+        let type_name = get_type_name(object_id);
+        throw_type_error(format!(
+            "Cannot read properties of {} (reading property at offset {})",
+            type_name, offset as u64
+        ));
+        return f64::NAN;
+    }
+    
     let heap = get_runtime_heap_lock().lock().unwrap();
     let id = object_id as u64;
 
@@ -1961,6 +2011,17 @@ extern "C" fn builtin_get_property(object_id: f64, offset: f64) -> f64 {
 }
 
 extern "C" fn builtin_set_property(object_id: f64, offset: f64, value: f64) -> f64 {
+    // Check for null/undefined property access - throw TypeError
+    // Requirements: 2.4, 14.1, 14.2
+    if is_nullish_value(object_id) {
+        let type_name = get_type_name(object_id);
+        throw_type_error(format!(
+            "Cannot set properties of {} (setting property at offset {})",
+            type_name, offset as u64
+        ));
+        return f64::NAN;
+    }
+    
     let mut heap = get_runtime_heap_lock().lock().unwrap();
     let id = object_id as u64;
 
@@ -1990,6 +2051,17 @@ extern "C" fn builtin_set_property(object_id: f64, offset: f64, value: f64) -> f
 }
 
 extern "C" fn builtin_get_property_dynamic(object_id: f64, key_hash: f64) -> f64 {
+    // Check for null/undefined property access - throw TypeError
+    // Requirements: 2.4, 14.1, 14.2
+    if is_nullish_value(object_id) {
+        let type_name = get_type_name(object_id);
+        throw_type_error(format!(
+            "Cannot read properties of {} (reading property with hash {})",
+            type_name, key_hash as u64
+        ));
+        return f64::NAN;
+    }
+    
     // Check if this is a BigInt value - BigInts have special method handling
     if is_bigint_id(object_id) {
         // BigInt methods are handled specially
@@ -2051,6 +2123,17 @@ fn decode_bigint_method_id(value: f64) -> u64 {
 }
 
 extern "C" fn builtin_set_property_dynamic(object_id: f64, key_hash: f64, value: f64) -> f64 {
+    // Check for null/undefined property access - throw TypeError
+    // Requirements: 2.4, 14.1, 14.2
+    if is_nullish_value(object_id) {
+        let type_name = get_type_name(object_id);
+        throw_type_error(format!(
+            "Cannot set properties of {} (setting property with hash {})",
+            type_name, key_hash as u64
+        ));
+        return f64::NAN;
+    }
+    
     let mut heap = get_runtime_heap_lock().lock().unwrap();
     let id = object_id as u64;
 

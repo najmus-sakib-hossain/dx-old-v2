@@ -331,7 +331,10 @@ impl PluginLoader {
     pub fn load(&mut self, name: &str) -> Result<&LoadedPlugin, PluginError> {
         // Check if already loaded
         if self.plugins.contains_key(name) {
-            return Ok(self.plugins.get(name).unwrap());
+            // SAFETY: We just checked that the key exists
+            return self.plugins.get(name).ok_or_else(|| {
+                PluginError::LoadFailed("Plugin was removed during load".to_string())
+            });
         }
 
         // Find plugin in search paths
@@ -414,8 +417,11 @@ impl PluginLoader {
                 let mut loaded = LoadedPlugin::new(plugin);
                 loaded.source_path = Some(lib_path);
 
-                self.plugins.insert(meta.name.clone(), loaded);
-                Ok(self.plugins.get(&meta.name).unwrap())
+                let plugin_name = meta.name.clone();
+                self.plugins.insert(plugin_name.clone(), loaded);
+                self.plugins.get(&plugin_name).ok_or_else(|| {
+                    PluginError::LoadFailed("Failed to retrieve loaded plugin".to_string())
+                })
             }
         }
 
@@ -452,8 +458,11 @@ impl PluginLoader {
             let mut loaded = LoadedPlugin::new(Arc::new(plugin));
             loaded.source_path = Some(wasm_path);
 
-            self.plugins.insert(meta.name.clone(), loaded);
-            Ok(self.plugins.get(&meta.name).unwrap())
+            let plugin_name = meta.name.clone();
+            self.plugins.insert(plugin_name.clone(), loaded);
+            self.plugins.get(&plugin_name).ok_or_else(|| {
+                PluginError::LoadFailed("Failed to retrieve loaded plugin".to_string())
+            })
         }
 
         #[cfg(not(feature = "wasm-plugins"))]
@@ -471,8 +480,11 @@ impl PluginLoader {
                  Rebuild dx-check with --features wasm-plugins".to_string()
             );
 
-            self.plugins.insert(meta.name.clone(), loaded);
-            Ok(self.plugins.get(&meta.name).unwrap())
+            let plugin_name = meta.name.clone();
+            self.plugins.insert(plugin_name.clone(), loaded);
+            self.plugins.get(&plugin_name).ok_or_else(|| {
+                PluginError::LoadFailed("Failed to retrieve loaded plugin".to_string())
+            })
         }
     }
 
@@ -493,8 +505,11 @@ impl PluginLoader {
              Use WASM or native plugins instead.".to_string()
         );
 
-        self.plugins.insert(meta.name.clone(), loaded);
-        Ok(self.plugins.get(&meta.name).unwrap())
+        let plugin_name = meta.name.clone();
+        self.plugins.insert(plugin_name.clone(), loaded);
+        self.plugins.get(&plugin_name).ok_or_else(|| {
+            PluginError::LoadFailed("Failed to retrieve loaded plugin".to_string())
+        })
     }
 
     /// Register a built-in plugin

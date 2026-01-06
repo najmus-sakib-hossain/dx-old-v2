@@ -66,14 +66,17 @@ pub mod cache;
 pub mod ci;
 pub mod cli;
 pub mod cloud;
+pub mod commands;
 pub mod config;
 pub mod diagnostics;
 pub mod engine;
 pub mod fix;
+pub mod incremental;
 pub mod languages;
 #[cfg(feature = "lsp")]
 pub mod lsp;
 pub mod marketplace;
+pub mod memory;
 pub mod multi_lang;
 pub mod plugin;
 pub mod project;
@@ -99,9 +102,11 @@ pub use diagnostics::{
 };
 pub use engine::{CheckResult, Checker};
 pub use fix::FixEngine;
+pub use incremental::{FileChangeStatus, IncrementalChecker, IncrementalStats};
 #[cfg(feature = "lsp")]
 pub use lsp::{start_lsp_server, DxCheckLanguageServer, LspConfig};
 pub use marketplace::{RegistryClient, RegistryConfig};
+pub use memory::{format_bytes, MemoryBudget, MemoryStats, PathInterner, StringInterner};
 pub use multi_lang::{MultiLangProcessor, MultiLangResult};
 pub use plugin::{Plugin, PluginLoader, PluginMeta};
 pub use project::ProjectProfile;

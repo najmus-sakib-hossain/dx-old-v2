@@ -28,10 +28,10 @@ indicatif = "0.17"                                         # Loading bars
 regex = "1.10"
 
 # OXC Parser (optional - fastest JS/TS parser)
-oxc_parser = { version = "0.49", optional = true }
-oxc_allocator = { version = "0.49", optional = true }
-oxc_ast = { version = "0.49", optional = true }
-oxc_span = { version = "0.49", optional = true }
+oxc_parser = { workspace = true, optional = true }
+oxc_allocator = { workspace = true, optional = true }
+oxc_ast = { workspace = true, optional = true }
+oxc_span = { workspace = true, optional = true }
 
 # Serialization
 serde = { version = "1.0", features = ["derive"] }

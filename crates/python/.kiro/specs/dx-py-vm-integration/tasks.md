@@ -12,53 +12,53 @@ This implementation plan wires together the existing DX-Py components into a ful
   - Update Display/Debug implementations
   - _Requirements: 1.1, 3.1, 4.1_
 
-- [-] 2. Implement PyCell for closures
-  - [-] 2.1 Create PyCell struct with RefCell<PyValue>
+- [x] 2. Implement PyCell for closures
+  - [x] 2.1 Create PyCell struct with RefCell<PyValue>
     - Implement new(), get(), set() methods
     - Add to dx-py-core/src/lib.rs exports
     - _Requirements: 2.1, 2.2, 2.3_
-  - [ ] 2.2 Write property test for cell value preservation
+  - [x] 2.2 Write property test for cell value preservation
     - **Property 2: Closure Cell Preservation**
     - **Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5**
 
-- [ ] 3. Implement MAKE_FUNCTION opcode handler
-  - [ ] 3.1 Add MAKE_FUNCTION handler to dispatch.rs
+- [x] 3. Implement MAKE_FUNCTION opcode handler
+  - [x] 3.1 Add MAKE_FUNCTION handler to dispatch.rs
     - Pop Code object and qualname from stack
     - Create PyFunction with correct CodeRef
     - Handle flags for defaults (0x01), closure (0x08), annotations (0x04)
     - Push PyFunction onto stack
     - _Requirements: 1.1_
-  - [ ] 3.2 Add MakeClosure opcode (0x74) to opcodes.rs
+  - [x] 3.2 Add MakeClosure opcode (0x74) to opcodes.rs
     - Similar to MAKE_FUNCTION but with closure cells
     - _Requirements: 2.1_
-  - [ ] 3.3 Write property test for function creation
+  - [x] 3.3 Write property test for function creation
     - **Property 1: Function Definition Round-Trip**
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 1.6**
 
-- [ ] 4. Enhance CALL opcode for user-defined functions
-  - [ ] 4.1 Modify CALL handler in dispatch.rs
+- [x] 4. Enhance CALL opcode for user-defined functions
+  - [x] 4.1 Modify CALL handler in dispatch.rs
     - Check if callable is PyValue::Function
     - Create new frame with bound arguments
     - Execute function bytecode recursively
     - Return result to caller's stack
     - _Requirements: 1.2, 1.3, 1.4_
-  - [ ] 4.2 Implement argument binding logic
+  - [x] 4.2 Implement argument binding logic
     - Handle positional arguments
     - Handle default values
     - Handle *args and **kwargs
     - _Requirements: 1.4, 1.5_
-  - [ ] 4.3 Write unit tests for argument binding edge cases
+  - [x] 4.3 Write unit tests for argument binding edge cases
     - Test missing required args
     - Test too many positional args
     - Test default value usage
     - _Requirements: 1.4, 1.5_
 
-- [ ] 5. Checkpoint - Verify basic functions work
+- [x] 5. Checkpoint - Verify basic functions work
   - Test: `def add(a, b): return a + b; print(add(1, 2))`
   - Test: `def greet(name="World"): return "Hello " + name; print(greet())`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Implement closure support (LOAD_DEREF, STORE_DEREF)
+- [-] 6. Implement closure support (LOAD_DEREF, STORE_DEREF)
   - [ ] 6.1 Add LOAD_DEREF handler
     - Load value from cell at specified index
     - _Requirements: 2.2_

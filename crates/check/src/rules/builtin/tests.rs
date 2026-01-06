@@ -129,7 +129,7 @@ fn test_no_empty_with_allow_catch() {
 fn test_no_alert_meta() {
     let rule = NoAlert;
     assert_eq!(rule.meta().name, "no-alert");
-    assert_eq!(rule.meta().category, crate::rules::Category::Security);
+    assert_eq!(rule.meta().category, crate::rules::Category::Suspicious);
 }
 
 // ============================================================================
@@ -212,7 +212,7 @@ fn test_no_var_meta() {
 fn test_no_with_meta() {
     let rule = NoWith::default();
     assert_eq!(rule.meta().name, "no-with");
-    assert_eq!(rule.meta().category, crate::rules::Category::Security);
+    assert_eq!(rule.meta().category, crate::rules::Category::Suspicious);
 }
 
 // ============================================================================
@@ -236,7 +236,7 @@ fn test_eqeqeq_meta() {
     let rule = Eqeqeq::default();
     assert_eq!(rule.meta().name, "eqeqeq");
     assert!(rule.meta().fixable);
-    assert_eq!(rule.meta().category, crate::rules::Category::Style);
+    assert_eq!(rule.meta().category, crate::rules::Category::Suspicious);
 }
 
 // ============================================================================
@@ -247,7 +247,7 @@ fn test_eqeqeq_meta() {
 fn test_no_unused_vars_meta() {
     let rule = NoUnusedVars::default();
     assert_eq!(rule.meta().name, "no-unused-vars");
-    assert_eq!(rule.meta().category, crate::rules::Category::Suspicious);
+    assert_eq!(rule.meta().category, crate::rules::Category::Correctness);
 }
 
 // ============================================================================

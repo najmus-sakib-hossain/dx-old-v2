@@ -122,6 +122,10 @@ proptest = "1.4"
 name = "lint_benchmark"
 harness = false
 
+[[bench]]
+name = "regression_benchmark"
+harness = false
+
 [features]
 default = ["simd", "compression"]
 simd = []

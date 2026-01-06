@@ -39,7 +39,7 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Run MIRI on unsafe code blocks
   - Ask the user if questions arise
 
-- [-] 3. Error Handling and Exception System
+- [x] 3. Error Handling and Exception System
   - [x] 3.1 Implement proper exception types
     - Create `JsErrorType` enum with TypeError, ReferenceError, SyntaxError, RangeError
     - Modify `runtime/src/error.rs`
@@ -59,37 +59,37 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - [x] 3.5 Write property test for error propagation
     - **Property 8: Error Propagation (No Silent NaN)**
     - **Validates: Requirements 2.3**
-  - [ ] 3.6 Implement null/undefined property access TypeError
+  - [x] 3.6 Implement null/undefined property access TypeError
     - Add null/undefined check in `builtin_get_property_dynamic`
     - Throw TypeError with descriptive message
     - _Requirements: 2.4, 14.1, 14.2_
-  - [ ] 3.7 Write property test for null/undefined property access
+  - [x] 3.7 Write property test for null/undefined property access
     - **Property 9: Null/Undefined Property Access**
     - **Validates: Requirements 2.4, 14.1, 14.2**
-  - [ ] 3.8 Implement BigInt division by zero RangeError
+  - [x] 3.8 Implement BigInt division by zero RangeError
     - Check for zero divisor in `builtin_bigint_div` and `builtin_bigint_mod`
     - Throw RangeError instead of returning NaN
     - _Requirements: 2.6_
 
-- [ ] 4. Checkpoint - Error Handling
+- [x] 4. Checkpoint - Error Handling
   - Ensure all error handling tests pass
   - Verify stack traces contain source locations
   - Ask the user if questions arise
 
-- [ ] 5. Loop and Control Flow Completeness
-  - [ ] 5.1 Verify loop variable updates with Cranelift Variable system
+- [-] 5. Loop and Control Flow Completeness
+  - [x] 5.1 Verify loop variable updates with Cranelift Variable system
     - Ensure `def_var`/`use_var` pattern is used consistently
     - Test i++, i--, i+=n patterns
     - _Requirements: 3.1, 3.2_
-  - [ ] 5.2 Write property test for loop variable correctness
+  - [x] 5.2 Write property test for loop variable correctness
     - **Property 10: Loop Variable Correctness**
     - **Validates: Requirements 3.1, 3.2, 3.3**
-  - [ ] 5.3 Implement labeled break/continue
+  - [x] 5.3 Implement labeled break/continue
     - Track label stack during MIR lowering
     - Generate correct jump targets for labeled statements
     - Modify `runtime/src/compiler/statements.rs`
     - _Requirements: 3.6_
-  - [ ] 5.4 Write property test for break/continue targeting
+  - [-] 5.4 Write property test for break/continue targeting
     - **Property 11: Break/Continue Targeting**
     - **Validates: Requirements 3.4, 3.5, 3.6**
   - [ ] 5.5 Verify phi node handling in conditionals

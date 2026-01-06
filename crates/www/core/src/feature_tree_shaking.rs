@@ -4,10 +4,193 @@
 //! When a feature is disabled in the configuration, all related code
 //! is excluded from the production build.
 //!
-//! **Validates: Requirements 10.2**
+//! Also provides symbol-level tree-shaking for dead code elimination.
+//!
+//! **Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5, 10.2**
 
 use crate::www_config::{FeaturesConfig, VALID_FEATURE_NAMES};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
+
+/// Unique identifier for a symbol in the module graph
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SymbolId {
+    /// Module path
+    pub module: String,
+    /// Symbol name within the module
+    pub name: String,
+}
+
+impl SymbolId {
+    pub fn new(module: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            module: module.into(),
+            name: name.into(),
+        }
+    }
+}
+
+/// A symbol in the module graph
+#[derive(Debug, Clone)]
+pub struct Symbol {
+    pub id: SymbolId,
+    pub kind: SymbolKind,
+    pub is_exported: bool,
+    pub byte_size: usize,
+}
+
+/// Kind of symbol
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SymbolKind {
+    Function,
+    Variable,
+    Class,
+    Type,
+    Component,
+}
+
+/// Statistics from tree shaking operation
+#[derive(Debug, Clone, Default)]
+pub struct TreeShakeStats {
+    /// Number of symbols removed
+    pub symbols_removed: usize,
+    /// Estimated bytes saved
+    pub bytes_saved: usize,
+    /// Number of modules affected
+    pub modules_affected: usize,
+    /// Symbols that were removed
+    pub removed_symbols: Vec<SymbolId>,
+}
+
+/// Symbol usage graph for tree shaking
+/// 
+/// This implements graph-based dead code elimination by tracking
+/// which symbols reference which other symbols, then removing
+/// any symbols not reachable from entry points.
+#[derive(Debug, Clone, Default)]
+pub struct UsageGraph {
+    /// All symbols in the module graph
+    symbols: HashMap<SymbolId, Symbol>,
+    /// Edges: symbol -> symbols it references
+    edges: HashMap<SymbolId, HashSet<SymbolId>>,
+    /// Entry point symbols (always retained)
+    entry_points: HashSet<SymbolId>,
+}
+
+impl UsageGraph {
+    /// Create a new empty usage graph
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Add a symbol to the graph
+    pub fn add_symbol(&mut self, symbol: Symbol) {
+        self.symbols.insert(symbol.id.clone(), symbol);
+    }
+
+    /// Add a reference edge from one symbol to another
+    pub fn add_reference(&mut self, from: SymbolId, to: SymbolId) {
+        self.edges.entry(from).or_default().insert(to);
+    }
+
+    /// Mark a symbol as an entry point (will always be retained)
+    pub fn mark_entry_point(&mut self, id: SymbolId) {
+        self.entry_points.insert(id);
+    }
+
+    /// Get all symbols
+    pub fn symbols(&self) -> &HashMap<SymbolId, Symbol> {
+        &self.symbols
+    }
+
+    /// Get entry points
+    pub fn entry_points(&self) -> &HashSet<SymbolId> {
+        &self.entry_points
+    }
+
+    /// Mark reachable symbols starting from entry points using BFS
+    /// Returns the set of all reachable symbol IDs
+    pub fn mark_reachable(&self) -> HashSet<SymbolId> {
+        let mut reachable = HashSet::new();
+        let mut queue: VecDeque<SymbolId> = self.entry_points.iter().cloned().collect();
+
+        while let Some(current) = queue.pop_front() {
+            if reachable.contains(&current) {
+                continue;
+            }
+
+            reachable.insert(current.clone());
+
+            // Add all symbols referenced by current
+            if let Some(refs) = self.edges.get(&current) {
+                for referenced in refs {
+                    if !reachable.contains(referenced) {
+                        queue.push_back(referenced.clone());
+                    }
+                }
+            }
+        }
+
+        reachable
+    }
+
+    /// Remove unreachable symbols and return statistics
+    pub fn shake(&mut self) -> TreeShakeStats {
+        let reachable = self.mark_reachable();
+        let mut stats = TreeShakeStats::default();
+        let mut affected_modules = HashSet::new();
+
+        // Find symbols to remove
+        let to_remove: Vec<SymbolId> = self
+            .symbols
+            .keys()
+            .filter(|id| !reachable.contains(*id))
+            .cloned()
+            .collect();
+
+        // Remove unreachable symbols
+        for id in to_remove {
+            if let Some(symbol) = self.symbols.remove(&id) {
+                stats.symbols_removed += 1;
+                stats.bytes_saved += symbol.byte_size;
+                affected_modules.insert(symbol.id.module.clone());
+                stats.removed_symbols.push(id.clone());
+            }
+            self.edges.remove(&id);
+        }
+
+        // Clean up edges pointing to removed symbols
+        for refs in self.edges.values_mut() {
+            refs.retain(|id| self.symbols.contains_key(id));
+        }
+
+        stats.modules_affected = affected_modules.len();
+        stats
+    }
+
+    /// Get statistics without modifying the graph
+    pub fn stats(&self) -> TreeShakeStats {
+        let reachable = self.mark_reachable();
+        let mut stats = TreeShakeStats::default();
+        let mut affected_modules = HashSet::new();
+
+        for (id, symbol) in &self.symbols {
+            if !reachable.contains(id) {
+                stats.symbols_removed += 1;
+                stats.bytes_saved += symbol.byte_size;
+                affected_modules.insert(symbol.id.module.clone());
+                stats.removed_symbols.push(id.clone());
+            }
+        }
+
+        stats.modules_affected = affected_modules.len();
+        stats
+    }
+
+    /// Check if a symbol is reachable from entry points
+    pub fn is_reachable(&self, id: &SymbolId) -> bool {
+        self.mark_reachable().contains(id)
+    }
+}
 
 /// Feature module mappings - maps feature names to their module paths
 pub const FEATURE_MODULES: &[(&str, &[&str])] = &[
@@ -830,6 +1013,299 @@ import { useTranslation } from 'dx/i18n';
                     analysis.disabled_but_used.iter().any(|w| &w.feature == feature),
                     "Disabled feature '{}' should be detected",
                     feature
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod usage_graph_tests {
+    use super::*;
+
+    #[test]
+    fn test_usage_graph_basic() {
+        let mut graph = UsageGraph::new();
+
+        // Add symbols
+        graph.add_symbol(Symbol {
+            id: SymbolId::new("main", "App"),
+            kind: SymbolKind::Component,
+            is_exported: true,
+            byte_size: 100,
+        });
+        graph.add_symbol(Symbol {
+            id: SymbolId::new("main", "helper"),
+            kind: SymbolKind::Function,
+            is_exported: false,
+            byte_size: 50,
+        });
+        graph.add_symbol(Symbol {
+            id: SymbolId::new("main", "unused"),
+            kind: SymbolKind::Function,
+            is_exported: false,
+            byte_size: 30,
+        });
+
+        // App references helper
+        graph.add_reference(
+            SymbolId::new("main", "App"),
+            SymbolId::new("main", "helper"),
+        );
+
+        // Mark App as entry point
+        graph.mark_entry_point(SymbolId::new("main", "App"));
+
+        // Check reachability
+        let reachable = graph.mark_reachable();
+        assert!(reachable.contains(&SymbolId::new("main", "App")));
+        assert!(reachable.contains(&SymbolId::new("main", "helper")));
+        assert!(!reachable.contains(&SymbolId::new("main", "unused")));
+
+        // Shake and verify stats
+        let stats = graph.shake();
+        assert_eq!(stats.symbols_removed, 1);
+        assert_eq!(stats.bytes_saved, 30);
+        assert_eq!(stats.modules_affected, 1);
+    }
+
+    #[test]
+    fn test_usage_graph_transitive() {
+        let mut graph = UsageGraph::new();
+
+        // A -> B -> C chain
+        graph.add_symbol(Symbol {
+            id: SymbolId::new("mod", "A"),
+            kind: SymbolKind::Function,
+            is_exported: true,
+            byte_size: 10,
+        });
+        graph.add_symbol(Symbol {
+            id: SymbolId::new("mod", "B"),
+            kind: SymbolKind::Function,
+            is_exported: false,
+            byte_size: 20,
+        });
+        graph.add_symbol(Symbol {
+            id: SymbolId::new("mod", "C"),
+            kind: SymbolKind::Function,
+            is_exported: false,
+            byte_size: 30,
+        });
+
+        graph.add_reference(SymbolId::new("mod", "A"), SymbolId::new("mod", "B"));
+        graph.add_reference(SymbolId::new("mod", "B"), SymbolId::new("mod", "C"));
+        graph.mark_entry_point(SymbolId::new("mod", "A"));
+
+        let reachable = graph.mark_reachable();
+        assert_eq!(reachable.len(), 3);
+    }
+
+    #[test]
+    fn test_usage_graph_empty() {
+        let graph = UsageGraph::new();
+        let reachable = graph.mark_reachable();
+        assert!(reachable.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod usage_graph_property_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// Generate a random symbol ID
+    fn arbitrary_symbol_id() -> impl Strategy<Value = SymbolId> {
+        ("[a-z]{1,5}", "[A-Za-z]{1,8}")
+            .prop_map(|(module, name)| SymbolId::new(module, name))
+    }
+
+    /// Generate a random symbol
+    fn arbitrary_symbol() -> impl Strategy<Value = Symbol> {
+        (
+            arbitrary_symbol_id(),
+            prop_oneof![
+                Just(SymbolKind::Function),
+                Just(SymbolKind::Variable),
+                Just(SymbolKind::Component),
+            ],
+            any::<bool>(),
+            1usize..1000,
+        )
+            .prop_map(|(id, kind, is_exported, byte_size)| Symbol {
+                id,
+                kind,
+                is_exported,
+                byte_size,
+            })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 3: Tree Shaking Reachability Preservation
+        /// For any module graph with defined entry points, tree shaking SHALL preserve
+        /// all symbols that are transitively reachable from entry points.
+        /// Validates: Requirements 2.1, 2.2, 2.3, 2.5
+        #[test]
+        fn prop_reachability_preservation(
+            symbols in prop::collection::vec(arbitrary_symbol(), 1..10),
+            entry_idx in 0usize..10,
+        ) {
+            let mut graph = UsageGraph::new();
+
+            // Add all symbols
+            for symbol in &symbols {
+                graph.add_symbol(symbol.clone());
+            }
+
+            // Pick an entry point (if we have symbols)
+            if !symbols.is_empty() {
+                let entry_idx = entry_idx % symbols.len();
+                let entry = symbols[entry_idx].id.clone();
+                graph.mark_entry_point(entry.clone());
+
+                // Add some random edges
+                for i in 0..symbols.len().saturating_sub(1) {
+                    graph.add_reference(
+                        symbols[i].id.clone(),
+                        symbols[i + 1].id.clone(),
+                    );
+                }
+
+                // Get reachable before shaking
+                let reachable_before = graph.mark_reachable();
+
+                // Shake
+                let mut graph_clone = graph.clone();
+                graph_clone.shake();
+
+                // All reachable symbols should still exist
+                for id in &reachable_before {
+                    prop_assert!(
+                        graph_clone.symbols().contains_key(id),
+                        "Reachable symbol {:?} should be preserved",
+                        id
+                    );
+                }
+
+                // Entry point should always be preserved
+                prop_assert!(
+                    graph_clone.symbols().contains_key(&entry),
+                    "Entry point should always be preserved"
+                );
+            }
+        }
+
+        /// Property 4: Tree Shaking Statistics Accuracy
+        /// For any tree shaking operation, the reported statistics SHALL exactly match
+        /// the actual difference between input and output.
+        /// Validates: Requirements 2.4
+        #[test]
+        fn prop_statistics_accuracy(
+            symbols in prop::collection::vec(arbitrary_symbol(), 1..10),
+        ) {
+            let mut graph = UsageGraph::new();
+
+            // Add all symbols
+            let mut total_bytes = 0usize;
+            for symbol in &symbols {
+                total_bytes += symbol.byte_size;
+                graph.add_symbol(symbol.clone());
+            }
+
+            // Mark first symbol as entry if we have any
+            if !symbols.is_empty() {
+                graph.mark_entry_point(symbols[0].id.clone());
+            }
+
+            // Get stats before shaking
+            let symbols_before = graph.symbols().len();
+            let stats = graph.stats();
+
+            // Verify stats match what we expect
+            let reachable = graph.mark_reachable();
+            let expected_removed = symbols_before - reachable.len();
+
+            prop_assert_eq!(
+                stats.symbols_removed,
+                expected_removed,
+                "Symbols removed count should match"
+            );
+
+            // Verify bytes saved matches sum of removed symbol sizes
+            let expected_bytes: usize = symbols
+                .iter()
+                .filter(|s| !reachable.contains(&s.id))
+                .map(|s| s.byte_size)
+                .sum();
+
+            prop_assert_eq!(
+                stats.bytes_saved,
+                expected_bytes,
+                "Bytes saved should match sum of removed symbol sizes"
+            );
+        }
+
+        /// Property: Shaking is idempotent
+        /// Shaking twice should produce the same result as shaking once.
+        #[test]
+        fn prop_shaking_idempotent(
+            symbols in prop::collection::vec(arbitrary_symbol(), 1..10),
+        ) {
+            let mut graph = UsageGraph::new();
+
+            for symbol in &symbols {
+                graph.add_symbol(symbol.clone());
+            }
+
+            if !symbols.is_empty() {
+                graph.mark_entry_point(symbols[0].id.clone());
+            }
+
+            // First shake
+            let mut graph1 = graph.clone();
+            let stats1 = graph1.shake();
+
+            // Second shake
+            let stats2 = graph1.shake();
+
+            // Second shake should remove nothing
+            prop_assert_eq!(stats2.symbols_removed, 0);
+            prop_assert_eq!(stats2.bytes_saved, 0);
+        }
+
+        /// Property: Entry points are never removed
+        /// All entry points should remain after shaking.
+        #[test]
+        fn prop_entry_points_preserved(
+            symbols in prop::collection::vec(arbitrary_symbol(), 2..10),
+            entry_indices in prop::collection::vec(0usize..10, 1..3),
+        ) {
+            let mut graph = UsageGraph::new();
+
+            for symbol in &symbols {
+                graph.add_symbol(symbol.clone());
+            }
+
+            // Mark multiple entry points
+            let mut entries = Vec::new();
+            for idx in entry_indices {
+                let idx = idx % symbols.len();
+                let entry = symbols[idx].id.clone();
+                graph.mark_entry_point(entry.clone());
+                entries.push(entry);
+            }
+
+            // Shake
+            graph.shake();
+
+            // All entry points should still exist
+            for entry in entries {
+                prop_assert!(
+                    graph.symbols().contains_key(&entry),
+                    "Entry point {:?} should be preserved",
+                    entry
                 );
             }
         }

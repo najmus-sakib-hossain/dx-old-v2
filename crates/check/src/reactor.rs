@@ -73,89 +73,98 @@ impl LintReactor {
         let results = Arc::new(Mutex::new(Vec::new()));
 
         // Spawn workers
-        let handles: Vec<_> = workers
-            .into_iter()
-            .enumerate()
-            .map(|(worker_id, local_queue)| {
-                let injector = Arc::clone(&self.injector);
-                let stealers = stealers.clone();
-                let completed = Arc::clone(&completed);
-                let results = Arc::clone(&results);
-                let config = Arc::clone(&self.config);
-                let shutdown = Arc::clone(&self.shutdown);
+        let mut handles = Vec::with_capacity(self.num_workers);
+        for (worker_id, local_queue) in workers.into_iter().enumerate() {
+            let injector = Arc::clone(&self.injector);
+            let stealers = stealers.clone();
+            let completed = Arc::clone(&completed);
+            let results = Arc::clone(&results);
+            let config = Arc::clone(&self.config);
+            let shutdown = Arc::clone(&self.shutdown);
 
-                thread::Builder::new()
-                    .name(format!("dx-check-worker-{}", worker_id))
-                    .spawn(move || {
-                        // Create checker for this thread
-                        let checker = Checker::new((*config).clone());
+            let spawn_result = thread::Builder::new()
+                .name(format!("dx-check-worker-{}", worker_id))
+                .spawn(move || {
+                    // Create checker for this thread
+                    let checker = Checker::new((*config).clone());
 
-                        // Thread-local allocator for zero contention
-                        // In production, we'd use bumpalo here
-                        let mut local_diagnostics = Vec::new();
+                    // Thread-local allocator for zero contention
+                    // In production, we'd use bumpalo here
+                    let mut local_diagnostics = Vec::new();
 
-                        loop {
-                            // Check for shutdown
-                            if shutdown.load(Ordering::Relaxed) {
-                                break;
+                    loop {
+                        // Check for shutdown
+                        if shutdown.load(Ordering::Relaxed) {
+                            break;
+                        }
+
+                        // Try to get a job
+                        let job = local_queue.pop().or_else(|| {
+                            // Try to steal from global
+                            loop {
+                                match injector.steal() {
+                                    Steal::Success(job) => return Some(job),
+                                    Steal::Empty => break,
+                                    Steal::Retry => continue,
+                                }
                             }
-
-                            // Try to get a job
-                            let job = local_queue.pop().or_else(|| {
-                                // Try to steal from global
+                            // Try to steal from other workers
+                            for stealer in &stealers {
                                 loop {
-                                    match injector.steal() {
+                                    match stealer.steal() {
                                         Steal::Success(job) => return Some(job),
                                         Steal::Empty => break,
                                         Steal::Retry => continue,
                                     }
                                 }
-                                // Try to steal from other workers
-                                for stealer in &stealers {
-                                    loop {
-                                        match stealer.steal() {
-                                            Steal::Success(job) => return Some(job),
-                                            Steal::Empty => break,
-                                            Steal::Retry => continue,
-                                        }
-                                    }
-                                }
-                                None
-                            });
+                            }
+                            None
+                        });
 
-                            match job {
-                                Some(job) => {
-                                    // Process the job
-                                    if let Ok(diags) = checker.check_file(&job.file) {
-                                        local_diagnostics.extend(diags);
-                                    }
-                                    completed.fetch_add(1, Ordering::Relaxed);
+                        match job {
+                            Some(job) => {
+                                // Process the job
+                                if let Ok(diags) = checker.check_file(&job.file) {
+                                    local_diagnostics.extend(diags);
                                 }
-                                None => {
-                                    // No more work
-                                    if completed.load(Ordering::Relaxed) >= total_files {
-                                        break;
-                                    }
-                                    // Brief pause before checking again
-                                    thread::yield_now();
+                                completed.fetch_add(1, Ordering::Relaxed);
+                            }
+                            None => {
+                                // No more work
+                                if completed.load(Ordering::Relaxed) >= total_files {
+                                    break;
                                 }
+                                // Brief pause before checking again
+                                thread::yield_now();
                             }
                         }
+                    }
 
-                        // Add local diagnostics to shared results
-                        results.lock().extend(local_diagnostics);
-                    })
-                    .expect("Failed to spawn worker thread")
-            })
-            .collect();
+                    // Add local diagnostics to shared results
+                    results.lock().extend(local_diagnostics);
+                });
+
+            match spawn_result {
+                Ok(handle) => handles.push(handle),
+                Err(e) => {
+                    tracing::warn!("Failed to spawn worker thread {}: {}", worker_id, e);
+                }
+            }
+        }
 
         // Wait for all workers to complete
         for handle in handles {
             let _ = handle.join();
         }
 
-        // Extract results
-        Arc::try_unwrap(results).expect("Results arc still has references").into_inner()
+        // Extract results - use try_unwrap with fallback
+        match Arc::try_unwrap(results) {
+            Ok(mutex) => mutex.into_inner(),
+            Err(arc) => {
+                // If we can't unwrap, clone the contents
+                arc.lock().clone()
+            }
+        }
     }
 
     /// Shutdown the reactor

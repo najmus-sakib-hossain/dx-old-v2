@@ -790,64 +790,322 @@ mod tests {
     fn test_safe_code_passes() {
         let source = r#"
             function App() {
-       }
-));
+                const [count, setCount] = useState(0);
+                return <div>{count}</div>;
+            }
+        "#;
+
+        let result = validate_security(source, Path::new("test.tsx"));
+        assert!(result.is_ok());
     }
-seMemo"== "uook_name |h| h.hny(ks.iter().a assert!(hoo);
-       seEffect")ame == "u h.hook_n(|h|nyr().aks.itet!(hooer
-        asse);regex(sourcract_hooks_oks = extlet ho   #;
 
-             "2]);
-, [dep1, depxpensive() e() =>= useMemo(oized   const mem
-          );
- }, []         ");
-  ted("mounoge.lnsol co            => {
-    fect(()  useEf          "
- source = r#       let() {
- _regexksact_hoo test_extr    fn#[test]
-c"))]
-    ature = "oxnot(fe
-    #[cfg(   }
+    #[test]
+    fn test_infer_type() {
+        assert_eq!(infer_type("\"hello\""), "string");
+        assert_eq!(infer_type("'world'"), "string");
+        assert_eq!(infer_type("true"), "boolean");
+        assert_eq!(infer_type("false"), "boolean");
+        assert_eq!(infer_type("42"), "number");
+        assert_eq!(infer_type("3.14"), "number");
+        assert_eq!(infer_type("[]"), "array");
+        assert_eq!(infer_type("{}"), "object");
+        assert_eq!(infer_type("null"), "null");
+        assert_eq!(infer_type("undefined"), "undefined");
+    }
 
- ");e, "itemstes[2].namert_eq!(sta        ass
+    #[cfg(not(feature = "oxc"))]
+    #[test]
+    fn test_extract_state_regex() {
+        let source = r#"
+            const [count, setCount] = useState(0);
+            const [name, setName] = useState<string>("John");
+            const [items, setItems] = useState([]);
+        "#;
 
-ng");triion, "snotat[1].type_anatessert_eq!(st     as
-   ame");name, "n1].s[!(statessert_eq      a");
+        let states = extract_state_regex(source);
+        assert_eq!(states.len(), 3);
+        assert_eq!(states[0].name, "count");
+        assert_eq!(states[0].setter_name, "setCount");
+        assert_eq!(states[0].initial_value, "0");
+        assert_eq!(states[1].name, "name");
+        assert_eq!(states[1].type_annotation, "string");
+        assert_eq!(states[2].name, "items");
+    }
 
-  "0, lueinitial_va].tates[0q!(srt_ese    as   Count");
- _name, "setetteres[0].sq!(statssert_e;
-        aount")"ce, ates[0].namq!(stt_eser  as      
-, 3);
-n()tates.lessert_eq!(s
-        asource);gex(act_state_retes = extret sta        l
-    "#;
-e([]);
-     useStattItems] =t [items, se       consn");
-     ring>("JohseState<st uName] =ett [name, scons         e(0);
-   = useStatnt] outCount, se [c       const   = r#"
-  let source     {
-    e_regex() _statxtractt_efn tes    t]
-es)]
-    #[toxc")"ure = not(feat#[cfg(
-      }
-l");
-   "nulull"),e("n_typferrt_eq!(in asse;
-       object"){}"), "fer_type("_eq!(inssert   a");
-     ), "arraytype("[]"er__eq!(inf    assert");
-    ermb4"), "nu.1e("3q!(infer_typrt_e        assenumber");
-("42"), "peq!(infer_tyert_e    ass");
-    booleane"), "type("fals(infer_sert_eq!      as  
-lean");ue"), "booype("treq!(infer_t    assert_    ");
- "string"'world'"),type(er_sert_eq!(inf   as  g");
-   trin""), "sllo\ype("\"heer_t!(infsert_eq   as    pe() {
- _infer_ty fn test[test]
-    # }
+    #[cfg(not(feature = "oxc"))]
+    #[test]
+    fn test_extract_hooks_regex() {
+        let source = r#"
+            useEffect(() => {
+                console.log("mounted");
+            }, []);
+            const memoized = useMemo(() => expensive(), [dep1, dep2]);
+        "#;
 
-   _ok());
-   lt.isassert!(resu;
-        st.tsx"))te:new("h: Patource,rity(s_seculidate= vaesult       let r "#;
+        let hooks = extract_hooks_regex(source);
+        assert!(hooks.iter().any(|h| h.hook_name == "useEffect"));
+        assert!(hooks.iter().any(|h| h.hook_name == "useMemo"));
+    }
+}
 
-       }
-       >;
-       divunt}</rn <div>{coetu     r    
-       tate(0);eSount] = us[count, setC   const       
+// OXC helper functions for component extraction
+#[cfg(feature = "oxc")]
+fn extract_component_from_export_default(
+    export: &oxc_ast::ast::ExportDefaultDeclaration,
+    source: &str,
+) -> Option<Component> {
+    use oxc_ast::ast::ExportDefaultDeclarationKind;
+
+    match &export.declaration {
+        ExportDefaultDeclarationKind::FunctionDeclaration(func) => {
+            let name = func.id.as_ref()?.name.to_string();
+            if !name.chars().next()?.is_uppercase() {
+                return None;
+            }
+            Some(create_component_from_function_body(&name, func.r#async, source))
+        }
+        ExportDefaultDeclarationKind::Identifier(ident) => {
+            let name = ident.name.to_string();
+            if !name.chars().next()?.is_uppercase() {
+                return None;
+            }
+            Some(create_component_from_function_body(&name, false, source))
+        }
+        _ => None,
+    }
+}
+
+#[cfg(feature = "oxc")]
+fn extract_component_from_declaration(
+    decl: &oxc_ast::ast::Declaration,
+    source: &str,
+) -> Option<Component> {
+    use oxc_ast::ast::Declaration;
+
+    match decl {
+        Declaration::FunctionDeclaration(func) => {
+            let name = func.id.as_ref()?.name.to_string();
+            if !name.chars().next()?.is_uppercase() {
+                return None;
+            }
+            Some(create_component_from_function_body(&name, func.r#async, source))
+        }
+        Declaration::VariableDeclaration(var_decl) => {
+            for decl in &var_decl.declarations {
+                if let Some(component) = extract_component_from_var_decl(decl, source) {
+                    return Some(component);
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+#[cfg(feature = "oxc")]
+fn extract_component_from_function(
+    func: &oxc_ast::ast::Function,
+    source: &str,
+) -> Option<Component> {
+    let name = func.id.as_ref()?.name.to_string();
+    if !name.chars().next()?.is_uppercase() {
+        return None;
+    }
+    Some(create_component_from_function_body(&name, func.r#async, source))
+}
+
+#[cfg(feature = "oxc")]
+fn extract_component_from_var_decl(
+    decl: &oxc_ast::ast::VariableDeclarator,
+    source: &str,
+) -> Option<Component> {
+    use oxc_ast::ast::BindingPatternKind;
+
+    let name = match &decl.id.kind {
+        BindingPatternKind::BindingIdentifier(ident) => ident.name.to_string(),
+        _ => return None,
+    };
+
+    if !name.chars().next()?.is_uppercase() {
+        return None;
+    }
+
+    // Check if init is an arrow function or function expression
+    let is_async = decl.init.as_ref().map_or(false, |init| {
+        matches!(
+            init,
+            oxc_ast::ast::Expression::ArrowFunctionExpression(f) if f.r#async
+        ) || matches!(
+            init,
+            oxc_ast::ast::Expression::FunctionExpression(f) if f.r#async
+        )
+    });
+
+    Some(create_component_from_function_body(&name, is_async, source))
+}
+
+#[cfg(feature = "oxc")]
+fn create_component_from_function_body(name: &str, is_async: bool, source: &str) -> Component {
+    // Use regex to extract state, hooks, and JSX from source
+    // This is a simplified approach - full AST traversal would be more accurate
+    let state = extract_state_from_source(source);
+    let hooks = extract_hooks_from_source(source);
+    let jsx_body = extract_jsx_from_source(source, name);
+    let props = extract_props_from_source(source, name);
+    let has_children = source.contains("children") || source.contains("{props.children}");
+
+    Component {
+        name: name.to_string(),
+        props,
+        state,
+        jsx_body,
+        hooks,
+        is_async,
+        has_children,
+    }
+}
+
+#[cfg(feature = "oxc")]
+fn extract_state_from_source(source: &str) -> Vec<StateDef> {
+    use regex::Regex;
+
+    let mut states = Vec::new();
+    let state_re = Regex::new(
+        r"const\s+\[(\w+),\s*(set\w+)\]\s*=\s*useState(?:<([^>]+)>)?\(([^)]*)\)"
+    ).ok();
+
+    if let Some(re) = state_re {
+        for cap in re.captures_iter(source) {
+            let name = cap.get(1).map(|m| m.as_str().to_string()).unwrap_or_default();
+            let setter_name = cap.get(2).map(|m| m.as_str().to_string()).unwrap_or_default();
+            let type_annotation = cap.get(3).map(|m| m.as_str().to_string()).unwrap_or_else(|| {
+                let init = cap.get(4).map(|m| m.as_str()).unwrap_or("");
+                infer_type(init)
+            });
+            let initial_value = cap.get(4).map(|m| m.as_str().trim().to_string()).unwrap_or_default();
+
+            states.push(StateDef {
+                name,
+                setter_name,
+                initial_value,
+                type_annotation,
+            });
+        }
+    }
+
+    states
+}
+
+#[cfg(feature = "oxc")]
+fn extract_hooks_from_source(source: &str) -> Vec<HookCall> {
+    use regex::Regex;
+
+    let mut hooks = Vec::new();
+    let hook_re = Regex::new(r"(use\w+)\s*\(([^)]*)\)").ok();
+
+    if let Some(re) = hook_re {
+        for cap in re.captures_iter(source) {
+            let hook_name = cap.get(1).map(|m| m.as_str().to_string()).unwrap_or_default();
+            let args_str = cap.get(2).map(|m| m.as_str()).unwrap_or("");
+
+            if hook_name == "useState" {
+                continue;
+            }
+
+            let dependencies = if hook_name == "useEffect" || hook_name == "useMemo" || hook_name == "useCallback" {
+                extract_deps_from_args(args_str)
+            } else {
+                None
+            };
+
+            hooks.push(HookCall {
+                hook_name,
+                args: vec![args_str.to_string()],
+                dependencies,
+            });
+        }
+    }
+
+    hooks
+}
+
+#[cfg(feature = "oxc")]
+fn extract_deps_from_args(args: &str) -> Option<Vec<String>> {
+    use regex::Regex;
+
+    let deps_re = Regex::new(r"\[([^\]]*)\]\s*$").ok()?;
+    deps_re.captures(args).map(|cap| {
+        cap.get(1)
+            .map(|m| m.as_str())
+            .unwrap_or("")
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    })
+}
+
+#[cfg(feature = "oxc")]
+fn extract_jsx_from_source(source: &str, component_name: &str) -> String {
+    use regex::Regex;
+
+    let pattern = format!(
+        r"(?s)(?:function|const)\s+{}\s*[^{{]*\{{.*?return\s*\(?\s*(<[^;]+>)\s*\)?;",
+        regex::escape(component_name)
+    );
+
+    if let Ok(re) = Regex::new(&pattern) {
+        if let Some(cap) = re.captures(source) {
+            return cap.get(1).map(|m| m.as_str().trim().to_string()).unwrap_or_default();
+        }
+    }
+
+    String::new()
+}
+
+#[cfg(feature = "oxc")]
+fn extract_props_from_source(source: &str, component_name: &str) -> Vec<PropDef> {
+    use regex::Regex;
+
+    let mut props = Vec::new();
+
+    let pattern = format!(
+        r"(?:function|const)\s+{}\s*\(\s*\{{\s*([^}}]+)\s*\}}",
+        regex::escape(component_name)
+    );
+
+    if let Ok(re) = Regex::new(&pattern) {
+        if let Some(cap) = re.captures(source) {
+            let props_str = cap.get(1).map(|m| m.as_str()).unwrap_or("");
+
+            for prop in props_str.split(',') {
+                let prop = prop.trim();
+                if prop.is_empty() {
+                    continue;
+                }
+
+                let (name, default_value) = if prop.contains('=') {
+                    let parts: Vec<&str> = prop.splitn(2, '=').collect();
+                    (parts[0].trim().to_string(), Some(parts[1].trim().to_string()))
+                } else {
+                    (prop.to_string(), None)
+                };
+
+                let (name, is_optional) = if name.ends_with('?') {
+                    (name.trim_end_matches('?').to_string(), true)
+                } else {
+                    (name, default_value.is_some())
+                };
+
+                props.push(PropDef {
+                    name,
+                    type_annotation: "unknown".to_string(),
+                    is_optional,
+                    default_value,
+                });
+            }
+        }
+    }
+
+    props
+}

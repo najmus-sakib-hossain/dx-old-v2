@@ -181,6 +181,8 @@ pub enum Opcode {
     CallEx = 0x72,
     /// Make function object
     MakeFunction = 0x73,
+    /// Make closure (function with free variables)
+    MakeClosure = 0x74,
     /// Load method for call
     LoadMethod = 0x75,
     /// Call method
@@ -357,6 +359,7 @@ impl Opcode {
             0x71 => Some(Opcode::CallKw),
             0x72 => Some(Opcode::CallEx),
             0x73 => Some(Opcode::MakeFunction),
+            0x74 => Some(Opcode::MakeClosure),
             0x75 => Some(Opcode::LoadMethod),
             0x76 => Some(Opcode::CallMethod),
             0x77 => Some(Opcode::PushNull),

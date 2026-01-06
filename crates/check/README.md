@@ -5,6 +5,34 @@ A fast, multi-language linter and formatter built in Rust with binary rule seria
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-green.svg)](LICENSE)
 
+## Performance
+
+dx-check is designed for speed. Here are the key performance characteristics:
+
+| Metric | Target | Notes |
+|--------|--------|-------|
+| Single file check | <5ms | For files under 10KB |
+| 100 files | <500ms | Parallel processing |
+| 1000 files | <5s | With caching enabled |
+| Rule loading | <1ms | Binary rule format |
+| Scanner throughput | >1GB/s | SIMD-accelerated |
+
+> **Note**: Performance varies based on file size, rule configuration, and hardware. Run `cargo bench -p dx-check` to measure performance on your system. See [Benchmark Methodology](#benchmark-methodology) for details.
+
+### Running Benchmarks
+
+```bash
+# Run all benchmarks
+cargo bench -p dx-check
+
+# Run specific benchmark group
+cargo bench -p dx-check -- regression
+
+# Compare against other tools (requires ESLint/Biome installed)
+cd crates/check/scripts
+pwsh benchmark_comparison.ps1
+```
+
 ## Features
 
 - **Multi-language support**: JavaScript, TypeScript, Python, Go, Rust, PHP, Markdown, TOML, Kotlin, C, C++, CSS, JSON, HTML, YAML
@@ -383,6 +411,60 @@ See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for contribution guidelines.
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md) - Contribution guide
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) - Internal architecture
 - [DX_CHECK.md](docs/DX_CHECK.md) - Technical documentation
+
+## Benchmark Methodology
+
+Performance claims are based on benchmarks run using the [Criterion](https://github.com/bheisler/criterion.rs) framework. The benchmark suite includes:
+
+### Test Categories
+
+1. **Single File Benchmarks**: Measure parse + lint time for individual files of varying sizes
+2. **Multi-File Benchmarks**: Measure parallel processing performance with 10-500 files
+3. **Scanner Benchmarks**: Measure SIMD pattern scanning throughput
+4. **Cache Benchmarks**: Measure cache hit/miss performance
+5. **Regression Benchmarks**: Track performance over time to detect regressions
+
+### Test Environment
+
+Benchmarks are run with:
+- Release build (`--release` flag)
+- Warm-up period of 3 seconds
+- Multiple iterations for statistical significance
+- 95% confidence intervals
+
+### Running Your Own Benchmarks
+
+```bash
+# Full benchmark suite
+cargo bench -p dx-check
+
+# Specific benchmark group
+cargo bench -p dx-check -- single_file
+cargo bench -p dx-check -- multi_file
+cargo bench -p dx-check -- regression
+
+# Generate HTML report
+cargo bench -p dx-check -- --save-baseline main
+
+# Compare against baseline
+cargo bench -p dx-check -- --baseline main
+```
+
+### Comparison Methodology
+
+When comparing against other tools (ESLint, Biome):
+- Same test files are used across all tools
+- Cold start (no caching) measurements
+- Multiple iterations averaged
+- Results may vary based on configuration and rule sets
+
+## Experimental Features
+
+The following features are experimental and may change:
+
+- **WASM Plugins** (`--features wasm-plugins`): Load custom rules as WebAssembly modules
+- **Cloud Sync** (`dx-check cloud`): Sync configurations across teams
+- **Binary LSP Protocol**: Experimental binary protocol for faster IDE communication
 
 ## License
 

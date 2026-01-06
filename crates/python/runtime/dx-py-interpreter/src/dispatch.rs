@@ -4,7 +4,7 @@ use crate::opcodes::Opcode;
 use crate::{InterpreterError, InterpreterResult};
 use dx_py_core::pydict::PyKey;
 use dx_py_core::pyframe::PyFrame;
-use dx_py_core::pyfunction::PyBuiltinFunction;
+use dx_py_core::pyfunction::{ParameterKind, PyBuiltinFunction, PyFunction};
 use dx_py_core::pylist::PyValue;
 use dx_py_core::PyDict;
 use std::collections::HashMap;
@@ -724,10 +724,13 @@ impl Dispatcher {
                     PyValue::Builtin(builtin) => {
                         builtin.call(&args).map_err(InterpreterError::RuntimeError)?
                     }
-                    PyValue::Function(_func) => {
-                        return Err(InterpreterError::Runtime(
-                            "User-defined function calls not yet implemented in dispatcher".into()
-                        ));
+                    PyValue::Function(func) => {
+                        // Call user-defined function
+                        self.call_user_function(&func, &args)?
+                    }
+                    PyValue::BoundMethod(ref method) => {
+                        // Handle bound method call
+                        self.call_bound_method(method, &args)?
                     }
                     _ => {
                         return Err(InterpreterError::TypeError(format!(
@@ -743,7 +746,219 @@ impl Dispatcher {
                 return Err(InterpreterError::Runtime("Advanced call opcodes not implemented".into()));
             }
             Opcode::MakeFunction => {
-                return Err(InterpreterError::Runtime("MAKE_FUNCTION not implemented".into()));
+                let flags = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("MAKE_FUNCTION requires argument".into())
+                })?;
+                
+                // Pop code object from stack (as PyValue::Code)
+                let code_obj = frame.pop();
+                // Pop qualified name
+                let qualname = frame.pop();
+                
+                // Extract PyCode from PyValue
+                let code = match &code_obj {
+                    PyValue::Code(c) => c,
+                    _ => return Err(InterpreterError::TypeError(
+                        format!("expected code object, got {}", code_obj.type_name())
+                    )),
+                };
+                
+                // Extract qualname string
+                let qualname_str = match &qualname {
+                    PyValue::Str(s) => s.to_string(),
+                    _ => code.name.to_string(),
+                };
+                
+                // Build parameters from code object's varnames
+                let mut params = Vec::new();
+                for i in 0..code.argcount as usize {
+                    if let Some(name) = code.varnames.get(i) {
+                        params.push(dx_py_core::pyfunction::Parameter {
+                            name: name.to_string(),
+                            kind: if i < code.posonlyargcount as usize {
+                                dx_py_core::pyfunction::ParameterKind::Positional
+                            } else {
+                                dx_py_core::pyfunction::ParameterKind::PositionalOrKeyword
+                            },
+                            default: None,
+                            annotation: None,
+                        });
+                    }
+                }
+                
+                // Add keyword-only parameters
+                let kwonly_start = code.argcount as usize;
+                for i in 0..code.kwonlyargcount as usize {
+                    if let Some(name) = code.varnames.get(kwonly_start + i) {
+                        params.push(dx_py_core::pyfunction::Parameter {
+                            name: name.to_string(),
+                            kind: dx_py_core::pyfunction::ParameterKind::KeywordOnly,
+                            default: None,
+                            annotation: None,
+                        });
+                    }
+                }
+                
+                // Create CodeRef
+                let code_ref = dx_py_core::pyfunction::CodeRef {
+                    bytecode_offset: 0,
+                    num_locals: code.nlocals as u16,
+                    stack_size: code.stacksize as u16,
+                    num_args: code.argcount as u8,
+                    num_kwonly_args: code.kwonlyargcount as u8,
+                };
+                
+                // Create PyFunction
+                let mut func = dx_py_core::pyfunction::PyFunction::new(
+                    qualname_str.clone(),
+                    code_ref,
+                    params,
+                );
+                
+                // Set function flags based on code flags
+                func.flags.has_varargs = code.has_varargs();
+                func.flags.has_kwargs = code.has_varkeywords();
+                func.flags.is_generator = code.is_generator();
+                func.flags.is_coroutine = code.is_coroutine();
+                
+                // Handle flags for defaults, closure, annotations
+                // Flag 0x01: has positional defaults tuple
+                if flags & 0x01 != 0 {
+                    let defaults = frame.pop();
+                    if let PyValue::Tuple(t) = defaults {
+                        func = func.with_defaults(t.to_vec());
+                    }
+                }
+                
+                // Flag 0x02: has keyword-only defaults dict
+                if flags & 0x02 != 0 {
+                    let _kwdefaults = frame.pop();
+                    // TODO: Handle keyword-only defaults
+                }
+                
+                // Flag 0x04: has annotations dict
+                if flags & 0x04 != 0 {
+                    let _annotations = frame.pop();
+                    // TODO: Handle annotations
+                }
+                
+                // Flag 0x08: has closure tuple
+                if flags & 0x08 != 0 {
+                    let closure = frame.pop();
+                    if let PyValue::Tuple(t) = closure {
+                        func = func.with_closure(t.to_vec());
+                    }
+                }
+                
+                frame.push(PyValue::Function(Arc::new(func)));
+            }
+            Opcode::MakeClosure => {
+                // MakeClosure is similar to MakeFunction but always has closure cells
+                let flags = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("MAKE_CLOSURE requires argument".into())
+                })?;
+                
+                // Pop closure tuple first (always present for MakeClosure)
+                let closure = frame.pop();
+                
+                // Pop code object from stack
+                let code_obj = frame.pop();
+                // Pop qualified name
+                let qualname = frame.pop();
+                
+                // Extract PyCode from PyValue
+                let code = match &code_obj {
+                    PyValue::Code(c) => c,
+                    _ => return Err(InterpreterError::TypeError(
+                        format!("expected code object, got {}", code_obj.type_name())
+                    )),
+                };
+                
+                // Extract qualname string
+                let qualname_str = match &qualname {
+                    PyValue::Str(s) => s.to_string(),
+                    _ => code.name.to_string(),
+                };
+                
+                // Build parameters from code object's varnames
+                let mut params = Vec::new();
+                for i in 0..code.argcount as usize {
+                    if let Some(name) = code.varnames.get(i) {
+                        params.push(dx_py_core::pyfunction::Parameter {
+                            name: name.to_string(),
+                            kind: if i < code.posonlyargcount as usize {
+                                dx_py_core::pyfunction::ParameterKind::Positional
+                            } else {
+                                dx_py_core::pyfunction::ParameterKind::PositionalOrKeyword
+                            },
+                            default: None,
+                            annotation: None,
+                        });
+                    }
+                }
+                
+                // Add keyword-only parameters
+                let kwonly_start = code.argcount as usize;
+                for i in 0..code.kwonlyargcount as usize {
+                    if let Some(name) = code.varnames.get(kwonly_start + i) {
+                        params.push(dx_py_core::pyfunction::Parameter {
+                            name: name.to_string(),
+                            kind: dx_py_core::pyfunction::ParameterKind::KeywordOnly,
+                            default: None,
+                            annotation: None,
+                        });
+                    }
+                }
+                
+                // Create CodeRef
+                let code_ref = dx_py_core::pyfunction::CodeRef {
+                    bytecode_offset: 0,
+                    num_locals: code.nlocals as u16,
+                    stack_size: code.stacksize as u16,
+                    num_args: code.argcount as u8,
+                    num_kwonly_args: code.kwonlyargcount as u8,
+                };
+                
+                // Create PyFunction with closure
+                let mut func = dx_py_core::pyfunction::PyFunction::new(
+                    qualname_str.clone(),
+                    code_ref,
+                    params,
+                );
+                
+                // Set function flags
+                func.flags.has_varargs = code.has_varargs();
+                func.flags.has_kwargs = code.has_varkeywords();
+                func.flags.is_generator = code.is_generator();
+                func.flags.is_coroutine = code.is_coroutine();
+                
+                // Set closure
+                if let PyValue::Tuple(t) = closure {
+                    func = func.with_closure(t.to_vec());
+                }
+                
+                // Handle additional flags for defaults and annotations
+                // Flag 0x01: has positional defaults tuple
+                if flags & 0x01 != 0 {
+                    let defaults = frame.pop();
+                    if let PyValue::Tuple(t) = defaults {
+                        func = func.with_defaults(t.to_vec());
+                    }
+                }
+                
+                // Flag 0x02: has keyword-only defaults dict
+                if flags & 0x02 != 0 {
+                    let _kwdefaults = frame.pop();
+                    // TODO: Handle keyword-only defaults
+                }
+                
+                // Flag 0x04: has annotations dict
+                if flags & 0x04 != 0 {
+                    let _annotations = frame.pop();
+                    // TODO: Handle annotations
+                }
+                
+                frame.push(PyValue::Function(Arc::new(func)));
             }
             Opcode::PushNull => {
                 // Push a null/None value onto the stack for method calls
@@ -1356,5 +1571,242 @@ impl Dispatcher {
                 container.type_name()
             ))),
         }
+    }
+
+    /// Call a user-defined function with the given arguments
+    fn call_user_function(
+        &self,
+        func: &Arc<PyFunction>,
+        args: &[PyValue],
+    ) -> InterpreterResult<PyValue> {
+        // Bind arguments to locals
+        let locals = self.bind_arguments(func, args, None)?;
+
+        // Get the code object from the function's closure or from the function itself
+        // The function should have been created with a PyCode that contains the bytecode
+        // We need to find the bytecode for this function
+        
+        // Check if the function has a closure with a code object
+        // For now, we'll look for the code in the constants pool or use the function's stored code
+        let (bytecode, constants, names) = self.get_function_code(func)?;
+
+        // Create a new frame for the function
+        let mut new_frame = PyFrame::new(Arc::clone(func), None);
+
+        // Set locals from bound arguments
+        for (i, value) in locals.into_iter().enumerate() {
+            new_frame.set_local(i, value);
+        }
+
+        // Create a new dispatcher for the function's bytecode and execute
+        let func_dispatcher = Dispatcher::with_globals(
+            bytecode,
+            constants,
+            names,
+            Arc::clone(&self.globals),
+            self.builtins.clone(),
+        );
+
+        func_dispatcher.execute(&mut new_frame)
+    }
+
+    /// Call a bound method with the given arguments
+    fn call_bound_method(
+        &self,
+        method: &dx_py_core::types::BoundMethod,
+        args: &[PyValue],
+    ) -> InterpreterResult<PyValue> {
+        use dx_py_core::types::BoundMethod;
+        
+        match method {
+            BoundMethod::Instance { method: inner_method, instance } => {
+                // Prepend instance (self) to args
+                let mut full_args = vec![PyValue::Instance(Arc::clone(instance))];
+                full_args.extend(args.iter().cloned());
+                
+                // Call the underlying method
+                match inner_method.as_ref() {
+                    PyValue::Function(func) => self.call_user_function(func, &full_args),
+                    PyValue::Builtin(builtin) => {
+                        builtin.call(&full_args).map_err(InterpreterError::RuntimeError)
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "bound method's underlying object is not callable".into()
+                    )),
+                }
+            }
+            BoundMethod::Class { method: inner_method, class } => {
+                // Prepend class to args
+                let mut full_args = vec![PyValue::Type(Arc::clone(class))];
+                full_args.extend(args.iter().cloned());
+                
+                match inner_method.as_ref() {
+                    PyValue::Function(func) => self.call_user_function(func, &full_args),
+                    PyValue::Builtin(builtin) => {
+                        builtin.call(&full_args).map_err(InterpreterError::RuntimeError)
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "class method's underlying object is not callable".into()
+                    )),
+                }
+            }
+            BoundMethod::Static { method: inner_method } | BoundMethod::Unbound { method: inner_method } => {
+                // No binding, just call with original args
+                match inner_method.as_ref() {
+                    PyValue::Function(func) => self.call_user_function(func, args),
+                    PyValue::Builtin(builtin) => {
+                        builtin.call(args).map_err(InterpreterError::RuntimeError)
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "static/unbound method's underlying object is not callable".into()
+                    )),
+                }
+            }
+        }
+    }
+
+    /// Get the bytecode, constants, and names for a function
+    fn get_function_code(
+        &self,
+        func: &Arc<PyFunction>,
+    ) -> InterpreterResult<(Vec<u8>, Vec<PyValue>, Vec<String>)> {
+        // The function's closure may contain a code object
+        // Or we need to look it up from the constants pool
+        
+        // First, check if there's a code object in the closure
+        for value in &func.closure {
+            if let PyValue::Code(code) = value {
+                return Ok((
+                    code.code.to_vec(),
+                    code.constants.to_vec(),
+                    code.names.iter().map(|s| s.to_string()).collect(),
+                ));
+            }
+        }
+
+        // If not in closure, look for a code object in our constants pool
+        // that matches the function's qualname
+        for constant in &self.constants {
+            if let PyValue::Code(code) = constant {
+                if code.qualname.as_ref() == func.qualname || code.name.as_ref() == func.name {
+                    return Ok((
+                        code.code.to_vec(),
+                        code.constants.to_vec(),
+                        code.names.iter().map(|s| s.to_string()).collect(),
+                    ));
+                }
+            }
+        }
+
+        Err(InterpreterError::Runtime(format!(
+            "No bytecode found for function '{}'",
+            func.qualname
+        )))
+    }
+
+    /// Bind arguments to function parameters
+    fn bind_arguments(
+        &self,
+        func: &Arc<PyFunction>,
+        args: &[PyValue],
+        kwargs: Option<&HashMap<String, PyValue>>,
+    ) -> InterpreterResult<Vec<PyValue>> {
+        let mut locals = vec![PyValue::None; func.code.num_locals as usize];
+        let mut args_iter = args.iter();
+        let mut varargs: Vec<PyValue> = Vec::new();
+        let mut kwdict: HashMap<String, PyValue> = HashMap::new();
+        let mut positional_count = 0;
+
+        // Process parameters
+        for (i, param) in func.params.iter().enumerate() {
+            match param.kind {
+                ParameterKind::Positional | ParameterKind::PositionalOrKeyword => {
+                    // Try to get from positional args first
+                    if let Some(value) = args_iter.next() {
+                        locals[i] = value.clone();
+                        positional_count += 1;
+                    } else if let Some(kw) = kwargs {
+                        // Try keyword argument
+                        if let Some(value) = kw.get(&param.name) {
+                            locals[i] = value.clone();
+                        } else if let Some(default) = func.get_default(i) {
+                            locals[i] = default.clone();
+                        } else {
+                            return Err(InterpreterError::TypeError(format!(
+                                "{}() missing required argument: '{}'",
+                                func.name, param.name
+                            )));
+                        }
+                    } else if let Some(default) = func.get_default(i) {
+                        locals[i] = default.clone();
+                    } else {
+                        return Err(InterpreterError::TypeError(format!(
+                            "{}() missing required argument: '{}'",
+                            func.name, param.name
+                        )));
+                    }
+                }
+                ParameterKind::VarPositional => {
+                    // Collect remaining positional args into *args
+                    varargs.extend(args_iter.by_ref().cloned());
+                    locals[i] =
+                        PyValue::Tuple(Arc::new(dx_py_core::PyTuple::from_values(varargs.clone())));
+                }
+                ParameterKind::KeywordOnly => {
+                    // Must come from kwargs
+                    if let Some(kw) = kwargs {
+                        if let Some(value) = kw.get(&param.name) {
+                            locals[i] = value.clone();
+                        } else if let Some(default) = &param.default {
+                            locals[i] = default.clone();
+                        } else {
+                            return Err(InterpreterError::TypeError(format!(
+                                "{}() missing required keyword argument: '{}'",
+                                func.name, param.name
+                            )));
+                        }
+                    } else if let Some(default) = &param.default {
+                        locals[i] = default.clone();
+                    } else {
+                        return Err(InterpreterError::TypeError(format!(
+                            "{}() missing required keyword argument: '{}'",
+                            func.name, param.name
+                        )));
+                    }
+                }
+                ParameterKind::VarKeyword => {
+                    // Collect remaining kwargs into **kwargs
+                    if let Some(kw) = kwargs {
+                        for (k, v) in kw {
+                            // Only include kwargs not already bound
+                            let already_bound = func.params.iter().take(i).any(|p| &p.name == k);
+                            if !already_bound {
+                                kwdict.insert(k.clone(), v.clone());
+                            }
+                        }
+                    }
+                    let dict = Arc::new(PyDict::new());
+                    for (k, v) in kwdict.iter() {
+                        dict.setitem(PyKey::Str(Arc::from(k.as_str())), v.clone());
+                    }
+                    locals[i] = PyValue::Dict(dict);
+                }
+            }
+        }
+
+        // Check for extra positional arguments
+        if !func.flags.has_varargs {
+            let remaining: Vec<_> = args_iter.collect();
+            if !remaining.is_empty() {
+                return Err(InterpreterError::TypeError(format!(
+                    "{}() takes {} positional arguments but {} were given",
+                    func.name,
+                    func.max_positional_args().unwrap_or(0),
+                    args.len()
+                )));
+            }
+        }
+
+        Ok(locals)
     }
 }
