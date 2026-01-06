@@ -2,7 +2,7 @@
 
 use crate::header::{ObjectFlags, PyObjectHeader, TypeTag};
 use crate::pyfunction::PyFunction;
-use crate::pylist::PyValue;
+use crate::pylist::{PyCell, PyValue};
 use crate::PyDict;
 use std::sync::Arc;
 
@@ -26,6 +26,12 @@ pub struct PyFrame {
     pub local_ns: Option<Arc<PyDict>>,
     /// Line number (for debugging)
     pub lineno: u32,
+    /// Cell variables (variables captured by nested functions)
+    /// These are created when the function is called and may be shared with closures
+    pub cells: Vec<Arc<PyCell>>,
+    /// Free variables (variables captured from enclosing scope)
+    /// These are passed in from the closure tuple when the function is called
+    pub freevars: Vec<Arc<PyCell>>,
 }
 
 /// Block type for control flow
@@ -61,7 +67,102 @@ impl PyFrame {
             back,
             local_ns: None,
             lineno: 0,
+            cells: Vec::new(),
+            freevars: Vec::new(),
         }
+    }
+
+    /// Create a new frame with cell and free variables
+    /// 
+    /// # Arguments
+    /// * `function` - The function being executed
+    /// * `back` - The previous frame (caller)
+    /// * `num_cells` - Number of cell variables to create
+    /// * `freevars` - Free variables passed from the closure
+    pub fn with_cells(
+        function: Arc<PyFunction>,
+        back: Option<Arc<PyFrame>>,
+        num_cells: usize,
+        freevars: Vec<Arc<PyCell>>,
+    ) -> Self {
+        let num_locals = function.code.num_locals as usize;
+        let stack_size = function.code.stack_size as usize;
+
+        // Create empty cells for cell variables
+        let cells: Vec<Arc<PyCell>> = (0..num_cells)
+            .map(|_| Arc::new(PyCell::empty()))
+            .collect();
+
+        Self {
+            header: PyObjectHeader::new(TypeTag::Frame, ObjectFlags::NONE),
+            function,
+            ip: 0,
+            locals: vec![PyValue::None; num_locals],
+            stack: Vec::with_capacity(stack_size),
+            block_stack: Vec::new(),
+            back,
+            local_ns: None,
+            lineno: 0,
+            cells,
+            freevars,
+        }
+    }
+
+    /// Get a cell variable by index
+    /// 
+    /// Cell variables are indexed first, followed by free variables.
+    /// Index 0..num_cells refers to cell variables.
+    /// Index num_cells..num_cells+num_freevars refers to free variables.
+    #[inline]
+    pub fn get_cell(&self, index: usize) -> Option<&Arc<PyCell>> {
+        let num_cells = self.cells.len();
+        if index < num_cells {
+            self.cells.get(index)
+        } else {
+            self.freevars.get(index - num_cells)
+        }
+    }
+
+    /// Get the value from a cell variable
+    /// 
+    /// Returns the value stored in the cell at the given index.
+    /// Cell variables are indexed first, followed by free variables.
+    #[inline]
+    pub fn get_deref(&self, index: usize) -> PyValue {
+        if let Some(cell) = self.get_cell(index) {
+            cell.get()
+        } else {
+            PyValue::None
+        }
+    }
+
+    /// Set the value in a cell variable
+    /// 
+    /// Stores the value in the cell at the given index.
+    /// Cell variables are indexed first, followed by free variables.
+    #[inline]
+    pub fn set_deref(&self, index: usize, value: PyValue) {
+        if let Some(cell) = self.get_cell(index) {
+            cell.set(value);
+        }
+    }
+
+    /// Initialize a cell variable with a value from locals
+    /// 
+    /// This is used when a local variable is also a cell variable.
+    /// The value is copied from locals to the cell.
+    pub fn init_cell_from_local(&mut self, cell_index: usize, local_index: usize) {
+        if let Some(cell) = self.cells.get(cell_index) {
+            let value = self.locals.get(local_index).cloned().unwrap_or(PyValue::None);
+            cell.set(value);
+        }
+    }
+
+    /// Get all cells (both cell vars and free vars) for creating a closure
+    pub fn get_closure_cells(&self) -> Vec<Arc<PyCell>> {
+        let mut closure = self.cells.clone();
+        closure.extend(self.freevars.iter().cloned());
+        closure
     }
 
     /// Push a value onto the stack
@@ -205,10 +306,12 @@ impl std::fmt::Debug for PyFrame {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "<frame {} at ip={}, stack_depth={}>",
+            "<frame {} at ip={}, stack_depth={}, cells={}, freevars={}>",
             self.function.qualname,
             self.ip,
-            self.stack.len()
+            self.stack.len(),
+            self.cells.len(),
+            self.freevars.len()
         )
     }
 }

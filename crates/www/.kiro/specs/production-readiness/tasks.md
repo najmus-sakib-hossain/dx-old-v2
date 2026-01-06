@@ -93,34 +93,34 @@ This implementation plan transforms dx-www from a prototype into a production-re
 - [x] 5. Checkpoint - Verify parser and tree shaking
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 6. Complete delta patching implementation
-  - [-] 6.1 Review and verify existing delta implementation
+- [x] 6. Complete delta patching implementation
+  - [x] 6.1 Review and verify existing delta implementation
     - Audit binary/src/delta.rs for correctness
     - Verify block-based hashing with BLAKE3
     - _Requirements: 3.1, 3.2_
 
-  - [ ] 6.2 Add corruption detection
+  - [x] 6.2 Add corruption detection
     - Implement base hash verification on apply
     - Return DeltaError::HashMismatch on corruption
     - _Requirements: 3.3_
 
-  - [ ] 6.3 Write property test for delta round-trip
+  - [x] 6.3 Write property test for delta round-trip
     - **Property 5: Delta Patch Round-Trip**
     - Generate random base/target pairs, verify apply(base, generate(base, target)) == target
     - **Validates: Requirements 3.2, 3.4**
 
-  - [ ] 6.4 Write property test for delta efficiency
+  - [x] 6.4 Write property test for delta efficiency
     - **Property 6: Delta Patch Efficiency**
     - Generate similar byte sequences, verify patch smaller than target
     - **Validates: Requirements 3.1, 3.5**
 
-  - [ ] 6.5 Write property test for corruption detection
+  - [x] 6.5 Write property test for corruption detection
     - **Property 7: Delta Corruption Detection**
     - Generate valid patches, corrupt bytes, verify error returned
     - **Validates: Requirements 3.3**
 
-- [ ] 7. Complete reactor I/O implementation
-  - [ ] 7.1 Define IoDriver trait and common types
+- [-] 7. Complete reactor I/O implementation
+  - [-] 7.1 Define IoDriver trait and common types
     - Create IoDriver trait with submit(), poll(), wake()
     - Define IoOp, IoHandle, IoCompletion types
     - _Requirements: 4.5, 4.6, 4.7_

@@ -230,7 +230,9 @@ impl Dispatcher {
                 let idx = arg.ok_or_else(|| {
                     InterpreterError::Runtime("LOAD_DEREF requires argument".into())
                 })?;
-                let value = frame.get_local(idx).clone();
+                // Load value from cell at specified index
+                // Cell variables are indexed first, followed by free variables
+                let value = frame.get_deref(idx);
                 frame.push(value);
             }
             Opcode::LoadSubscr => {
@@ -273,7 +275,9 @@ impl Dispatcher {
                     InterpreterError::Runtime("STORE_DEREF requires argument".into())
                 })?;
                 let value = frame.pop();
-                frame.set_local(idx, value);
+                // Store value into cell at specified index
+                // Cell variables are indexed first, followed by free variables
+                frame.set_deref(idx, value);
             }
             Opcode::StoreSubscr => {
                 let index = frame.pop();

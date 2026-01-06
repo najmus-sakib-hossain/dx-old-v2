@@ -1836,3 +1836,7 @@ mod checkpoint_basic_functions {
         }
     }
 }
+
+
+/// Property tests for closure behavior (LOAD_DEREF, STORE_DEREF opcodes)
+/// Feature: dx-py-vm-integration, Property 2: Closure Cell Preservat

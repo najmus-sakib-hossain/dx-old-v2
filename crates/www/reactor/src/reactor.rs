@@ -1,9 +1,12 @@
 //! DxReactor - Main entry point for Binary Dawn.
 
 use crate::core_state::CoreState;
-use crate::io::ReactorConfig;
+use crate::io::{PlatformReactor, Reactor, ReactorConfig};
 use crate::protocol::HbtpProtocol;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 /// Worker thread strategy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -110,6 +113,7 @@ impl ReactorBuilder {
             protocol: Arc::new(HbtpProtocol::new()),
             worker_strategy: self.workers,
             io_backend: self.io_backend,
+            shutdown: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -132,6 +136,8 @@ pub struct DxReactor {
     worker_strategy: WorkerStrategy,
     /// I/O backend used.
     io_backend: IoBackend,
+    /// Shutdown flag.
+    shutdown: Arc<AtomicBool>,
 }
 
 impl DxReactor {
@@ -180,15 +186,109 @@ impl DxReactor {
     /// This spawns worker threads and runs the event loop.
     /// This function never returns under normal operation.
     pub fn ignite(self) -> ! {
-        // In a real implementation, this would:
-        // 1. Spawn worker threads
-        // 2. Pin each thread to its core
-        // 3. Run the event loop on each thread
-        // 4. Handle shutdown signals
+        let num_workers = self.cores.len();
+        let shutdown = self.shutdown.clone();
+        let config = self.config.clone();
 
-        // For now, just loop forever
-        loop {
-            std::thread::park();
+        // Spawn worker threads
+        let handles: Vec<JoinHandle<()>> = (0..num_workers)
+            .map(|worker_id| {
+                let shutdown = shutdown.clone();
+                let config = config.clone();
+
+                thread::Builder::new()
+                    .name(format!("dx-worker-{}", worker_id))
+                    .spawn(move || {
+                        Self::run_worker(worker_id, config, shutdown);
+                    })
+                    .expect("failed to spawn worker thread")
+            })
+            .collect();
+
+        // Main thread waits for shutdown signal
+        while !shutdown.load(Ordering::Relaxed) {
+            thread::park_timeout(Duration::from_millis(100));
         }
+
+        // Wait for all workers to finish
+        for handle in handles {
+            let _ = handle.join();
+        }
+
+        // This function is marked as never returning, so we loop forever
+        // In practice, the process would be terminated by a signal handler
+        loop {
+            thread::park();
+        }
+    }
+
+    /// Run a worker thread's event loop.
+    fn run_worker(worker_id: usize, config: ReactorConfig, shutdown: Arc<AtomicBool>) {
+        // Create platform-specific reactor for this worker
+        let reactor = match PlatformReactor::new(config) {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::error!("Worker {} failed to create reactor: {}", worker_id, e);
+                return;
+            }
+        };
+
+        tracing::info!("Worker {} started with {} backend", worker_id, crate::io::best_available());
+
+        // Event loop
+        while !shutdown.load(Ordering::Relaxed) {
+            // Submit any pending operations
+            if let Err(e) = reactor.submit() {
+                tracing::warn!("Worker {} submit error: {}", worker_id, e);
+            }
+
+            // Wait for completions with a timeout
+            match reactor.wait(Some(Duration::from_millis(100))) {
+                Ok(completions) => {
+                    for completion in completions {
+                        // Process each completion
+                        Self::handle_completion(worker_id, &completion);
+                    }
+                }
+                Err(e) => {
+                    if e.kind() != std::io::ErrorKind::Interrupted {
+                        tracing::warn!("Worker {} wait error: {}", worker_id, e);
+                    }
+                }
+            }
+        }
+
+        tracing::info!("Worker {} shutting down", worker_id);
+    }
+
+    /// Handle a single I/O completion.
+    fn handle_completion(worker_id: usize, completion: &crate::io::Completion) {
+        if completion.is_error() {
+            tracing::debug!(
+                "Worker {} completion error: user_data={}, error={}",
+                worker_id,
+                completion.user_data,
+                completion.error_code().unwrap_or(0)
+            );
+        } else {
+            tracing::trace!(
+                "Worker {} completion: user_data={}, bytes={}",
+                worker_id,
+                completion.user_data,
+                completion.bytes_transferred().unwrap_or(0)
+            );
+        }
+        // In a full implementation, this would dispatch to registered callbacks
+        // based on user_data
+    }
+
+    /// Request shutdown of the reactor.
+    pub fn shutdown(&self) {
+        self.shutdown.store(true, Ordering::Relaxed);
+    }
+
+    /// Check if shutdown has been requested.
+    pub fn is_shutdown(&self) -> bool {
+        self.shutdown.load(Ordering::Relaxed)
     }
 }

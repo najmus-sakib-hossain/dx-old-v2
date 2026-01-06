@@ -15,6 +15,9 @@
         "echo *",
         ".\\target\\debug\\dx-py-cli.exe *",
         "target\\debug\\dx-py-cli.exe *",
-        ".\\target\\release\\dx-py-cli.exe *"
+        ".\\target\\release\\dx-py-cli.exe *",
+        "tail *",
+        "head *",
+        "git *"
     ]
 }

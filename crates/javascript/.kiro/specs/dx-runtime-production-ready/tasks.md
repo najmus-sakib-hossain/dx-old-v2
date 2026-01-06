@@ -76,7 +76,7 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Verify stack traces contain source locations
   - Ask the user if questions arise
 
-- [-] 5. Loop and Control Flow Completeness
+- [x] 5. Loop and Control Flow Completeness
   - [x] 5.1 Verify loop variable updates with Cranelift Variable system
     - Ensure `def_var`/`use_var` pattern is used consistently
     - Test i++, i--, i+=n patterns
@@ -89,18 +89,19 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
     - Generate correct jump targets for labeled statements
     - Modify `runtime/src/compiler/statements.rs`
     - _Requirements: 3.6_
-  - [-] 5.4 Write property test for break/continue targeting
+  - [x] 5.4 Write property test for break/continue targeting ✓ PBT PASSED (12 tests)
     - **Property 11: Break/Continue Targeting**
     - **Validates: Requirements 3.4, 3.5, 3.6**
-  - [ ] 5.5 Verify phi node handling in conditionals
+  - [x] 5.5 Verify phi node handling in conditionals
     - Test variable modification in if/else branches
     - Ensure correct value at join point
     - _Requirements: 3.7_
-  - [ ] 5.6 Write property test for phi node value merging
+    - ✓ Verified: Cranelift Variable system with def_var/use_var pattern handles phi nodes automatically
+  - [x] 5.6 Write property test for phi node value merging ✓ PBT PASSED (13 tests)
     - **Property 12: Phi Node Value Merging**
     - **Validates: Requirements 3.7**
 
-- [ ] 6. Checkpoint - Control Flow
+- [x] 6. Checkpoint - Control Flow
   - Ensure all loop and control flow tests pass
   - Test nested loops with break/continue
   - Ask the user if questions arise
