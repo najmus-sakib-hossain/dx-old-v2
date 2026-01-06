@@ -163,6 +163,36 @@ The extension shows validation status in the status bar:
 - ✓ Green checkmark: File is valid and saveable
 - ⚠ Warning: File has syntax errors (click to see details)
 
+### Universal Token Counter
+
+The extension displays a token count in the status bar for ANY open file. This helps you understand how many tokens your file will consume when sent to an LLM.
+
+**Status Bar Display:**
+- Shows token count (e.g., `1.2k tokens` or `450 tokens`)
+- Updates in real-time as you type
+- Click to see detailed breakdown by model
+
+**Click for Details Panel:**
+When you click the token count, a panel opens showing:
+
+| Model | Tokenizer | Tokens | Est. Cost |
+|-------|-----------|--------|-----------|
+| GPT-4o | cl100k_base | 1,234 | $0.0031 |
+| o1 | o200k_base | 1,190 | $0.0179 |
+| Claude Sonnet 4 | claude | 1,315 | $0.0039 |
+| Gemini 3 | gemini | 1,428 | $0.0002 |
+| Llama 3 | llama | 1,351 | $0.0003 |
+
+**Supported Models:**
+- **GPT-4o** (cl100k_base tokenizer) - OpenAI's flagship model
+- **o1** (o200k_base tokenizer) - OpenAI's reasoning model
+- **Claude Sonnet 4** - Anthropic's latest model
+- **Gemini 3** - Google's multimodal model
+- **Llama 3** - Meta's open-source model
+
+**Commands:**
+- `DX: Show Token Count (All Models)` - Open the detailed token panel
+
 ## 📋 Human Format V3 Features
 
 ### No [config] Header

@@ -452,6 +452,11 @@
         "icon": "$(symbol-number)"
       },
       {
+        "command": "dx.showUniversalTokenPanel",
+        "title": "DX: Show Token Count (All Models)",
+        "icon": "$(symbol-number)"
+      },
+      {
         "command": "dx.style.showCSSViewer",
         "title": "DX Style: Show CSS Viewer",
         "icon": "$(eye)"
