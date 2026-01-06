@@ -447,6 +447,11 @@
         "icon": "$(database)"
       },
       {
+        "command": "dx.showTokenPanel",
+        "title": "DX: Show Token Count (All Models)",
+        "icon": "$(symbol-number)"
+      },
+      {
         "command": "dx.showTokenDetails",
         "title": "DX: Show Token Details",
         "icon": "$(symbol-number)"
