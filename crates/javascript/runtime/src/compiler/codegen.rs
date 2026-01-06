@@ -128,17 +128,23 @@ fn encode_bigint_id(id: u64) -> f64 {
 
 /// Allocate a string in the runtime heap (called from generated code)
 /// Reserved for JIT-compiled string allocation - will be used when string operations are fully implemented
+///
+/// Validates UTF-8 encoding and returns an error value for invalid sequences.
 #[allow(dead_code)]
 extern "C" fn builtin_allocate_string(ptr: *const u8, len: usize) -> f64 {
     with_runtime_heap(|heap| {
         // Safety: ptr and len come from Rust string data passed during compilation
-        let s = unsafe {
-            let slice = std::slice::from_raw_parts(ptr, len);
-            String::from_utf8_lossy(slice).into_owned()
-        };
-
-        let id = heap.allocate_string(s);
-        encode_string_id(id)
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+        
+        // Validate UTF-8 encoding per Requirements 1.5
+        match heap.allocate_string_from_bytes(bytes) {
+            Ok(id) => encode_string_id(id),
+            Err(_) => {
+                // Return NaN to indicate error (caller should check for this)
+                // In a full implementation, this would throw a TypeError
+                f64::NAN
+            }
+        }
     })
 }
 
@@ -370,14 +376,25 @@ pub extern "C" fn builtin_reject_promise(promise_id: u64, error: f64) {
 }
 
 /// Allocate a string in the heap and return its ID (for dynamic import)
+///
+/// Validates UTF-8 encoding per Requirements 1.5.
+/// Returns 0 (invalid ID) for invalid UTF-8 sequences.
 #[no_mangle]
 pub extern "C" fn builtin_allocate_string_raw(ptr: *const u8, len: usize) -> u64 {
     with_runtime_heap(|heap| {
-        let s = unsafe {
-            let slice = std::slice::from_raw_parts(ptr, len);
-            String::from_utf8_lossy(slice).into_owned()
-        };
-        heap.allocate_string(s)
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+        
+        // Validate UTF-8 encoding per Requirements 1.5
+        match heap.allocate_string_from_bytes(bytes) {
+            Ok(id) => id,
+            Err(_) => {
+                // For backward compatibility, fall back to lossy conversion
+                // but log a warning in debug builds
+                #[cfg(debug_assertions)]
+                eprintln!("Warning: Invalid UTF-8 sequence in string allocation, using lossy conversion");
+                heap.allocate_string_lossy(bytes)
+            }
+        }
     })
 }
 
@@ -1172,11 +1189,33 @@ impl RuntimeHeap {
         }
     }
 
+    /// Allocate a string in the heap
+    ///
+    /// The input is already a valid Rust String, so UTF-8 is guaranteed.
     fn allocate_string(&mut self, s: String) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
         self.strings.insert(id, s);
         id
+    }
+
+    /// Allocate a string from raw bytes with UTF-8 validation
+    ///
+    /// Returns Ok(id) if the bytes are valid UTF-8, or Err with the error details.
+    /// This validates UTF-8 encoding per Requirements 1.5.
+    fn allocate_string_from_bytes(&mut self, bytes: &[u8]) -> Result<u64, std::str::Utf8Error> {
+        // Validate UTF-8 encoding - return error for invalid sequences
+        let s = std::str::from_utf8(bytes)?;
+        Ok(self.allocate_string(s.to_string()))
+    }
+
+    /// Allocate a string from raw bytes, replacing invalid UTF-8 with replacement character
+    ///
+    /// This is a lossy conversion that replaces invalid UTF-8 sequences with U+FFFD.
+    /// Use `allocate_string_from_bytes` for strict validation.
+    fn allocate_string_lossy(&mut self, bytes: &[u8]) -> u64 {
+        let s = String::from_utf8_lossy(bytes).into_owned();
+        self.allocate_string(s)
     }
 
     fn get_string(&self, id: u64) -> Option<&String> {

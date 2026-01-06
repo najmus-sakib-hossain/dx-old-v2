@@ -208,24 +208,419 @@ fn run_check(
 }
 
 fn run_format(
-    _paths: &[std::path::PathBuf],
-    _check: bool,
-    _write: bool,
-    _cli: &Cli,
+    paths: &[std::path::PathBuf],
+    check: bool,
+    write: bool,
+    cli: &Cli,
 ) -> Result<bool, Box<dyn std::error::Error>> {
-    // Format implementation would go here
-    println!("Format command not yet implemented");
-    Ok(false)
+    use dx_check::languages::{
+        FileProcessor, FileStatus, GoHandler, MarkdownHandler, PythonHandler, RustHandler,
+        TomlHandler,
+    };
+    use rayon::prelude::*;
+
+    let root = paths.first().map(|p| p.as_path()).unwrap_or(Path::new("."));
+
+    // Load config
+    let config = if let Some(ref config_path) = cli.config {
+        let content = std::fs::read_to_string(config_path)?;
+        toml::from_str(&content)?
+    } else {
+        CheckerConfig::auto_detect(root)
+    };
+
+    // Create file processor with all language handlers
+    let mut processor = FileProcessor::new();
+    processor.register(PythonHandler::new());
+    processor.register(GoHandler::new());
+    processor.register(RustHandler::new());
+    processor.register(TomlHandler::new());
+    processor.register(MarkdownHandler::new());
+
+    // Collect files to format
+    let files = collect_files_to_process(paths, &config)?;
+
+    if cli.verbose {
+        println!("Found {} files to format", files.len());
+    }
+
+    let start = std::time::Instant::now();
+    let mut has_changes = false;
+    let mut error_count = 0;
+
+    // Process files (parallel or sequential based on config)
+    let results: Vec<(std::path::PathBuf, Result<FileStatus, String>)> = if cli.threads == 1 {
+        files
+            .iter()
+            .map(|path| {
+                let result = process_format_file(&processor, path, check, write);
+                (path.clone(), result)
+            })
+            .collect()
+    } else {
+        files
+            .par_iter()
+            .map(|path| {
+                let result = process_format_file(&processor, path, check, write);
+                (path.clone(), result)
+            })
+            .collect()
+    };
+
+    // Report results
+    for (path, result) in results {
+        match result {
+            Ok(FileStatus::Changed) => {
+                has_changes = true;
+                if write {
+                    if !cli.quiet {
+                        println!("Formatted: {}", path.display());
+                    }
+                } else {
+                    println!("Would format: {}", path.display());
+                }
+            }
+            Ok(FileStatus::Unchanged) => {
+                if cli.verbose {
+                    println!("Unchanged: {}", path.display());
+                }
+            }
+            Ok(FileStatus::Ignored) => {
+                if cli.verbose {
+                    println!("Ignored: {}", path.display());
+                }
+            }
+            Ok(FileStatus::Error(diag)) => {
+                error_count += 1;
+                eprintln!("Error in {}: {}", path.display(), diag.message);
+            }
+            Err(e) => {
+                error_count += 1;
+                eprintln!("Error formatting {}: {}", path.display(), e);
+            }
+        }
+    }
+
+    let duration = start.elapsed();
+
+    if !cli.quiet {
+        println!(
+            "\nFormatted {} files in {:.2}s ({} errors)",
+            files.len(),
+            duration.as_secs_f64(),
+            error_count
+        );
+    }
+
+    // Return true if there are changes (in check mode) or errors
+    Ok(if check { has_changes } else { error_count > 0 })
+}
+
+fn process_format_file(
+    processor: &dx_check::languages::FileProcessor,
+    path: &std::path::Path,
+    check: bool,
+    write: bool,
+) -> Result<dx_check::languages::FileStatus, String> {
+    let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+
+    // In check mode, we don't write; otherwise respect the write flag
+    let should_write = !check && write;
+
+    processor.format(path, &content, should_write).map_err(|d| d.message)
+}
+
+fn collect_files_to_process(
+    paths: &[std::path::PathBuf],
+    config: &CheckerConfig,
+) -> Result<Vec<std::path::PathBuf>, Box<dyn std::error::Error>> {
+    use ignore::WalkBuilder;
+
+    let mut files = Vec::new();
+
+    for path in paths {
+        if path.is_file() {
+            files.push(path.clone());
+            continue;
+        }
+
+        let walker = WalkBuilder::new(path)
+            .standard_filters(true)
+            .hidden(true)
+            .build();
+
+        for entry in walker.flatten() {
+            let entry_path = entry.path();
+
+            if !entry_path.is_file() {
+                continue;
+            }
+
+            // Check extension
+            let ext = entry_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            let supported = matches!(
+                ext,
+                "js" | "jsx"
+                    | "ts"
+                    | "tsx"
+                    | "mjs"
+                    | "cjs"
+                    | "py"
+                    | "pyi"
+                    | "go"
+                    | "rs"
+                    | "toml"
+                    | "md"
+            );
+
+            if !supported {
+                continue;
+            }
+
+            // Check exclude patterns
+            let matches_exclude = config.exclude.iter().any(|pattern| {
+                glob::Pattern::new(pattern)
+                    .map(|p| p.matches_path(entry_path))
+                    .unwrap_or(false)
+            });
+
+            if matches_exclude {
+                continue;
+            }
+
+            files.push(entry_path.to_path_buf());
+        }
+    }
+
+    Ok(files)
 }
 
 fn run_lint(
-    _paths: &[std::path::PathBuf],
-    _format: &OutputFormat,
-    _cli: &Cli,
+    paths: &[std::path::PathBuf],
+    format: &OutputFormat,
+    cli: &Cli,
 ) -> Result<bool, Box<dyn std::error::Error>> {
-    // Lint implementation would go here
-    println!("Lint command not yet implemented");
-    Ok(false)
+    use dx_check::languages::{
+        FileProcessor, GoHandler, MarkdownHandler, PythonHandler, RustHandler, TomlHandler,
+    };
+    use rayon::prelude::*;
+
+    let root = paths.first().map(|p| p.as_path()).unwrap_or(Path::new("."));
+
+    // Load config
+    let config = if let Some(ref config_path) = cli.config {
+        let content = std::fs::read_to_string(config_path)?;
+        toml::from_str(&content)?
+    } else {
+        CheckerConfig::auto_detect(root)
+    };
+
+    // Create checker for JS/TS files
+    let checker = Checker::new(config.clone());
+
+    // Create file processor for other languages
+    let mut processor = FileProcessor::new();
+    processor.register(PythonHandler::new());
+    processor.register(GoHandler::new());
+    processor.register(RustHandler::new());
+    processor.register(TomlHandler::new());
+    processor.register(MarkdownHandler::new());
+
+    // Collect files to lint
+    let files = collect_files_to_process(paths, &config)?;
+
+    if cli.verbose {
+        println!("Found {} files to lint", files.len());
+    }
+
+    let start = std::time::Instant::now();
+
+    // Process files and collect diagnostics
+    let all_diagnostics: Vec<dx_check::diagnostics::Diagnostic> = if cli.threads == 1 {
+        files
+            .iter()
+            .flat_map(|path| lint_file(&checker, &processor, path))
+            .collect()
+    } else {
+        files
+            .par_iter()
+            .flat_map(|path| lint_file(&checker, &processor, path))
+            .collect()
+    };
+
+    let duration = start.elapsed();
+
+    // Count errors and warnings
+    let error_count = all_diagnostics
+        .iter()
+        .filter(|d| d.severity == dx_check::diagnostics::DiagnosticSeverity::Error)
+        .count();
+    let warning_count = all_diagnostics
+        .iter()
+        .filter(|d| d.severity == dx_check::diagnostics::DiagnosticSeverity::Warning)
+        .count();
+
+    // Output results based on format
+    match format {
+        OutputFormat::Pretty => {
+            for diagnostic in &all_diagnostics {
+                if let Ok(source) = std::fs::read_to_string(&diagnostic.file) {
+                    output::print_diagnostic(diagnostic, &source);
+                }
+            }
+
+            if !cli.quiet {
+                output::print_summary(
+                    files.len(),
+                    error_count,
+                    warning_count,
+                    duration.as_millis() as u64,
+                    files.len() as f64 / duration.as_secs_f64(),
+                );
+            }
+        }
+        OutputFormat::Json => {
+            let json = serde_json::json!({
+                "files_checked": files.len(),
+                "errors": error_count,
+                "warnings": warning_count,
+                "duration_ms": duration.as_millis(),
+                "diagnostics": all_diagnostics.iter().map(|d| {
+                    serde_json::json!({
+                        "file": d.file.display().to_string(),
+                        "span": { "start": d.span.start, "end": d.span.end },
+                        "severity": d.severity.as_str(),
+                        "rule": d.rule_id,
+                        "message": d.message,
+                    })
+                }).collect::<Vec<_>>(),
+            });
+            println!("{}", serde_json::to_string_pretty(&json)?);
+        }
+        OutputFormat::Compact => {
+            for diagnostic in &all_diagnostics {
+                println!(
+                    "{}:{}:{}: {} [{}] {}",
+                    diagnostic.file.display(),
+                    diagnostic.span.start,
+                    diagnostic.span.end,
+                    diagnostic.severity.as_str(),
+                    diagnostic.rule_id,
+                    diagnostic.message,
+                );
+            }
+        }
+        OutputFormat::Github => {
+            for diagnostic in &all_diagnostics {
+                let level = match diagnostic.severity {
+                    dx_check::diagnostics::DiagnosticSeverity::Error => "error",
+                    dx_check::diagnostics::DiagnosticSeverity::Warning => "warning",
+                    _ => "notice",
+                };
+                println!(
+                    "::{} file={},line=1::{}",
+                    level,
+                    diagnostic.file.display(),
+                    diagnostic.message,
+                );
+            }
+        }
+        OutputFormat::Junit => {
+            println!(r#"<?xml version="1.0" encoding="UTF-8"?>"#);
+            println!(r#"<testsuites>"#);
+            println!(
+                r#"  <testsuite name="dx-check-lint" tests="{}" failures="{}">"#,
+                files.len(),
+                error_count,
+            );
+            for diagnostic in &all_diagnostics {
+                println!(
+                    r#"    <testcase name="{}"><failure message="{}"/></testcase>"#,
+                    diagnostic.rule_id,
+                    diagnostic.message.replace('"', "&quot;"),
+                );
+            }
+            println!(r#"  </testsuite>"#);
+            println!(r#"</testsuites>"#);
+        }
+    }
+
+    Ok(error_count > 0)
+}
+
+fn lint_file(
+    checker: &Checker,
+    processor: &dx_check::languages::FileProcessor,
+    path: &std::path::Path,
+) -> Vec<dx_check::diagnostics::Diagnostic> {
+    let content = match std::fs::read_to_string(path) {
+        Ok(c) => c,
+        Err(e) => {
+            return vec![dx_check::diagnostics::Diagnostic::error(
+                path.to_path_buf(),
+                dx_check::diagnostics::Span::new(0, 0),
+                "io-error",
+                format!("Failed to read file: {}", e),
+            )];
+        }
+    };
+
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+
+    // Use checker for JS/TS files
+    if matches!(ext, "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs") {
+        return checker.check_source(path, &content).unwrap_or_default();
+    }
+
+    // Use language-specific handlers for other files
+    match processor.lint(path, &content) {
+        Ok(diagnostics) => diagnostics
+            .into_iter()
+            .map(|d| {
+                let span = if let (Some(line), Some(col)) = (d.line, d.column) {
+                    // Convert line/col to approximate byte offset
+                    let offset = content
+                        .lines()
+                        .take(line.saturating_sub(1))
+                        .map(|l| l.len() + 1)
+                        .sum::<usize>()
+                        + col.saturating_sub(1);
+                    dx_check::diagnostics::Span::new(offset as u32, (offset + 1) as u32)
+                } else {
+                    dx_check::diagnostics::Span::new(0, 0)
+                };
+
+                let severity = match d.severity {
+                    dx_check::languages::Severity::Error => {
+                        dx_check::diagnostics::DiagnosticSeverity::Error
+                    }
+                    dx_check::languages::Severity::Warning => {
+                        dx_check::diagnostics::DiagnosticSeverity::Warning
+                    }
+                    dx_check::languages::Severity::Info => {
+                        dx_check::diagnostics::DiagnosticSeverity::Info
+                    }
+                };
+
+                dx_check::diagnostics::Diagnostic {
+                    file: path.to_path_buf(),
+                    span,
+                    severity,
+                    rule_id: d.category,
+                    message: d.message,
+                    suggestion: None,
+                    related: Vec::new(),
+                    fix: None,
+                }
+            })
+            .collect(),
+        Err(e) => vec![dx_check::diagnostics::Diagnostic::error(
+            path.to_path_buf(),
+            dx_check::diagnostics::Span::new(0, 0),
+            "lint-error",
+            e.message,
+        )],
+    }
 }
 
 fn run_init(force: bool) -> Result<bool, Box<dyn std::error::Error>> {

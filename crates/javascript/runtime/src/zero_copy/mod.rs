@@ -142,38 +142,55 @@ impl ZeroCopyReader {
     }
 }
 
-/// Legacy zero-copy file reader (kept for backward compatibility)
+/// Legacy zero-copy file reader
+///
+/// This struct provides safe zero-copy access to memory-mapped file content.
+/// The content reference is tied to the lifetime of the struct, ensuring
+/// memory safety without unsafe lifetime extension.
 pub struct ZeroCopyFile {
-    _mmap: Mmap,
-    content: &'static str,
+    mmap: Mmap,
 }
 
 impl ZeroCopyFile {
-    /// Read file with zero copies - instant
+    /// Read file with zero copies
+    ///
+    /// Returns a ZeroCopyFile that owns the memory mapping.
+    /// Use `as_str()` to get a reference to the content.
     pub fn read(path: &Path) -> io::Result<Self> {
         let file = File::open(path)?;
+        // SAFETY: The file is open and we're mapping it read-only
         let mmap = unsafe { Mmap::map(&file)? };
 
-        // SAFETY: We keep mmap alive, so the pointer is valid
-        let content = unsafe {
-            let ptr = mmap.as_ptr();
-            let len = mmap.len();
-            let slice = std::slice::from_raw_parts(ptr, len);
-            std::str::from_utf8_unchecked(slice)
-        };
+        // Validate UTF-8 before returning
+        std::str::from_utf8(&mmap)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
-        // Transmute to 'static - safe because we keep _mmap alive
-        let content: &'static str = unsafe { std::mem::transmute(content) };
-
-        Ok(Self {
-            _mmap: mmap,
-            content,
-        })
+        Ok(Self { mmap })
     }
 
     /// Get content as string slice
+    ///
+    /// The returned reference is valid for the lifetime of this ZeroCopyFile.
+    /// This is safe because the mmap is owned by this struct.
     pub fn as_str(&self) -> &str {
-        self.content
+        // SAFETY: We validated UTF-8 in read(), and mmap is still valid
+        // because it's owned by self
+        unsafe { std::str::from_utf8_unchecked(&self.mmap) }
+    }
+
+    /// Get content as bytes
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.mmap
+    }
+
+    /// Get content length
+    pub fn len(&self) -> usize {
+        self.mmap.len()
+    }
+
+    /// Check if content is empty
+    pub fn is_empty(&self) -> bool {
+        self.mmap.is_empty()
     }
 }
 

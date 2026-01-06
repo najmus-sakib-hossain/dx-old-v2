@@ -3,12 +3,16 @@
 //! Persistent binary AST cache for instant re-linting of unchanged files.
 //! Uses memory-mapped files for zero-copy access.
 
+use bincode::{Decode, Encode};
 use parking_lot::RwLock;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
+
+/// Cache format version - increment when format changes
+const CACHE_VERSION: u32 = 1;
 
 /// Binary AST cache with memory-mapped storage
 pub struct AstCache {
@@ -22,17 +26,19 @@ pub struct AstCache {
     current_size: Arc<RwLock<u64>>,
 }
 
-/// Cache index for O(1) lookup
-#[derive(Default)]
+/// Serializable cache index for persistence
+#[derive(Default, Encode, Decode)]
 struct CacheIndex {
+    /// Cache format version
+    version: u32,
     /// Content hash -> cache entry
     entries: HashMap<[u8; 32], CacheEntry>,
 }
 
 /// Individual cache entry
-#[derive(Clone)]
+#[derive(Clone, Encode, Decode)]
 struct CacheEntry {
-    /// Path to the cache file
+    /// Path to the cache file (relative to cache dir)
     cache_path: PathBuf,
     /// Size in bytes
     size: u64,
@@ -192,8 +198,52 @@ impl AstCache {
         }
 
         let data = std::fs::read(&index_path)?;
-        // In production, we'd deserialize the index properly
-        // For now, just scan the cache directory
+
+        // Deserialize the index using bincode 2.x API
+        let config = bincode::config::standard();
+        match bincode::decode_from_slice::<CacheIndex, _>(&data, config) {
+            Ok((loaded_index, _)) => {
+                // Check version compatibility
+                if loaded_index.version != CACHE_VERSION {
+                    // Version mismatch - clear cache and start fresh
+                    tracing::info!(
+                        "Cache version mismatch (found {}, expected {}), clearing cache",
+                        loaded_index.version,
+                        CACHE_VERSION
+                    );
+                    self.clear()?;
+                    return Ok(());
+                }
+
+                // Validate entries exist on disk
+                let mut valid_entries = HashMap::new();
+                let mut valid_size = 0u64;
+
+                for (hash, entry) in loaded_index.entries {
+                    let full_path = self.cache_dir.join(&entry.cache_path);
+                    if full_path.exists() {
+                        valid_size += entry.size;
+                        valid_entries.insert(hash, entry);
+                    }
+                }
+
+                *self.index.write() = CacheIndex {
+                    version: CACHE_VERSION,
+                    entries: valid_entries,
+                };
+                *self.current_size.write() = valid_size;
+
+                tracing::debug!(
+                    "Loaded cache index with {} entries ({} bytes)",
+                    self.index.read().entries.len(),
+                    valid_size
+                );
+            }
+            Err(e) => {
+                tracing::warn!("Failed to deserialize cache index: {}, clearing cache", e);
+                self.clear()?;
+            }
+        }
 
         Ok(())
     }
@@ -201,8 +251,27 @@ impl AstCache {
     /// Save index to disk
     pub fn save_index(&self) -> std::io::Result<()> {
         let index_path = self.cache_dir.join("index.bin");
-        // In production, we'd serialize the index properly
-        // For now, this is a placeholder
+
+        let index = self.index.read();
+        let cache_index = CacheIndex {
+            version: CACHE_VERSION,
+            entries: index.entries.clone(),
+        };
+
+        let config = bincode::config::standard();
+        let data = bincode::encode_to_vec(&cache_index, config)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+
+        // Write atomically using a temp file
+        let temp_path = self.cache_dir.join("index.bin.tmp");
+        std::fs::write(&temp_path, &data)?;
+        std::fs::rename(&temp_path, &index_path)?;
+
+        tracing::debug!(
+            "Saved cache index with {} entries",
+            cache_index.entries.len()
+        );
+
         Ok(())
     }
 

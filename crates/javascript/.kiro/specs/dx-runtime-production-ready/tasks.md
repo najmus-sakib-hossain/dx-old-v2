@@ -6,31 +6,31 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
 
 ## Tasks
 
-- [ ] 1. Memory Safety and Initialization Fixes
-  - [ ] 1.1 Implement zero-initialization in Arena_Allocator
+- [x] 1. Memory Safety and Initialization Fixes
+  - [x] 1.1 Implement zero-initialization in Arena_Allocator
     - Modify `runtime/src/runtime/memory.rs` to zero-fill allocated memory
     - Use `alloc_zeroed` or explicit memset after allocation
     - _Requirements: 1.1_
-  - [ ] 1.2 Write property test for memory zero-initialization
+  - [x] 1.2 Write property test for memory zero-initialization
     - **Property 1: Memory Zero-Initialization**
     - **Validates: Requirements 1.1**
-  - [ ] 1.3 Add thread-safe synchronization to String_Interner
+  - [x] 1.3 Add thread-safe synchronization to String_Interner
     - Wrap string interner in `RwLock` or use `dashmap` for concurrent access
     - Modify `runtime/src/value/string.rs`
     - _Requirements: 1.2_
-  - [ ] 1.4 Write property test for thread-safe string interner
+  - [x] 1.4 Write property test for thread-safe string interner
     - **Property 2: Thread-Safe String Interner**
     - **Validates: Requirements 1.2**
-  - [ ] 1.5 Fix unsafe lifetime extension in ZeroCopyReader
+  - [x] 1.5 Fix unsafe lifetime extension in ZeroCopyReader
     - Remove `unsafe { std::mem::transmute }` to 'static lifetime
     - Use proper lifetime bounds or owned data
     - Modify `runtime/src/zero_copy/mod.rs`
     - _Requirements: 1.3_
-  - [ ] 1.6 Add UTF-8 validation to string allocation
+  - [x] 1.6 Add UTF-8 validation to string allocation
     - Validate UTF-8 in `RuntimeHeap::allocate_string`
     - Return error for invalid sequences
     - _Requirements: 1.5_
-  - [ ] 1.7 Write property test for UTF-8 validation
+  - [x] 1.7 Write property test for UTF-8 validation
     - **Property 5: UTF-8 String Validation**
     - **Validates: Requirements 1.5**
 
