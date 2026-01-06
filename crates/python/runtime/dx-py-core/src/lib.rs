@@ -84,7 +84,7 @@ pub use pygenerator::{
     CoroutineResult, CoroutineState, GeneratorResult, GeneratorState, PyCoroutine, PyGenerator,
 };
 pub use pyint::PyInt;
-pub use pylist::{PyList, PyIterator};
+pub use pylist::{PyCell, PyCode, PyList, PyIterator, PyModule, PyValue};
 pub use pystr::PyStr;
 pub use pytuple::PyTuple;
 pub use types::{PyInstance, PySuper, PyType, PyTypeSlot, TypeFlags};

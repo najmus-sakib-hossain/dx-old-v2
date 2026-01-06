@@ -1247,6 +1247,16 @@ fn value_to_json(value: &PyValue) -> RuntimeResult<String> {
         PyValue::Iterator(_) => {
             Ok("\"<iterator>\"".to_string())
         }
+        PyValue::Module(m) => {
+            Ok(format!("\"<module '{}'>\"", escape_json_string(&m.name)))
+        }
+        PyValue::Code(c) => {
+            Ok(format!("\"<code object {}>\"", escape_json_string(&c.name)))
+        }
+        PyValue::Cell(cell) => {
+            // Serialize the cell's contents
+            value_to_json(&cell.get())
+        }
     }
 }
 
@@ -3631,6 +3641,26 @@ fn value_to_json_with_options(
                 escape_json_string("<iterator>")
             };
             Ok(format!("\"{}\"", iter_str))
+        }
+        PyValue::Module(m) => {
+            let mod_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<module '{}'>", m.name))
+            } else {
+                escape_json_string(&format!("<module '{}'>", m.name))
+            };
+            Ok(format!("\"{}\"", mod_str))
+        }
+        PyValue::Code(c) => {
+            let code_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<code object {}>", c.name))
+            } else {
+                escape_json_string(&format!("<code object {}>", c.name))
+            };
+            Ok(format!("\"{}\"", code_str))
+        }
+        PyValue::Cell(cell) => {
+            // Serialize the cell's contents
+            value_to_json_with_options(&cell.get(), options, depth)
         }
     }
 }

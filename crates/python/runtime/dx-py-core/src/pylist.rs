@@ -328,6 +328,9 @@ impl PyValue {
             PyValue::Builtin(_) => true,
             PyValue::Function(_) => true,
             PyValue::Iterator(_) => true,
+            PyValue::Module(_) => true,
+            PyValue::Code(_) => true,
+            PyValue::Cell(cell) => !cell.is_empty(),
         }
     }
 
@@ -484,6 +487,78 @@ impl PyValue {
             | PyValue::Str(_) => {}
             // Exception, BoundMethod, Builtin, Function, Iterator don't have headers in current implementation
             PyValue::Exception(_) | PyValue::BoundMethod(_) | PyValue::Builtin(_) | PyValue::Function(_) | PyValue::Iterator(_) => {}
+            // Module has a header but uses Arc for reference counting
+            PyValue::Module(module) => {
+                if module.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+
+                if module.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            // Code objects have headers
+            PyValue::Code(code) => {
+                if code.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+
+                if code.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            // Cells don't have headers, they use Arc internally
+            PyValue::Cell(_) => {}
+        }
+    }
+
+    /// Get the value as a module reference
+    pub fn as_module(&self) -> Option<&Arc<PyModule>> {
+        match self {
+            PyValue::Module(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// Get the value as a code object reference
+    pub fn as_code(&self) -> Option<&Arc<PyCode>> {
+        match self {
+            PyValue::Code(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// Get the value as a cell reference
+    pub fn as_cell(&self) -> Option<&Arc<PyCell>> {
+        match self {
+            PyValue::Cell(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// Get the value as a function reference
+    pub fn as_function(&self) -> Option<&Arc<crate::pyfunction::PyFunction>> {
+        match self {
+            PyValue::Function(f) => Some(f),
+            _ => None,
+        }
+    }
+
+    /// Get the value as a builtin function reference
+    pub fn as_builtin(&self) -> Option<&Arc<crate::pyfunction::PyBuiltinFunction>> {
+        match self {
+            PyValue::Builtin(b) => Some(b),
+            _ => None,
         }
     }
 }
@@ -508,6 +583,9 @@ impl std::fmt::Debug for PyValue {
             PyValue::Builtin(b) => write!(f, "<built-in function {}>", b.name),
             PyValue::Function(func) => write!(f, "<function {}>", func.name),
             PyValue::Iterator(_) => write!(f, "<iterator>"),
+            PyValue::Module(m) => write!(f, "<module '{}'>", m.name),
+            PyValue::Code(c) => write!(f, "<code object {} at {:p}>", c.name, Arc::as_ptr(c)),
+            PyValue::Cell(cell) => write!(f, "<cell: {:?}>", cell.get()),
         }
     }
 }
@@ -827,5 +905,139 @@ mod tests {
         if let PyValue::Int(v) = list.getitem(0).unwrap() {
             assert_eq!(v, 1);
         }
+    }
+
+    #[test]
+    fn test_pycell_creation() {
+        let cell = PyCell::new(PyValue::Int(42));
+        if let PyValue::Int(v) = cell.get() {
+            assert_eq!(v, 42);
+        } else {
+            panic!("Expected Int");
+        }
+    }
+
+    #[test]
+    fn test_pycell_set() {
+        let cell = PyCell::new(PyValue::Int(1));
+        cell.set(PyValue::Int(100));
+        if let PyValue::Int(v) = cell.get() {
+            assert_eq!(v, 100);
+        } else {
+            panic!("Expected Int");
+        }
+    }
+
+    #[test]
+    fn test_pycell_empty() {
+        let cell = PyCell::empty();
+        assert!(cell.is_empty());
+        
+        cell.set(PyValue::Int(1));
+        assert!(!cell.is_empty());
+    }
+
+    #[test]
+    fn test_pymodule_creation() {
+        let module = PyModule::new("test_module");
+        assert_eq!(&*module.name, "test_module");
+        assert!(!module.initialized);
+        
+        // Check __name__ is set
+        if let Some(PyValue::Str(name)) = module.get_attr("__name__") {
+            assert_eq!(&*name, "test_module");
+        } else {
+            panic!("Expected __name__ attribute");
+        }
+    }
+
+    #[test]
+    fn test_pymodule_attributes() {
+        let module = PyModule::new("mymod");
+        module.set_attr("x", PyValue::Int(42));
+        
+        assert!(module.has_attr("x"));
+        if let Some(PyValue::Int(v)) = module.get_attr("x") {
+            assert_eq!(v, 42);
+        } else {
+            panic!("Expected Int");
+        }
+        
+        assert!(module.del_attr("x"));
+        assert!(!module.has_attr("x"));
+    }
+
+    #[test]
+    fn test_pymodule_with_doc() {
+        let module = PyModule::new("documented")
+            .with_doc("This is a test module");
+        
+        assert_eq!(module.doc.as_ref().map(|s| &**s), Some("This is a test module"));
+    }
+
+    #[test]
+    fn test_pycode_creation() {
+        let code = PyCode::new("test_func", "test.py");
+        assert_eq!(&*code.name, "test_func");
+        assert_eq!(&*code.filename, "test.py");
+        assert_eq!(code.firstlineno, 1);
+    }
+
+    #[test]
+    fn test_pycode_flags() {
+        let mut code = PyCode::new("gen", "test.py");
+        code.flags = 0x0020; // GENERATOR
+        assert!(code.is_generator());
+        assert!(!code.is_coroutine());
+        
+        code.flags = 0x0080; // COROUTINE
+        assert!(!code.is_generator());
+        assert!(code.is_coroutine());
+        
+        code.flags = 0x0004; // VARARGS
+        assert!(code.has_varargs());
+        
+        code.flags = 0x0008; // VARKEYWORDS
+        assert!(code.has_varkeywords());
+    }
+
+    #[test]
+    fn test_pyvalue_new_variants_type_name() {
+        let module = Arc::new(PyModule::new("test"));
+        let code = Arc::new(PyCode::new("func", "test.py"));
+        let cell = Arc::new(PyCell::new(PyValue::Int(1)));
+        
+        assert_eq!(PyValue::Module(module).type_name(), "module");
+        assert_eq!(PyValue::Code(code).type_name(), "code");
+        assert_eq!(PyValue::Cell(cell).type_name(), "cell");
+    }
+
+    #[test]
+    fn test_pyvalue_new_variants_to_bool() {
+        let module = Arc::new(PyModule::new("test"));
+        let code = Arc::new(PyCode::new("func", "test.py"));
+        let cell_with_value = Arc::new(PyCell::new(PyValue::Int(1)));
+        let cell_empty = Arc::new(PyCell::empty());
+        
+        assert!(PyValue::Module(module).to_bool());
+        assert!(PyValue::Code(code).to_bool());
+        assert!(PyValue::Cell(cell_with_value).to_bool());
+        assert!(!PyValue::Cell(cell_empty).to_bool());
+    }
+
+    #[test]
+    fn test_pyvalue_new_variants_debug() {
+        let module = Arc::new(PyModule::new("mymodule"));
+        let code = Arc::new(PyCode::new("myfunc", "test.py"));
+        let cell = Arc::new(PyCell::new(PyValue::Int(42)));
+        
+        let module_debug = format!("{:?}", PyValue::Module(module));
+        assert!(module_debug.contains("mymodule"));
+        
+        let code_debug = format!("{:?}", PyValue::Code(code));
+        assert!(code_debug.contains("myfunc"));
+        
+        let cell_debug = format!("{:?}", PyValue::Cell(cell));
+        assert!(cell_debug.contains("42"));
     }
 }

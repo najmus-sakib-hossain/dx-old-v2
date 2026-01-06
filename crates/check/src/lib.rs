@@ -90,7 +90,7 @@ mod config_tests;
 mod engine_tests;
 
 // Re-exports
-pub use cache::AstCache;
+pub use cache::{shutdown_all_caches, AstCache};
 pub use ci::{CiConfigGenerator, CiContext, CiFormatter, CiPlatform};
 pub use cloud::{CloudClient, CloudConfig, SyncStatusInfo, TeamConfig};
 pub use config::CheckerConfig;

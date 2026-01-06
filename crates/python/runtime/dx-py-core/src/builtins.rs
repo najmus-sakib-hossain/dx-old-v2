@@ -231,6 +231,9 @@ fn format_value(value: &PyValue) -> String {
         PyValue::Builtin(b) => format!("<built-in function {}>", b.name),
         PyValue::Function(f) => format!("<function {}>", f.name),
         PyValue::Iterator(_) => "<iterator>".to_string(),
+        PyValue::Module(m) => format!("<module '{}'>", m.name),
+        PyValue::Code(c) => format!("<code object {}>", c.name),
+        PyValue::Cell(cell) => format!("<cell: {:?}>", cell.get()),
     }
 }
 

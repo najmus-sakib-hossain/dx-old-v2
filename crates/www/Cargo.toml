@@ -1,0 +1,113 @@
+[workspace]
+resolver = "2"
+members = [
+    "a11y",
+    "auth",
+    "binary",
+    "cache",
+    "client",
+    "client-tiny",
+    "core",
+    "db",
+    "db-teleport",
+    "debug",
+    "dom",
+    "error",
+    "fallback",
+    "form",
+    "framework-core",
+    "guard",
+    "interaction",
+    "morph",
+    "offline",
+    "packet",
+    "print",
+    "query",
+    "reactor",
+    "rtl",
+    "sched",
+    "server",
+    "state",
+    "sync",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["DX Team <team@dx-www.dev>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dx-www/dx-www"
+rust-version = "1.75"
+
+[workspace.dependencies]
+# Internal crates
+dx-www-a11y = { path = "a11y" }
+dx-www-auth = { path = "auth" }
+dx-www-binary = { path = "binary" }
+dx-www-cache = { path = "cache" }
+dx-www-client = { path = "client" }
+dx-www-client-tiny = { path = "client-tiny" }
+dx-www-core = { path = "core" }
+dx-www-db = { path = "db" }
+dx-www-db-teleport = { path = "db-teleport" }
+dx-www-debug = { path = "debug" }
+dx-www-dom = { path = "dom" }
+dx-www-error = { path = "error" }
+dx-www-fallback = { path = "fallback" }
+dx-www-form = { path = "form" }
+dx-www-framework-core = { path = "framework-core" }
+dx-www-guard = { path = "guard" }
+dx-www-interaction = { path = "interaction" }
+dx-www-morph = { path = "morph" }
+dx-www-offline = { path = "offline" }
+dx-www-packet = { path = "packet" }
+dx-www-print = { path = "print" }
+dx-www-query = { path = "query" }
+dx-www-reactor = { path = "reactor" }
+dx-www-rtl = { path = "rtl" }
+dx-www-sched = { path = "sched" }
+dx-www-server = { path = "server" }
+dx-www-state = { path = "state" }
+dx-www-sync = { path = "sync" }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+bincode = "2.0.0-rc.3"
+
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+
+# Cryptography
+ed25519-dalek = { version = "2.1", features = ["rand_core", "serde"] }
+blake3 = "1.8"
+argon2 = "0.5"
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Testing
+proptest = "1.4"
+
+[workspace.lints.rust]
+unsafe_code = "warn"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"
+pedantic = "warn"
+nursery = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release-with-debug]
+inherits = "release"
+debug = true
+strip = false

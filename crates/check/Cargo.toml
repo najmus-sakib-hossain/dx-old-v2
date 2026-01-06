@@ -94,6 +94,9 @@ dirs = "5.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# Signal handling for graceful shutdown
+ctrlc = "3.4"
+
 # LSP (Language Server Protocol)
 tower-lsp = { version = "0.20", optional = true }
 lsp-types = { version = "0.95", optional = true }

@@ -6,14 +6,14 @@ This implementation plan wires together the existing DX-Py components into a ful
 
 ## Tasks
 
-- [-] 1. Extend PyValue enum with new variants
+- [x] 1. Extend PyValue enum with new variants
   - Add Function, BoundMethod, Class, Instance, Module, Code, Cell variants to PyValue
   - Update type_name() and to_bool() methods for new variants
   - Update Display/Debug implementations
   - _Requirements: 1.1, 3.1, 4.1_
 
-- [ ] 2. Implement PyCell for closures
-  - [ ] 2.1 Create PyCell struct with RefCell<PyValue>
+- [-] 2. Implement PyCell for closures
+  - [-] 2.1 Create PyCell struct with RefCell<PyValue>
     - Implement new(), get(), set() methods
     - Add to dx-py-core/src/lib.rs exports
     - _Requirements: 2.1, 2.2, 2.3_

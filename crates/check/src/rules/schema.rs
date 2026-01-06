@@ -596,6 +596,326 @@ impl Default for DxRuleDatabase {
     }
 }
 
+/// Rule configuration validation errors
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuleConfigError {
+    /// Unknown rule name
+    UnknownRule(String),
+    /// Invalid severity value
+    InvalidSeverity(String),
+    /// Invalid option type
+    InvalidOptionType { option: String, expected: String, got: String },
+    /// Missing required option
+    MissingRequiredOption(String),
+    /// Option value out of range
+    OptionOutOfRange { option: String, min: i64, max: i64, got: i64 },
+    /// Invalid option value
+    InvalidOptionValue { option: String, value: String, reason: String },
+}
+
+impl std::fmt::Display for RuleConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownRule(name) => write!(f, "Unknown rule: {}", name),
+            Self::InvalidSeverity(value) => write!(f, "Invalid severity: {}", value),
+            Self::InvalidOptionType { option, expected, got } => {
+                write!(f, "Invalid type for option '{}': expected {}, got {}", option, expected, got)
+            }
+            Self::MissingRequiredOption(option) => {
+                write!(f, "Missing required option: {}", option)
+            }
+            Self::OptionOutOfRange { option, min, max, got } => {
+                write!(f, "Option '{}' out of range: expected {}..{}, got {}", option, min, max, got)
+            }
+            Self::InvalidOptionValue { option, value, reason } => {
+                write!(f, "Invalid value '{}' for option '{}': {}", value, option, reason)
+            }
+        }
+    }
+}
+
+impl std::error::Error for RuleConfigError {}
+
+/// Rule configuration validator
+pub struct RuleConfigValidator {
+    /// Known rules
+    known_rules: std::collections::HashSet<String>,
+    /// Rule option schemas
+    option_schemas: std::collections::HashMap<String, RuleOptionSchema>,
+}
+
+/// Schema for rule options
+#[derive(Debug, Clone)]
+pub struct RuleOptionSchema {
+    /// Option name
+    pub name: String,
+    /// Option type
+    pub option_type: RuleOptionType,
+    /// Whether the option is required
+    pub required: bool,
+    /// Default value (as JSON)
+    pub default: Option<serde_json::Value>,
+    /// Description
+    pub description: String,
+}
+
+/// Types of rule options
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuleOptionType {
+    /// Boolean option
+    Boolean,
+    /// Integer option with optional range
+    Integer { min: Option<i64>, max: Option<i64> },
+    /// String option with optional allowed values
+    String { allowed: Option<Vec<String>> },
+    /// Array of strings
+    StringArray,
+    /// Object with nested options
+    Object,
+}
+
+impl RuleConfigValidator {
+    /// Create a new validator with built-in rules
+    pub fn new() -> Self {
+        let mut validator = Self {
+            known_rules: std::collections::HashSet::new(),
+            option_schemas: std::collections::HashMap::new(),
+        };
+        
+        // Register built-in rules
+        validator.register_builtin_rules();
+        
+        validator
+    }
+    
+    /// Register built-in rules
+    fn register_builtin_rules(&mut self) {
+        // JavaScript/TypeScript rules
+        let js_rules = [
+            "no-console", "no-debugger", "no-alert", "no-eval",
+            "no-empty", "no-duplicate-keys", "no-unreachable",
+            "no-constant-condition", "no-unsafe-finally", "no-sparse-arrays",
+            "no-var", "no-with", "prefer-const", "eqeqeq", "no-unused-vars",
+        ];
+        
+        for rule in js_rules {
+            self.known_rules.insert(rule.to_string());
+            self.known_rules.insert(format!("js/{}", rule));
+        }
+        
+        // Register option schemas for rules with options
+        self.register_rule_options("no-unused-vars", vec![
+            RuleOptionSchema {
+                name: "ignorePattern".to_string(),
+                option_type: RuleOptionType::String { allowed: None },
+                required: false,
+                default: Some(serde_json::json!("^_")),
+                description: "Pattern for variables to ignore".to_string(),
+            },
+            RuleOptionSchema {
+                name: "ignoreRestSiblings".to_string(),
+                option_type: RuleOptionType::Boolean,
+                required: false,
+                default: Some(serde_json::json!(false)),
+                description: "Ignore rest siblings in destructuring".to_string(),
+            },
+            RuleOptionSchema {
+                name: "args".to_string(),
+                option_type: RuleOptionType::String { 
+                    allowed: Some(vec!["all".to_string(), "after-used".to_string(), "none".to_string()]) 
+                },
+                required: false,
+                default: Some(serde_json::json!("after-used")),
+                description: "How to check function arguments".to_string(),
+            },
+        ]);
+        
+        self.register_rule_options("no-empty", vec![
+            RuleOptionSchema {
+                name: "allowEmptyCatch".to_string(),
+                option_type: RuleOptionType::Boolean,
+                required: false,
+                default: Some(serde_json::json!(false)),
+                description: "Allow empty catch blocks".to_string(),
+            },
+        ]);
+        
+        self.register_rule_options("prefer-const", vec![
+            RuleOptionSchema {
+                name: "destructuring".to_string(),
+                option_type: RuleOptionType::String { 
+                    allowed: Some(vec!["any".to_string(), "all".to_string()]) 
+                },
+                required: false,
+                default: Some(serde_json::json!("any")),
+                description: "How to handle destructuring".to_string(),
+            },
+            RuleOptionSchema {
+                name: "ignoreReadBeforeAssign".to_string(),
+                option_type: RuleOptionType::Boolean,
+                required: false,
+                default: Some(serde_json::json!(false)),
+                description: "Ignore read-before-assign".to_string(),
+            },
+        ]);
+    }
+    
+    /// Register option schemas for a rule
+    pub fn register_rule_options(&mut self, rule: &str, options: Vec<RuleOptionSchema>) {
+        for option in options {
+            let key = format!("{}:{}", rule, option.name);
+            self.option_schemas.insert(key, option);
+        }
+    }
+    
+    /// Validate a rule configuration
+    pub fn validate_rule_config(
+        &self,
+        rule_name: &str,
+        severity: &str,
+        options: Option<&serde_json::Value>,
+    ) -> Result<(), Vec<RuleConfigError>> {
+        let mut errors = Vec::new();
+        
+        // Check if rule exists
+        if !self.known_rules.contains(rule_name) {
+            errors.push(RuleConfigError::UnknownRule(rule_name.to_string()));
+        }
+        
+        // Validate severity
+        match severity.to_lowercase().as_str() {
+            "off" | "warn" | "error" | "0" | "1" | "2" => {}
+            _ => errors.push(RuleConfigError::InvalidSeverity(severity.to_string())),
+        }
+        
+        // Validate options if provided
+        if let Some(opts) = options {
+            if let Some(obj) = opts.as_object() {
+                for (key, value) in obj {
+                    let schema_key = format!("{}:{}", rule_name, key);
+                    if let Some(schema) = self.option_schemas.get(&schema_key) {
+                        if let Err(e) = self.validate_option_value(schema, value) {
+                            errors.push(e);
+                        }
+                    }
+                    // Unknown options are allowed (for forward compatibility)
+                }
+            }
+        }
+        
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+    
+    /// Validate an option value against its schema
+    fn validate_option_value(
+        &self,
+        schema: &RuleOptionSchema,
+        value: &serde_json::Value,
+    ) -> Result<(), RuleConfigError> {
+        match &schema.option_type {
+            RuleOptionType::Boolean => {
+                if !value.is_boolean() {
+                    return Err(RuleConfigError::InvalidOptionType {
+                        option: schema.name.clone(),
+                        expected: "boolean".to_string(),
+                        got: value_type_name(value),
+                    });
+                }
+            }
+            RuleOptionType::Integer { min, max } => {
+                if let Some(n) = value.as_i64() {
+                    if let Some(min_val) = min {
+                        if n < *min_val {
+                            return Err(RuleConfigError::OptionOutOfRange {
+                                option: schema.name.clone(),
+                                min: *min_val,
+                                max: max.unwrap_or(i64::MAX),
+                                got: n,
+                            });
+                        }
+                    }
+                    if let Some(max_val) = max {
+                        if n > *max_val {
+                            return Err(RuleConfigError::OptionOutOfRange {
+                                option: schema.name.clone(),
+                                min: min.unwrap_or(i64::MIN),
+                                max: *max_val,
+                                got: n,
+                            });
+                        }
+                    }
+                } else {
+                    return Err(RuleConfigError::InvalidOptionType {
+                        option: schema.name.clone(),
+                        expected: "integer".to_string(),
+                        got: value_type_name(value),
+                    });
+                }
+            }
+            RuleOptionType::String { allowed } => {
+                if let Some(s) = value.as_str() {
+                    if let Some(allowed_values) = allowed {
+                        if !allowed_values.contains(&s.to_string()) {
+                            return Err(RuleConfigError::InvalidOptionValue {
+                                option: schema.name.clone(),
+                                value: s.to_string(),
+                                reason: format!("must be one of: {}", allowed_values.join(", ")),
+                            });
+                        }
+                    }
+                } else {
+                    return Err(RuleConfigError::InvalidOptionType {
+                        option: schema.name.clone(),
+                        expected: "string".to_string(),
+                        got: value_type_name(value),
+                    });
+                }
+            }
+            RuleOptionType::StringArray => {
+                if !value.is_array() {
+                    return Err(RuleConfigError::InvalidOptionType {
+                        option: schema.name.clone(),
+                        expected: "array".to_string(),
+                        got: value_type_name(value),
+                    });
+                }
+            }
+            RuleOptionType::Object => {
+                if !value.is_object() {
+                    return Err(RuleConfigError::InvalidOptionType {
+                        option: schema.name.clone(),
+                        expected: "object".to_string(),
+                        got: value_type_name(value),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Default for RuleConfigValidator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Get the type name of a JSON value
+fn value_type_name(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Null => "null".to_string(),
+        serde_json::Value::Bool(_) => "boolean".to_string(),
+        serde_json::Value::Number(_) => "number".to_string(),
+        serde_json::Value::String(_) => "string".to_string(),
+        serde_json::Value::Array(_) => "array".to_string(),
+        serde_json::Value::Object(_) => "object".to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -652,5 +972,115 @@ mod tests {
         assert!(db.get_by_name("py/F841").is_some());
         assert_eq!(db.get_by_language(Language::JavaScript).len(), 1);
         assert_eq!(db.get_by_source(RuleSource::Ruff).len(), 1);
+    }
+
+    // ============================================================================
+    // Rule Configuration Validation Tests
+    // ============================================================================
+
+    #[test]
+    fn test_validator_known_rules() {
+        let validator = RuleConfigValidator::new();
+        
+        // Should recognize built-in rules
+        assert!(validator.validate_rule_config("no-console", "error", None).is_ok());
+        assert!(validator.validate_rule_config("no-debugger", "warn", None).is_ok());
+        assert!(validator.validate_rule_config("js/no-console", "off", None).is_ok());
+    }
+
+    #[test]
+    fn test_validator_unknown_rule() {
+        let validator = RuleConfigValidator::new();
+        
+        let result = validator.validate_rule_config("unknown-rule", "error", None);
+        assert!(result.is_err());
+        
+        let errors = result.unwrap_err();
+        assert!(matches!(errors[0], RuleConfigError::UnknownRule(_)));
+    }
+
+    #[test]
+    fn test_validator_severity() {
+        let validator = RuleConfigValidator::new();
+        
+        // Valid severities
+        assert!(validator.validate_rule_config("no-console", "off", None).is_ok());
+        assert!(validator.validate_rule_config("no-console", "warn", None).is_ok());
+        assert!(validator.validate_rule_config("no-console", "error", None).is_ok());
+        assert!(validator.validate_rule_config("no-console", "0", None).is_ok());
+        assert!(validator.validate_rule_config("no-console", "1", None).is_ok());
+        assert!(validator.validate_rule_config("no-console", "2", None).is_ok());
+        
+        // Invalid severity
+        let result = validator.validate_rule_config("no-console", "invalid", None);
+        assert!(result.is_err());
+        
+        let errors = result.unwrap_err();
+        assert!(matches!(errors[0], RuleConfigError::InvalidSeverity(_)));
+    }
+
+    #[test]
+    fn test_validator_boolean_option() {
+        let validator = RuleConfigValidator::new();
+        
+        // Valid boolean option
+        let options = serde_json::json!({ "allowEmptyCatch": true });
+        assert!(validator.validate_rule_config("no-empty", "error", Some(&options)).is_ok());
+        
+        // Invalid type for boolean option
+        let options = serde_json::json!({ "allowEmptyCatch": "yes" });
+        let result = validator.validate_rule_config("no-empty", "error", Some(&options));
+        assert!(result.is_err());
+        
+        let errors = result.unwrap_err();
+        assert!(matches!(errors[0], RuleConfigError::InvalidOptionType { .. }));
+    }
+
+    #[test]
+    fn test_validator_string_option_with_allowed_values() {
+        let validator = RuleConfigValidator::new();
+        
+        // Valid string option
+        let options = serde_json::json!({ "args": "all" });
+        assert!(validator.validate_rule_config("no-unused-vars", "error", Some(&options)).is_ok());
+        
+        let options = serde_json::json!({ "args": "after-used" });
+        assert!(validator.validate_rule_config("no-unused-vars", "error", Some(&options)).is_ok());
+        
+        // Invalid value for string option
+        let options = serde_json::json!({ "args": "invalid" });
+        let result = validator.validate_rule_config("no-unused-vars", "error", Some(&options));
+        assert!(result.is_err());
+        
+        let errors = result.unwrap_err();
+        assert!(matches!(errors[0], RuleConfigError::InvalidOptionValue { .. }));
+    }
+
+    #[test]
+    fn test_validator_multiple_options() {
+        let validator = RuleConfigValidator::new();
+        
+        let options = serde_json::json!({
+            "destructuring": "any",
+            "ignoreReadBeforeAssign": false
+        });
+        
+        assert!(validator.validate_rule_config("prefer-const", "error", Some(&options)).is_ok());
+    }
+
+    #[test]
+    fn test_rule_config_error_display() {
+        let error = RuleConfigError::UnknownRule("test-rule".to_string());
+        assert_eq!(error.to_string(), "Unknown rule: test-rule");
+        
+        let error = RuleConfigError::InvalidSeverity("invalid".to_string());
+        assert_eq!(error.to_string(), "Invalid severity: invalid");
+        
+        let error = RuleConfigError::InvalidOptionType {
+            option: "test".to_string(),
+            expected: "boolean".to_string(),
+            got: "string".to_string(),
+        };
+        assert!(error.to_string().contains("Invalid type"));
     }
 }

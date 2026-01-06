@@ -27,9 +27,9 @@
 - [x] 3.4 Add cache version checking and migration
 - [x] 3.5 Implement LRU eviction when cache exceeds max size
 - [x] 3.6 Add blake3 content hashing for cache keys
-- [ ] 3.7 Implement graceful shutdown hook to persist cache
-- [ ] 3.8 Write unit tests for cache persistence
-- [ ] 3.9 Write property tests for cache eviction logic
+- [x] 3.7 Implement graceful shutdown hook to persist cache
+- [x] 3.8 Write unit tests for cache persistence
+- [x] 3.9 Write property tests for cache eviction logic
 
 ## Task 4: Expand Built-in Rule Set
 - [x] 4.1 Create rule directory structure (`src/rules/builtin/`)
@@ -38,9 +38,9 @@
 - [x] 4.4 Implement style rules (consistent-quotes, indent, max-line-length, trailing-comma, semicolons) - partial
 - [x] 4.5 Implement security rules (no-eval, no-alert)
 - [x] 4.6 Implement performance rules (no-console, no-debugger, prefer-const)
-- [ ] 4.7 Add rule configuration schema validation
+- [x] 4.7 Add rule configuration schema validation
 - [ ] 4.8 Write tests for each rule
-- [ ] 4.9 Add rule documentation
+- [x] 4.9 Add rule documentation
 
 ## Task 5: Complete Multi-Language Handler Support
 - [x] 5.1 Complete Python language handler with formatting

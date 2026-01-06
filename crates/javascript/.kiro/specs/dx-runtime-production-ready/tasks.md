@@ -39,24 +39,24 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Run MIRI on unsafe code blocks
   - Ask the user if questions arise
 
-- [ ] 3. Error Handling and Exception System
-  - [ ] 3.1 Implement proper exception types
+- [-] 3. Error Handling and Exception System
+  - [x] 3.1 Implement proper exception types
     - Create `JsErrorType` enum with TypeError, ReferenceError, SyntaxError, RangeError
     - Modify `runtime/src/error.rs`
     - _Requirements: 2.1_
-  - [ ] 3.2 Implement stack trace capture
+  - [x] 3.2 Implement stack trace capture
     - Capture call stack on exception throw
     - Store source locations from SourceSpan
     - Modify exception handling in `runtime/src/compiler/codegen.rs`
     - _Requirements: 2.2_
-  - [ ] 3.3 Write property test for stack trace preservation
+  - [x] 3.3 Write property test for stack trace preservation
     - **Property 7: Stack Trace Preservation**
     - **Validates: Requirements 2.2**
-  - [ ] 3.4 Replace NaN returns with proper exceptions
+  - [x] 3.4 Replace NaN returns with proper exceptions
     - Audit all `return f64::NAN` in error paths
     - Replace with exception throwing
     - _Requirements: 2.3_
-  - [ ] 3.5 Write property test for error propagation
+  - [x] 3.5 Write property test for error propagation
     - **Property 8: Error Propagation (No Silent NaN)**
     - **Validates: Requirements 2.3**
   - [ ] 3.6 Implement null/undefined property access TypeError

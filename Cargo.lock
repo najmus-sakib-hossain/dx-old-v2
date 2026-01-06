@@ -2219,6 +2219,7 @@ dependencies = [
  "criterion",
  "crossbeam-channel",
  "crossbeam-deque",
+ "ctrlc",
  "dirs",
  "dx-serializer",
  "glob",

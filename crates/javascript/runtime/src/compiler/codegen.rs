@@ -509,58 +509,83 @@ extern "C" fn builtin_bigint_mul(a: f64, b: f64) -> f64 {
 }
 
 /// BigInt division: a / b (truncated toward zero)
-/// Returns NaN if b is zero (RangeError in JS)
+/// Throws RangeError if b is zero
 extern "C" fn builtin_bigint_div(a: f64, b: f64) -> f64 {
     let a_val = match get_bigint_from_value(a) {
         Some(v) => v,
-        None => return f64::NAN,
+        None => {
+            throw_type_error("Cannot convert to BigInt");
+            return f64::NAN;
+        }
     };
     let b_val = match get_bigint_from_value(b) {
         Some(v) => v,
-        None => return f64::NAN,
+        None => {
+            throw_type_error("Cannot convert to BigInt");
+            return f64::NAN;
+        }
     };
     if b_val == num_bigint::BigInt::from(0) {
-        return f64::NAN; // RangeError: Division by zero
+        throw_range_error("Division by zero");
+        return f64::NAN;
     }
     allocate_bigint_result(a_val / b_val)
 }
 
 /// BigInt modulo: a % b
+/// Throws RangeError if b is zero
 extern "C" fn builtin_bigint_mod(a: f64, b: f64) -> f64 {
     let a_val = match get_bigint_from_value(a) {
         Some(v) => v,
-        None => return f64::NAN,
+        None => {
+            throw_type_error("Cannot convert to BigInt");
+            return f64::NAN;
+        }
     };
     let b_val = match get_bigint_from_value(b) {
         Some(v) => v,
-        None => return f64::NAN,
+        None => {
+            throw_type_error("Cannot convert to BigInt");
+            return f64::NAN;
+        }
     };
     if b_val == num_bigint::BigInt::from(0) {
-        return f64::NAN; // RangeError: Division by zero
+        throw_range_error("Division by zero");
+        return f64::NAN;
     }
     allocate_bigint_result(a_val % b_val)
 }
 
 /// BigInt exponentiation: a ** b
-/// Returns NaN if b is negative (RangeError in JS)
+/// Throws RangeError if b is negative
 extern "C" fn builtin_bigint_pow(a: f64, b: f64) -> f64 {
     let a_val = match get_bigint_from_value(a) {
         Some(v) => v,
-        None => return f64::NAN,
+        None => {
+            throw_type_error("Cannot convert to BigInt");
+            return f64::NAN;
+        }
     };
     let b_val = match get_bigint_from_value(b) {
         Some(v) => v,
-        None => return f64::NAN,
+        None => {
+            throw_type_error("Cannot convert to BigInt");
+            return f64::NAN;
+        }
     };
     // BigInt exponentiation requires non-negative exponent
     if b_val < num_bigint::BigInt::from(0) {
-        return f64::NAN; // RangeError: Exponent must be positive
+        throw_range_error("Exponent must be positive");
+        return f64::NAN;
     }
     // Convert exponent to u32 for pow operation
     use num_traits::ToPrimitive;
     match b_val.to_u32() {
         Some(exp) => allocate_bigint_result(a_val.pow(exp)),
-        None => f64::NAN, // Exponent too large
+        None => {
+            throw_range_error("Exponent too large");
+            f64::NAN
+        }
     }
 }
 
@@ -775,11 +800,14 @@ extern "C" fn builtin_bigint_shr(a: f64, b: f64) -> f64 {
 
 /// BigInt to string conversion: bigint.toString()
 /// Returns a string ID representing the decimal string of the BigInt
-/// Returns NaN if operand is not a BigInt
+/// Throws TypeError if operand is not a BigInt
 extern "C" fn builtin_bigint_to_string(a: f64) -> f64 {
     let a_val = match get_bigint_from_value(a) {
         Some(v) => v,
-        None => return f64::NAN,
+        None => {
+            throw_type_error("Cannot convert to BigInt");
+            return f64::NAN;
+        }
     };
     
     let string_repr = a_val.to_string();
@@ -791,11 +819,12 @@ extern "C" fn builtin_bigint_to_string(a: f64) -> f64 {
 
 /// BigInt from string conversion: BigInt(string)
 /// Returns a BigInt ID if the string is a valid integer representation
-/// Returns NaN if the string is not a valid integer
+/// Throws SyntaxError if the string is not a valid integer
 extern "C" fn builtin_bigint_from_string(s: f64) -> f64 {
     // Get the string from the heap
     if !is_string_id(s) {
-        return f64::NAN; // TypeError: not a string
+        throw_type_error("Cannot convert to BigInt: expected string");
+        return f64::NAN;
     }
     
     let string_id = decode_string_id(s);
@@ -804,7 +833,11 @@ extern "C" fn builtin_bigint_from_string(s: f64) -> f64 {
     
     let string_val = match heap_guard.get_string(string_id) {
         Some(s) => s.clone(),
-        None => return f64::NAN,
+        None => {
+            drop(heap_guard);
+            throw_type_error("Invalid string reference");
+            return f64::NAN;
+        }
     };
     drop(heap_guard);
     
@@ -813,19 +846,23 @@ extern "C" fn builtin_bigint_from_string(s: f64) -> f64 {
     
     // Handle empty string
     if trimmed.is_empty() {
-        return f64::NAN; // SyntaxError: Cannot convert empty string to BigInt
+        throw_syntax_error("Cannot convert empty string to BigInt");
+        return f64::NAN;
     }
     
     // Parse the string as BigInt
     match trimmed.parse::<num_bigint::BigInt>() {
         Ok(bigint) => allocate_bigint_result(bigint),
-        Err(_) => f64::NAN, // SyntaxError: Cannot convert to BigInt
+        Err(_) => {
+            throw_syntax_error("Cannot convert to BigInt: invalid integer literal");
+            f64::NAN
+        }
     }
 }
 
 /// BigInt from number conversion: BigInt(number)
 /// Returns a BigInt ID if the number is a safe integer (no fractional part)
-/// Returns NaN if the number has a fractional part (RangeError in JS)
+/// Throws RangeError if the number has a fractional part
 extern "C" fn builtin_bigint_from_number(n: f64) -> f64 {
     // Check if it's already a BigInt
     if is_bigint_id(n) {
@@ -834,12 +871,14 @@ extern "C" fn builtin_bigint_from_number(n: f64) -> f64 {
     
     // Check for special values
     if n.is_nan() || n.is_infinite() {
-        return f64::NAN; // RangeError: Cannot convert NaN/Infinity to BigInt
+        throw_range_error("Cannot convert NaN or Infinity to BigInt");
+        return f64::NAN;
     }
     
     // Check if the number has a fractional part
     if n.fract() != 0.0 {
-        return f64::NAN; // RangeError: Cannot convert non-integer to BigInt
+        throw_range_error("Cannot convert non-integer to BigInt");
+        return f64::NAN;
     }
     
     // Convert to BigInt
@@ -2162,6 +2201,58 @@ extern "C" fn builtin_clear_exception() -> f64 {
     0.0
 }
 
+// ============================================================================
+// Stack Frame Management Built-ins for Stack Trace Capture
+// ============================================================================
+
+/// Push a call frame onto the stack (called when entering a function)
+/// Parameters are encoded as string IDs for function_name and file
+extern "C" fn builtin_push_call_frame(function_name_id: f64, file_id: f64, line: f64, column: f64) -> f64 {
+    let function_name = if is_string_id(function_name_id) {
+        let id = decode_string_id(function_name_id);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        heap.get_string(id).cloned().unwrap_or_else(|| "<anonymous>".to_string())
+    } else {
+        "<anonymous>".to_string()
+    };
+    
+    let file = if is_string_id(file_id) {
+        let id = decode_string_id(file_id);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        heap.get_string(id).cloned().unwrap_or_else(|| "<unknown>".to_string())
+    } else {
+        "<unknown>".to_string()
+    };
+    
+    let frame = crate::error::CallFrame::new(
+        function_name,
+        file,
+        line as u32,
+        column as u32,
+    );
+    crate::error::push_call_frame(frame);
+    0.0
+}
+
+/// Pop a call frame from the stack (called when exiting a function)
+extern "C" fn builtin_pop_call_frame() -> f64 {
+    crate::error::pop_call_frame();
+    0.0
+}
+
+/// Get the current stack depth (for debugging)
+extern "C" fn builtin_get_stack_depth() -> f64 {
+    crate::error::call_stack_depth() as f64
+}
+
+/// Clear the entire call stack (for error recovery)
+extern "C" fn builtin_clear_call_stack() -> f64 {
+    crate::error::clear_call_stack();
+    0.0
+}
+
 /// Code generator using Cranelift
 pub struct CodeGenerator {
     #[allow(dead_code)]
@@ -2263,6 +2354,12 @@ impl CodeGenerator {
         builder.symbol("__dx_clear_exception", builtin_clear_exception as *const u8);
         builder.symbol("__dx_call_function", builtin_call_function as *const u8);
         builder.symbol("__dx_get_current_closure", builtin_get_current_closure as *const u8);
+        
+        // Stack frame management built-ins for stack trace capture
+        builder.symbol("__dx_push_call_frame", builtin_push_call_frame as *const u8);
+        builder.symbol("__dx_pop_call_frame", builtin_pop_call_frame as *const u8);
+        builder.symbol("__dx_get_stack_depth", builtin_get_stack_depth as *const u8);
+        builder.symbol("__dx_clear_call_stack", builtin_clear_call_stack as *const u8);
         
         // Dynamic import built-in
         builder.symbol("__dx_dynamic_import", crate::compiler::dynamic_import::builtin_dynamic_import as *const u8);
@@ -2416,6 +2513,11 @@ impl CodeGenerator {
             ("__dx_call_function", u32::MAX - 90, 10), // closure_id, arg_count, arg0-arg7
             ("__dx_get_current_closure", u32::MAX - 91, 0),
             ("__dx_dynamic_import", u32::MAX - 100, 2), // specifier_id, referrer_id
+            // Stack frame management built-ins for stack trace capture
+            ("__dx_push_call_frame", u32::MAX - 110, 4), // function_name_id, file_id, line, column
+            ("__dx_pop_call_frame", u32::MAX - 111, 0),
+            ("__dx_get_stack_depth", u32::MAX - 112, 0),
+            ("__dx_clear_call_stack", u32::MAX - 113, 0),
         ];
 
         for (name, magic_id, arg_count) in builtins {

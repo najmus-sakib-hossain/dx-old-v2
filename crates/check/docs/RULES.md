@@ -1,217 +1,163 @@
-# dx-check Rule Reference
+# dx-check Rules Documentation
 
-This document describes all built-in rules in dx-check.
+This document describes all built-in lint rules available in dx-check.
 
 ## Rule Categories
 
-- **correctness**: Rules that detect likely bugs or errors
-- **suspicious**: Rules that detect code that is likely wrong
-- **style**: Rules that enforce consistent code style
-- **security**: Rules that detect potential security issues
+- **Correctness**: Rules that catch potential runtime errors
+- **Suspicious**: Rules that flag suspicious code patterns
+- **Style**: Rules that enforce code style preferences
+- **Performance**: Rules that identify performance issues
+- **Security**: Rules that catch security vulnerabilities
 
-## Rule Severity
+## Correctness Rules
 
-- **off**: Rule is disabled
-- **warn**: Rule violations are reported as warnings
-- **error**: Rule violations are reported as errors
+### no-empty
 
-## Built-in Rules
+Disallows empty block statements.
 
-### no-console
+**Severity**: Warning  
+**Fixable**: No
 
-Disallow the use of `console` methods.
-
-| Property | Value |
-|----------|-------|
-| Category | suspicious |
-| Default Severity | warn |
-| Fixable | ✅ Yes |
-| Recommended | ✅ Yes |
-
-**Rationale**: Console statements are typically used for debugging and should be removed before production.
-
-**Examples**:
+Empty block statements are usually a sign of incomplete code or a mistake.
 
 ```javascript
 // ❌ Bad
-console.log('debug');
-console.error('error');
-
-// ✅ Good
-logger.info('message');
-```
-
-**Configuration**:
-```toml
-[rules.rules."no-console"]
-severity = "error"
-```
-
----
-
-### no-debugger
-
-Disallow the use of `debugger` statements.
-
-| Property | Value |
-|----------|-------|
-| Category | suspicious |
-| Default Severity | warn |
-| Fixable | ✅ Yes |
-| Recommended | ✅ Yes |
-
-**Rationale**: Debugger statements should never be committed to production code.
-
-**Examples**:
-
-```javascript
-// ❌ Bad
-function process() {
-  debugger;
-  return result;
+if (condition) {
 }
 
 // ✅ Good
-function process() {
-  return result;
+if (condition) {
+  doSomething();
 }
-```
-
-**Configuration**:
-```toml
-[rules.rules."no-debugger"]
-severity = "error"
-```
-
----
-
-### no-unused-vars
-
-Disallow unused variables.
-
-| Property | Value |
-|----------|-------|
-| Category | correctness |
-| Default Severity | warn |
-| Fixable | ❌ No |
-| Recommended | ✅ Yes |
-
-**Rationale**: Unused variables indicate dead code or incomplete refactoring.
-
-**Examples**:
-
-```javascript
-// ❌ Bad
-const unused = 'value';
-function fn(unusedParam) {
-  return 42;
-}
-
-// ✅ Good
-const used = 'value';
-console.log(used);
-function fn(_ignoredParam) {
-  return 42;
-}
-```
-
-**Configuration**:
-```toml
-[rules.rules."no-unused-vars"]
-severity = "error"
-options = { ignore_pattern = "^_" }
-```
-
----
-
-### eqeqeq
-
-Require the use of `===` and `!==` instead of `==` and `!=`.
-
-| Property | Value |
-|----------|-------|
-| Category | suspicious |
-| Default Severity | warn |
-| Fixable | ✅ Yes |
-| Recommended | ✅ Yes |
-
-**Rationale**: Strict equality avoids type coercion bugs.
-
-**Examples**:
-
-```javascript
-// ❌ Bad
-if (x == null) {}
-if (y != 0) {}
-
-// ✅ Good
-if (x === null) {}
-if (y !== 0) {}
-```
-
-**Configuration**:
-```toml
-[rules.rules."eqeqeq"]
-severity = "error"
-options = { allow_null = true }
 ```
 
 **Options**:
-- `allow_null`: Allow `== null` for null/undefined checks (default: `false`)
+- `allowEmptyCatch` (boolean, default: `false`): Allow empty catch blocks
 
----
+### no-duplicate-keys
 
-### prefer-const
+Disallows duplicate keys in object literals.
 
-Require `const` declarations for variables that are never reassigned.
+**Severity**: Error  
+**Fixable**: No
 
-| Property | Value |
-|----------|-------|
-| Category | style |
-| Default Severity | warn |
-| Fixable | ✅ Yes |
-| Recommended | ✅ Yes |
-
-**Rationale**: Using `const` makes code intent clearer and prevents accidental reassignment.
-
-**Examples**:
+Duplicate keys in object literals will cause the later value to overwrite the earlier one.
 
 ```javascript
 // ❌ Bad
-let x = 1;
-console.log(x);
+const obj = {
+  foo: 1,
+  foo: 2  // Duplicate key
+};
 
 // ✅ Good
-const x = 1;
-console.log(x);
-
-// ✅ Good (reassigned)
-let y = 1;
-y = 2;
+const obj = {
+  foo: 1,
+  bar: 2
+};
 ```
 
-**Configuration**:
-```toml
-[rules.rules."prefer-const"]
-severity = "warn"
+### no-unreachable
+
+Disallows unreachable code after return, throw, break, or continue statements.
+
+**Severity**: Error  
+**Fixable**: No
+
+Code after these statements will never be executed.
+
+```javascript
+// ❌ Bad
+function foo() {
+  return 1;
+  console.log("unreachable");  // Never executed
+}
+
+// ✅ Good
+function foo() {
+  console.log("reachable");
+  return 1;
+}
 ```
 
----
+### no-constant-condition
+
+Disallows constant expressions in conditions.
+
+**Severity**: Warning  
+**Fixable**: No
+
+Constant conditions are usually a sign of a programming error.
+
+```javascript
+// ❌ Bad
+if (true) {
+  doSomething();
+}
+
+while (1) {
+  // infinite loop
+}
+
+// ✅ Good
+if (condition) {
+  doSomething();
+}
+```
+
+### no-unsafe-finally
+
+Disallows control flow statements in finally blocks.
+
+**Severity**: Error  
+**Fixable**: No
+
+Control flow statements in finally blocks can cause unexpected behavior.
+
+```javascript
+// ❌ Bad
+try {
+  doSomething();
+} finally {
+  return;  // Overrides any thrown exception
+}
+
+// ✅ Good
+try {
+  doSomething();
+} finally {
+  cleanup();
+}
+```
+
+### no-sparse-arrays
+
+Disallows sparse arrays (arrays with empty slots).
+
+**Severity**: Warning  
+**Fixable**: No
+
+Sparse arrays can lead to unexpected behavior.
+
+```javascript
+// ❌ Bad
+const arr = [1, , 3];  // Empty slot at index 1
+
+// ✅ Good
+const arr = [1, undefined, 3];
+```
+
+## Style Rules
 
 ### no-var
 
-Require `let` or `const` instead of `var`.
+Requires `let` or `const` instead of `var`.
 
-| Property | Value |
-|----------|-------|
-| Category | style |
-| Default Severity | warn |
-| Fixable | ✅ Yes |
-| Recommended | ✅ Yes |
+**Severity**: Warning  
+**Fixable**: Yes
 
-**Rationale**: `var` has confusing scoping rules. `let` and `const` are block-scoped.
-
-**Examples**:
+`var` has function scope which can lead to bugs. Use `let` or `const` instead.
 
 ```javascript
 // ❌ Bad
@@ -222,130 +168,170 @@ let x = 1;
 const y = 2;
 ```
 
-**Configuration**:
-```toml
-[rules.rules."no-var"]
-severity = "error"
-```
-
----
-
-### no-eval
-
-Disallow the use of `eval()`.
-
-| Property | Value |
-|----------|-------|
-| Category | security |
-| Default Severity | error |
-| Fixable | ❌ No |
-| Recommended | ✅ Yes |
-
-**Rationale**: `eval()` is a security risk and makes code harder to optimize.
-
-**Examples**:
-
-```javascript
-// ❌ Bad
-eval('console.log("hello")');
-const fn = new Function('return 1');
-
-// ✅ Good
-console.log("hello");
-const fn = () => 1;
-```
-
-**Configuration**:
-```toml
-[rules.rules."no-eval"]
-severity = "error"
-```
-
----
-
 ### no-with
 
-Disallow `with` statements.
+Disallows `with` statements.
 
-| Property | Value |
-|----------|-------|
-| Category | suspicious |
-| Default Severity | error |
-| Fixable | ❌ No |
-| Recommended | ✅ Yes |
+**Severity**: Error  
+**Fixable**: No
 
-**Rationale**: `with` statements make code ambiguous and are forbidden in strict mode.
-
-**Examples**:
+`with` statements make code harder to understand and can cause bugs.
 
 ```javascript
 // ❌ Bad
 with (obj) {
-  console.log(prop);
+  foo = 1;
 }
 
 // ✅ Good
-console.log(obj.prop);
+obj.foo = 1;
 ```
 
-**Configuration**:
-```toml
-[rules.rules."no-with"]
-severity = "error"
-```
+### prefer-const
 
----
+Requires `const` for variables that are never reassigned.
 
-## Rule Summary Table
+**Severity**: Warning  
+**Fixable**: Yes
 
-| Rule | Category | Severity | Fixable | Recommended |
-|------|----------|----------|---------|-------------|
-| no-console | suspicious | warn | ✅ | ✅ |
-| no-debugger | suspicious | warn | ✅ | ✅ |
-| no-unused-vars | correctness | warn | ❌ | ✅ |
-| eqeqeq | suspicious | warn | ✅ | ✅ |
-| prefer-const | style | warn | ✅ | ✅ |
-| no-var | style | warn | ✅ | ✅ |
-| no-eval | security | error | ❌ | ✅ |
-| no-with | suspicious | error | ❌ | ✅ |
-
-## CLI Commands
-
-```bash
-# List all rules
-dx-check rule list
-
-# List rules by category
-dx-check rule list --category security
-
-# List only enabled rules
-dx-check rule list --enabled
-
-# Show rule details
-dx-check rule show no-console
-```
-
-## Disabling Rules
-
-### In Configuration
-
-```toml
-[rules.rules."no-console"]
-severity = "off"
-```
-
-### Inline Comments
+Using `const` makes code more predictable and easier to understand.
 
 ```javascript
-// dx-check-disable-next-line no-console
-console.log('allowed');
+// ❌ Bad
+let x = 1;  // x is never reassigned
 
-/* dx-check-disable no-console */
-console.log('allowed');
-console.log('also allowed');
-/* dx-check-enable no-console */
+// ✅ Good
+const x = 1;
 ```
 
-## Custom Rules
+**Options**:
+- `destructuring` (string, default: `"any"`): How to handle destructuring (`"any"` or `"all"`)
+- `ignoreReadBeforeAssign` (boolean, default: `false`): Ignore read-before-assign
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for information on adding custom rules.
+### eqeqeq
+
+Requires the use of `===` and `!==` instead of `==` and `!=`.
+
+**Severity**: Warning  
+**Fixable**: Yes
+
+Strict equality operators prevent type coercion bugs.
+
+```javascript
+// ❌ Bad
+if (x == null) {}
+if (x != 0) {}
+
+// ✅ Good
+if (x === null) {}
+if (x !== 0) {}
+```
+
+## Performance Rules
+
+### no-console
+
+Disallows the use of `console` methods.
+
+**Severity**: Warning  
+**Fixable**: No
+
+Console statements should be removed in production code.
+
+```javascript
+// ❌ Bad
+console.log("debug");
+console.error("error");
+
+// ✅ Good
+logger.log("debug");
+logger.error("error");
+```
+
+### no-debugger
+
+Disallows the use of `debugger` statements.
+
+**Severity**: Error  
+**Fixable**: Yes
+
+Debugger statements should be removed before committing code.
+
+```javascript
+// ❌ Bad
+function foo() {
+  debugger;
+  doSomething();
+}
+
+// ✅ Good
+function foo() {
+  doSomething();
+}
+```
+
+## Security Rules
+
+### no-eval
+
+Disallows the use of `eval()`.
+
+**Severity**: Error  
+**Fixable**: No
+
+`eval()` is dangerous and can execute arbitrary code.
+
+```javascript
+// ❌ Bad
+eval("console.log('hello')");
+
+// ✅ Good
+console.log('hello');
+```
+
+### no-alert
+
+Disallows the use of `alert`, `confirm`, and `prompt`.
+
+**Severity**: Warning  
+**Fixable**: No
+
+These methods block the UI and should be replaced with better alternatives.
+
+```javascript
+// ❌ Bad
+alert("Hello");
+confirm("Are you sure?");
+prompt("Enter name:");
+
+// ✅ Good
+showModal("Hello");
+showConfirmDialog("Are you sure?");
+showInputDialog("Enter name:");
+```
+
+## Configuration
+
+Rules can be configured in `dx.toml`:
+
+```toml
+[rules]
+# Enable recommended rules
+recommended = true
+
+# Configure individual rules
+"no-console" = "warn"
+"no-debugger" = "error"
+"no-unused-vars" = { severity = "warn", ignorePattern = "^_" }
+"prefer-const" = { severity = "warn", destructuring = "all" }
+```
+
+### Severity Levels
+
+- `"off"` or `0`: Disable the rule
+- `"warn"` or `1`: Report as warning
+- `"error"` or `2`: Report as error
+
+## Adding Custom Rules
+
+See the [Plugin System Documentation](plugins.md) for information on creating custom rules.
