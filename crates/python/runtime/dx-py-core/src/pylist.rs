@@ -2,8 +2,234 @@
 
 use crate::error::{RuntimeError, RuntimeResult};
 use crate::header::{ObjectFlags, PyObjectHeader, TypeTag};
+use dashmap::DashMap;
 use parking_lot::RwLock;
+use std::cell::RefCell;
+use std::path::PathBuf;
 use std::sync::Arc;
+
+/// A Python cell for closure variables
+/// 
+/// Cells are used to implement closures - they hold a reference to a value
+/// that can be shared between a function and its enclosing scope.
+#[derive(Debug, Clone)]
+pub struct PyCell {
+    /// The value stored in the cell
+    value: Arc<RwLock<PyValue>>,
+}
+
+impl PyCell {
+    /// Create a new cell with the given value
+    pub fn new(value: PyValue) -> Self {
+        Self {
+            value: Arc::new(RwLock::new(value)),
+        }
+    }
+
+    /// Create an empty cell (unbound)
+    pub fn empty() -> Self {
+        Self::new(PyValue::None)
+    }
+
+    /// Get the value from the cell
+    pub fn get(&self) -> PyValue {
+        self.value.read().clone()
+    }
+
+    /// Set the value in the cell
+    pub fn set(&self, value: PyValue) {
+        *self.value.write() = value;
+    }
+
+    /// Check if the cell is empty (contains None)
+    pub fn is_empty(&self) -> bool {
+        matches!(*self.value.read(), PyValue::None)
+    }
+}
+
+/// A Python module object
+#[derive(Debug, Clone)]
+pub struct PyModule {
+    /// Object header
+    pub header: PyObjectHeader,
+    /// Module name
+    pub name: Arc<str>,
+    /// Module file path (if loaded from file)
+    pub file: Option<PathBuf>,
+    /// Module dictionary (__dict__)
+    pub dict: Arc<DashMap<String, PyValue>>,
+    /// Module documentation
+    pub doc: Option<Arc<str>>,
+    /// Package name (for submodules)
+    pub package: Option<Arc<str>>,
+    /// Whether the module has been fully initialized
+    pub initialized: bool,
+}
+
+impl PyModule {
+    /// Create a new module with the given name
+    pub fn new(name: impl Into<Arc<str>>) -> Self {
+        let name = name.into();
+        let dict = Arc::new(DashMap::new());
+        
+        // Set __name__ attribute
+        dict.insert("__name__".to_string(), PyValue::Str(Arc::clone(&name)));
+        
+        Self {
+            header: PyObjectHeader::new(TypeTag::Module, ObjectFlags::NONE),
+            name,
+            file: None,
+            dict,
+            doc: None,
+            package: None,
+            initialized: false,
+        }
+    }
+
+    /// Set the file path
+    pub fn with_file(mut self, file: PathBuf) -> Self {
+        self.dict.insert(
+            "__file__".to_string(),
+            PyValue::Str(Arc::from(file.to_string_lossy().as_ref())),
+        );
+        self.file = Some(file);
+        self
+    }
+
+    /// Set the documentation
+    pub fn with_doc(mut self, doc: impl Into<Arc<str>>) -> Self {
+        let doc = doc.into();
+        self.dict.insert("__doc__".to_string(), PyValue::Str(Arc::clone(&doc)));
+        self.doc = Some(doc);
+        self
+    }
+
+    /// Set the package name
+    pub fn with_package(mut self, package: impl Into<Arc<str>>) -> Self {
+        let package = package.into();
+        self.dict.insert("__package__".to_string(), PyValue::Str(Arc::clone(&package)));
+        self.package = Some(package);
+        self
+    }
+
+    /// Mark the module as initialized
+    pub fn mark_initialized(&mut self) {
+        self.initialized = true;
+    }
+
+    /// Get an attribute from the module
+    pub fn get_attr(&self, name: &str) -> Option<PyValue> {
+        self.dict.get(name).map(|v| v.clone())
+    }
+
+    /// Set an attribute on the module
+    pub fn set_attr(&self, name: impl Into<String>, value: PyValue) {
+        self.dict.insert(name.into(), value);
+    }
+
+    /// Check if module has an attribute
+    pub fn has_attr(&self, name: &str) -> bool {
+        self.dict.contains_key(name)
+    }
+
+    /// Delete an attribute from the module
+    pub fn del_attr(&self, name: &str) -> bool {
+        self.dict.remove(name).is_some()
+    }
+
+    /// Get all attribute names
+    pub fn dir(&self) -> Vec<String> {
+        self.dict.iter().map(|r| r.key().clone()).collect()
+    }
+}
+
+/// A Python code object (compiled bytecode)
+/// 
+/// This is a simplified representation for use in PyValue.
+/// The full CodeObject is in dx-py-bytecode.
+#[derive(Debug, Clone)]
+pub struct PyCode {
+    /// Object header
+    pub header: PyObjectHeader,
+    /// Function/code name
+    pub name: Arc<str>,
+    /// Qualified name
+    pub qualname: Arc<str>,
+    /// Source filename
+    pub filename: Arc<str>,
+    /// First line number
+    pub firstlineno: u32,
+    /// Number of positional arguments
+    pub argcount: u32,
+    /// Number of positional-only arguments
+    pub posonlyargcount: u32,
+    /// Number of keyword-only arguments
+    pub kwonlyargcount: u32,
+    /// Number of local variables
+    pub nlocals: u32,
+    /// Stack size needed
+    pub stacksize: u32,
+    /// Code flags
+    pub flags: u32,
+    /// Bytecode
+    pub code: Arc<[u8]>,
+    /// Constants
+    pub constants: Arc<[PyValue]>,
+    /// Names used
+    pub names: Arc<[Arc<str>]>,
+    /// Local variable names
+    pub varnames: Arc<[Arc<str>]>,
+    /// Free variable names (from enclosing scope)
+    pub freevars: Arc<[Arc<str>]>,
+    /// Cell variable names (used by nested functions)
+    pub cellvars: Arc<[Arc<str>]>,
+}
+
+impl PyCode {
+    /// Create a new code object
+    pub fn new(name: impl Into<Arc<str>>, filename: impl Into<Arc<str>>) -> Self {
+        let name = name.into();
+        Self {
+            header: PyObjectHeader::new(TypeTag::Code, ObjectFlags::NONE),
+            qualname: Arc::clone(&name),
+            name,
+            filename: filename.into(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 0,
+            flags: 0,
+            code: Arc::from([]),
+            constants: Arc::from([]),
+            names: Arc::from([]),
+            varnames: Arc::from([]),
+            freevars: Arc::from([]),
+            cellvars: Arc::from([]),
+        }
+    }
+
+    /// Check if this is a generator function
+    pub fn is_generator(&self) -> bool {
+        self.flags & 0x0020 != 0 // GENERATOR flag
+    }
+
+    /// Check if this is a coroutine
+    pub fn is_coroutine(&self) -> bool {
+        self.flags & 0x0080 != 0 // COROUTINE flag
+    }
+
+    /// Check if this function has *args
+    pub fn has_varargs(&self) -> bool {
+        self.flags & 0x0004 != 0 // VARARGS flag
+    }
+
+    /// Check if this function has **kwargs
+    pub fn has_varkeywords(&self) -> bool {
+        self.flags & 0x0008 != 0 // VARKEYWORDS flag
+    }
+}
 
 /// A Python value (simplified for core types)
 #[derive(Clone)]
@@ -25,6 +251,12 @@ pub enum PyValue {
     Builtin(Arc<crate::pyfunction::PyBuiltinFunction>),
     Function(Arc<crate::pyfunction::PyFunction>),
     Iterator(Arc<PyIterator>),
+    /// A Python module
+    Module(Arc<PyModule>),
+    /// A Python code object (compiled bytecode)
+    Code(Arc<PyCode>),
+    /// A cell for closure variables
+    Cell(Arc<PyCell>),
 }
 
 /// Python iterator wrapper
@@ -71,6 +303,9 @@ impl PyValue {
             PyValue::Builtin(_) => "builtin_function_or_method",
             PyValue::Function(_) => "function",
             PyValue::Iterator(_) => "iterator",
+            PyValue::Module(_) => "module",
+            PyValue::Code(_) => "code",
+            PyValue::Cell(_) => "cell",
         }
     }
 

@@ -4,7 +4,7 @@
 
 use crate::cache::AstCache;
 use crate::config::CheckerConfig;
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Diagnostic, Span};
 use crate::project::ProjectProfile;
 use crate::rules::{RuleContext, RuleRegistry};
 use ignore::WalkBuilder;
@@ -13,8 +13,20 @@ use oxc_ast::AstKind;
 use oxc_ast::Visit;
 use oxc_parser::Parser;
 use oxc_span::SourceType;
+use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+/// Extract a human-readable message from a panic payload
+fn extract_panic_message(panic_info: &Box<dyn Any + Send>) -> String {
+    if let Some(s) = panic_info.downcast_ref::<&str>() {
+        s.to_string()
+    } else if let Some(s) = panic_info.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "Unknown panic".to_string()
+    }
+}
 
 /// Result of a check operation
 #[derive(Debug, Clone)]
@@ -147,18 +159,58 @@ impl Checker {
         // Create rule context
         let mut ctx = RuleContext::new(path, source);
 
-        // Run file-level checks
+        // Run file-level checks with panic catching
         for (rule, _severity) in self.registry.enabled_rules() {
-            rule.check_file(source, &mut ctx);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.check_file(source, &mut ctx);
+            }));
+
+            if let Err(panic_info) = result {
+                let panic_msg = extract_panic_message(&panic_info);
+                tracing::error!(
+                    rule_id = rule.meta().name,
+                    file = %path.display(),
+                    "Rule panicked during file check: {}",
+                    panic_msg
+                );
+                ctx.report(
+                    Diagnostic::error(
+                        path.to_path_buf(),
+                        Span::new(0, 0),
+                        "rule-panic",
+                        format!("Rule '{}' panicked during file check: {}", rule.meta().name, panic_msg),
+                    )
+                );
+            }
         }
 
         // Traverse AST and run rules
         let mut visitor = LintVisitor::new(&self.registry, &mut ctx);
         visitor.visit_program(&result.program);
 
-        // Run end checks
+        // Run end checks with panic catching
         for (rule, _severity) in self.registry.enabled_rules() {
-            rule.check_end(&mut ctx);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.check_end(&mut ctx);
+            }));
+
+            if let Err(panic_info) = result {
+                let panic_msg = extract_panic_message(&panic_info);
+                tracing::error!(
+                    rule_id = rule.meta().name,
+                    file = %path.display(),
+                    "Rule panicked during end check: {}",
+                    panic_msg
+                );
+                ctx.report(
+                    Diagnostic::error(
+                        path.to_path_buf(),
+                        Span::new(0, 0),
+                        "rule-panic",
+                        format!("Rule '{}' panicked during end check: {}", rule.meta().name, panic_msg),
+                    )
+                );
+            }
         }
 
         // Collect diagnostics
@@ -270,7 +322,33 @@ impl<'a, 'ctx> LintVisitor<'a, 'ctx> {
 
     fn check_node(&mut self, kind: &AstKind<'_>) {
         for (rule, _severity) in self.registry.enabled_rules() {
-            rule.check(kind, self.ctx);
+            // Catch panics from rule execution to prevent one bad rule from crashing everything
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.check(kind, self.ctx);
+            }));
+
+            if let Err(panic_info) = result {
+                // Extract panic message
+                let panic_msg = extract_panic_message(&panic_info);
+
+                // Log the panic but continue with other rules
+                tracing::error!(
+                    rule_id = rule.meta().name,
+                    file = %self.ctx.file_path.display(),
+                    "Rule panicked: {}",
+                    panic_msg
+                );
+
+                // Add a diagnostic about the rule failure
+                self.ctx.report(
+                    crate::diagnostics::Diagnostic::error(
+                        self.ctx.file_path.to_path_buf(),
+                        crate::diagnostics::Span::new(0, 0),
+                        "rule-panic",
+                        format!("Rule '{}' panicked: {}", rule.meta().name, panic_msg),
+                    )
+                );
+            }
         }
     }
 }
@@ -290,7 +368,122 @@ pub enum CheckError {
         error: std::io::Error,
     },
     /// Parse error
-    Parse { path: PathBuf, message: String },
+    Parse { 
+        path: PathBuf, 
+        message: String,
+        line: Option<u32>,
+        column: Option<u32>,
+    },
+    /// Configuration error
+    Config {
+        message: String,
+    },
+    /// Rule execution error
+    RuleExecution {
+        rule_id: String,
+        path: PathBuf,
+        message: String,
+    },
+    /// Plugin error
+    Plugin {
+        plugin_name: String,
+        message: String,
+    },
+    /// Cache error
+    Cache {
+        message: String,
+    },
+    /// Internal error (should not happen)
+    Internal {
+        message: String,
+    },
+}
+
+impl CheckError {
+    /// Create an IO error with file path context
+    pub fn io(path: impl Into<PathBuf>, error: std::io::Error) -> Self {
+        Self::Io {
+            path: path.into(),
+            error,
+        }
+    }
+
+    /// Create a parse error with location information
+    pub fn parse(path: impl Into<PathBuf>, message: impl Into<String>) -> Self {
+        Self::Parse {
+            path: path.into(),
+            message: message.into(),
+            line: None,
+            column: None,
+        }
+    }
+
+    /// Create a parse error with line and column
+    pub fn parse_at(
+        path: impl Into<PathBuf>,
+        message: impl Into<String>,
+        line: u32,
+        column: u32,
+    ) -> Self {
+        Self::Parse {
+            path: path.into(),
+            message: message.into(),
+            line: Some(line),
+            column: Some(column),
+        }
+    }
+
+    /// Create a configuration error
+    pub fn config(message: impl Into<String>) -> Self {
+        Self::Config {
+            message: message.into(),
+        }
+    }
+
+    /// Create a rule execution error
+    pub fn rule_execution(
+        rule_id: impl Into<String>,
+        path: impl Into<PathBuf>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self::RuleExecution {
+            rule_id: rule_id.into(),
+            path: path.into(),
+            message: message.into(),
+        }
+    }
+
+    /// Create a plugin error
+    pub fn plugin(plugin_name: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::Plugin {
+            plugin_name: plugin_name.into(),
+            message: message.into(),
+        }
+    }
+
+    /// Create a cache error
+    pub fn cache(message: impl Into<String>) -> Self {
+        Self::Cache {
+            message: message.into(),
+        }
+    }
+
+    /// Create an internal error
+    pub fn internal(message: impl Into<String>) -> Self {
+        Self::Internal {
+            message: message.into(),
+        }
+    }
+
+    /// Get the file path associated with this error, if any
+    pub fn path(&self) -> Option<&Path> {
+        match self {
+            Self::Io { path, .. } => Some(path),
+            Self::Parse { path, .. } => Some(path),
+            Self::RuleExecution { path, .. } => Some(path),
+            _ => None,
+        }
+    }
 }
 
 impl std::fmt::Display for CheckError {
@@ -299,14 +492,55 @@ impl std::fmt::Display for CheckError {
             Self::Io { path, error } => {
                 write!(f, "Failed to read {}: {}", path.display(), error)
             }
-            Self::Parse { path, message } => {
-                write!(f, "Failed to parse {}: {}", path.display(), message)
+            Self::Parse { path, message, line, column } => {
+                match (line, column) {
+                    (Some(l), Some(c)) => {
+                        write!(f, "Parse error in {} at {}:{}: {}", path.display(), l, c, message)
+                    }
+                    (Some(l), None) => {
+                        write!(f, "Parse error in {} at line {}: {}", path.display(), l, message)
+                    }
+                    _ => {
+                        write!(f, "Parse error in {}: {}", path.display(), message)
+                    }
+                }
+            }
+            Self::Config { message } => {
+                write!(f, "Configuration error: {}", message)
+            }
+            Self::RuleExecution { rule_id, path, message } => {
+                write!(f, "Rule '{}' failed on {}: {}", rule_id, path.display(), message)
+            }
+            Self::Plugin { plugin_name, message } => {
+                write!(f, "Plugin '{}' error: {}", plugin_name, message)
+            }
+            Self::Cache { message } => {
+                write!(f, "Cache error: {}", message)
+            }
+            Self::Internal { message } => {
+                write!(f, "Internal error: {}", message)
             }
         }
     }
 }
 
-impl std::error::Error for CheckError {}
+impl std::error::Error for CheckError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { error, .. } => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for CheckError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io {
+            path: PathBuf::new(),
+            error,
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -98,6 +98,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tower-lsp = { version = "0.20", optional = true }
 lsp-types = { version = "0.95", optional = true }
 
+# Plugin system
+libloading = { version = "0.8", optional = true }
+wasmtime = { version = "27", optional = true }
+
 # SIMD (optional, for pattern scanning)
 [target.'cfg(target_arch = "x86_64")'.dependencies]
 # Uses std::arch for SIMD
@@ -120,6 +124,9 @@ default = ["simd", "compression"]
 simd = []
 lsp = ["tower-lsp", "lsp-types"]
 compression = ["dx-serializer/compression", "lz4_flex"]
+native-plugins = ["libloading"]
+wasm-plugins = ["wasmtime"]
+plugin-api = []
 
 [lints]
 workspace = true

@@ -6,7 +6,7 @@ This implementation plan wires together the existing DX-Py components into a ful
 
 ## Tasks
 
-- [ ] 1. Extend PyValue enum with new variants
+- [-] 1. Extend PyValue enum with new variants
   - Add Function, BoundMethod, Class, Instance, Module, Code, Cell variants to PyValue
   - Update type_name() and to_bool() methods for new variants
   - Update Display/Debug implementations

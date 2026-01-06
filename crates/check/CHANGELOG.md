@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Configuration System**
   - `dx.toml` configuration file support
-  - Biome configuration compatibility
+  - ESLint-style configuration compatibility
   - Environment variable substitution
   - Glob pattern overrides
   - Configuration validation with specific errors

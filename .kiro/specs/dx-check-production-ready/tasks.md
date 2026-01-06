@@ -65,63 +65,63 @@
 - [ ] 6.10 Write LSP integration tests
 
 ## Task 7: Implement Plugin System
-- [ ] 7.1 Define `Plugin` trait and `PluginMetadata` struct
-- [ ] 7.2 Implement `PluginManager` with plugin discovery
-- [ ] 7.3 Implement native plugin loading (dynamic libraries)
-- [ ] 7.4 Implement WASM plugin loading with wasmtime
-- [ ] 7.5 Add plugin sandboxing for WASM plugins
-- [ ] 7.6 Implement plugin rule registration with `RuleRegistry`
-- [ ] 7.7 Add `dx-check plugins list` command
-- [ ] 7.8 Add `dx-check plugins install` command
-- [ ] 7.9 Write plugin system tests
-- [ ] 7.10 Create example plugin template
+- [x] 7.1 Define `Plugin` trait and `PluginMetadata` struct
+- [x] 7.2 Implement `PluginManager` with plugin discovery
+- [x] 7.3 Implement native plugin loading (dynamic libraries)
+- [x] 7.4 Implement WASM plugin loading with wasmtime
+- [x] 7.5 Add plugin sandboxing for WASM plugins
+- [x] 7.6 Implement plugin rule registration with `RuleRegistry`
+- [x] 7.7 Add `dx-check plugins list` command
+- [x] 7.8 Add `dx-check plugins install` command
+- [x] 7.9 Write plugin system tests
+- [x] 7.10 Create example plugin template
 
 ## Task 8: Fix Documentation
-- [ ] 8.1 Rewrite ARCHITECTURE.md with accurate dx-check architecture
-- [ ] 8.2 Remove all Biome/Taplo references from documentation
+- [x] 8.1 Rewrite ARCHITECTURE.md with accurate dx-check architecture
+- [x] 8.2 Remove all Biome/Taplo references from documentation
 - [ ] 8.3 Run benchmarks against ESLint, Biome, and other tools
 - [ ] 8.4 Update README.md with accurate performance claims
 - [ ] 8.5 Add benchmark methodology documentation
-- [ ] 8.6 Mark experimental features clearly in docs
-- [ ] 8.7 Update configuration documentation with working examples
-- [ ] 8.8 Add troubleshooting guide
+- [x] 8.6 Mark experimental features clearly in docs
+- [x] 8.7 Update configuration documentation with working examples
+- [x] 8.8 Add troubleshooting guide
 - [ ] 8.9 Review and update all doc comments in code
 
 ## Task 9: Comprehensive Error Handling
 - [ ] 9.1 Audit all `unwrap()` and `expect()` calls
 - [ ] 9.2 Replace panics with proper error propagation using `?` operator
-- [ ] 9.3 Implement `CheckError` enum with all error variants
-- [ ] 9.4 Add context to errors using `anyhow` or custom error types
-- [ ] 9.5 Implement panic catching for rule execution
-- [ ] 9.6 Add file path context to all file-related errors
-- [ ] 9.7 Implement graceful degradation for non-critical failures
+- [x] 9.3 Implement `CheckError` enum with all error variants
+- [x] 9.4 Add context to errors using `anyhow` or custom error types
+- [x] 9.5 Implement panic catching for rule execution
+- [x] 9.6 Add file path context to all file-related errors
+- [x] 9.7 Implement graceful degradation for non-critical failures
 - [ ] 9.8 Write tests for error handling paths
 
 ## Task 10: Production-Quality Testing
 - [ ] 10.1 Add unit tests for all public functions
 - [ ] 10.2 Add property-based tests using proptest for parsers
 - [ ] 10.3 Add integration tests for all CLI commands
-- [ ] 10.4 Add benchmark tests using criterion
+- [x] 10.4 Add benchmark tests using criterion
 - [ ] 10.5 Set up code coverage reporting
 - [ ] 10.6 Add snapshot tests for formatter output
 - [ ] 10.7 Add fuzz tests for parser edge cases
 - [ ] 10.8 Ensure test suite runs under 5 minutes
 
 ## Task 11: CI/CD Integration Features
-- [ ] 11.1 Implement `--format github` for GitHub Actions annotations
-- [ ] 11.2 Implement `--format gitlab` for GitLab CI format
-- [ ] 11.3 Implement `--format junit` for JUnit XML output
-- [ ] 11.4 Implement `--format json` for machine-readable output
-- [ ] 11.5 Add `dx-check ci generate github` command
-- [ ] 11.6 Add `dx-check ci generate gitlab` command
-- [ ] 11.7 Ensure proper exit codes for CI integration
+- [x] 11.1 Implement `--format github` for GitHub Actions annotations
+- [x] 11.2 Implement `--format gitlab` for GitLab CI format
+- [x] 11.3 Implement `--format junit` for JUnit XML output
+- [x] 11.4 Implement `--format json` for machine-readable output
+- [x] 11.5 Add `dx-check ci generate github` command
+- [x] 11.6 Add `dx-check ci generate gitlab` command
+- [x] 11.7 Ensure proper exit codes for CI integration
 - [ ] 11.8 Write integration tests for CI output formats
 
 ## Task 12: Performance Optimization
 - [ ] 12.1 Profile current implementation to identify bottlenecks
-- [ ] 12.2 Optimize file discovery with parallel directory walking
+- [x] 12.2 Optimize file discovery with parallel directory walking
 - [ ] 12.3 Implement incremental checking (only changed files)
 - [ ] 12.4 Optimize memory usage for large file sets
-- [ ] 12.5 Add SIMD optimizations for pattern scanning
+- [x] 12.5 Add SIMD optimizations for pattern scanning
 - [ ] 12.6 Benchmark against ESLint, Biome, and document results
 - [ ] 12.7 Add performance regression tests
