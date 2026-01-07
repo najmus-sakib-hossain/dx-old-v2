@@ -148,7 +148,7 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Test edge cases (NaN, Infinity, empty string)
   - Ask the user if questions arise
 
-- [-] 9. Async/Await Implementation
+- [ ] 9. Async/Await Implementation
   - [-] 9.1 Implement async function wrapper
     - Create Promise on async function call
     - Set up state machine for suspension

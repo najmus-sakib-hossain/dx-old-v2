@@ -2750,7 +2750,155 @@ extern "C" fn builtin_promise_then(promise_id: f64, on_fulfilled_id: f64, on_rej
                 
                 if let Some(cb_id) = on_rejected {
                     let result = call_closure_with_value(cb_id, reason);
-               
+                    let mut heap = get_runtime_heap_lock().lock().unwrap();
+                    if let Some(result_promise) = heap.get_promise_mut(result_promise_id) {
+                        result_promise.state = PromiseState::Fulfilled;
+                        result_promise.value = result;
+                    }
+                } else {
+                    let mut heap = get_runtime_heap_lock().lock().unwrap();
+                    if let Some(result_promise) = heap.get_promise_mut(result_promise_id) {
+                        result_promise.state = PromiseState::Rejected;
+                        result_promise.value = reason;
+                    }
+                }
+                return result_promise_id as f64;
+            }
+        }
+    }
+    
+    result_promise_id as f64
+}
+
+/// Add a catch callback to a promise
+extern "C" fn builtin_promise_catch(promise_id: f64, on_rejected_id: f64) -> f64 {
+    builtin_promise_then(promise_id, f64::NAN, on_rejected_id)
+}
+
+/// Promise.all - wait for all promises to resolve
+/// Requirements: 5.6 - WHEN Promise.all is called, THE DX_Runtime SHALL wait for all promises and return an array of results
+extern "C" fn builtin_promise_all_runtime(array_id: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    let id = array_id as u64;
+    
+    // Get the array of promises
+    let promises = if let Some(arr) = heap.get_array(id) {
+        arr.clone()
+    } else {
+        // Not an array - return rejected promise
+        let result_id = heap.allocate_promise();
+        if let Some(promise) = heap.get_promise_mut(result_id) {
+            promise.state = PromiseState::Rejected;
+            // Create error message
+            let error_msg = heap.allocate_string("Promise.all requires an array".to_string());
+            promise.value = encode_string_id(error_msg);
+        }
+        return result_id as f64;
+    };
+    
+    let mut results = Vec::with_capacity(promises.len());
+    
+    for promise_id in promises {
+        let pid = promise_id as u64;
+        if let Some(promise) = heap.get_promise(pid) {
+            match promise.state {
+                PromiseState::Fulfilled => {
+                    results.push(promise.value);
+                }
+                PromiseState::Rejected => {
+                    // First rejection - return rejected promise
+                    let result_id = heap.allocate_promise();
+                    if let Some(result_promise) = heap.get_promise_mut(result_id) {
+                        result_promise.state = PromiseState::Rejected;
+                        result_promise.value = promise.value;
+                    }
+                    return result_id as f64;
+                }
+                PromiseState::Pending => {
+                    // Has pending promises - return pending promise
+                    let result_id = heap.allocate_promise();
+                    return result_id as f64;
+                }
+            }
+        } else {
+            // Not a promise - treat as resolved value
+            results.push(promise_id);
+        }
+    }
+    
+    // All promises fulfilled - create result array and promise
+    let result_array_id = heap.allocate_array(results);
+    let result_promise_id = heap.allocate_promise();
+    if let Some(promise) = heap.get_promise_mut(result_promise_id) {
+        promise.state = PromiseState::Fulfilled;
+        promise.value = result_array_id as f64;
+    }
+    
+    result_promise_id as f64
+}
+
+/// Promise.race - resolve/reject with first settled promise
+/// Requirements: 5.7 - WHEN Promise.race is called, THE DX_Runtime SHALL resolve/reject with the first settled promise
+extern "C" fn builtin_promise_race_runtime(array_id: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    let id = array_id as u64;
+    
+    // Get the array of promises
+    let promises = if let Some(arr) = heap.get_array(id) {
+        arr.clone()
+    } else {
+        // Not an array - return rejected promise
+        let result_id = heap.allocate_promise();
+        if let Some(promise) = heap.get_promise_mut(result_id) {
+            promise.state = PromiseState::Rejected;
+            let error_msg = heap.allocate_string("Promise.race requires an array".to_string());
+            promise.value = encode_string_id(error_msg);
+        }
+        return result_id as f64;
+    };
+    
+    for promise_id in promises {
+        let pid = promise_id as u64;
+        if let Some(promise) = heap.get_promise(pid) {
+            match promise.state {
+                PromiseState::Fulfilled => {
+                    // First fulfilled - return fulfilled promise
+                    let result_id = heap.allocate_promise();
+                    if let Some(result_promise) = heap.get_promise_mut(result_id) {
+                        result_promise.state = PromiseState::Fulfilled;
+                        result_promise.value = promise.value;
+                    }
+                    return result_id as f64;
+                }
+                PromiseState::Rejected => {
+                    // First rejected - return rejected promise
+                    let result_id = heap.allocate_promise();
+                    if let Some(result_promise) = heap.get_promise_mut(result_id) {
+                        result_promise.state = PromiseState::Rejected;
+                        result_promise.value = promise.value;
+                    }
+                    return result_id as f64;
+                }
+                PromiseState::Pending => {
+                    // Continue checking other promises
+                    continue;
+                }
+            }
+        } else {
+            // Not a promise - treat as immediately resolved
+            let result_id = heap.allocate_promise();
+            if let Some(result_promise) = heap.get_promise_mut(result_id) {
+                result_promise.state = PromiseState::Fulfilled;
+                result_promise.value = promise_id;
+            }
+            return result_id as f64;
+        }
+    }
+    
+    // All promises pending - return pending promise
+    let result_id = heap.allocate_promise();
+    result_id as f64
+}
 
 /// Get the type name for an f64 value (for error messages)
 fn get_type_name(value: f64) -> &'static str {

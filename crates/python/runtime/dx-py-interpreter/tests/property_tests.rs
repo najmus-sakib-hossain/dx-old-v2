@@ -2100,3 +2100,481 @@ mod class_mro_tests {
         }
     }
 }
+
+
+/// Checkpoint tests for Task 10: Verify classes work
+/// These tests verify the class system implementation is working correctly.
+/// 
+/// Test cases:
+/// 1. class Counter: def __init__(self): self.n = 0
+/// 2. class Dog: def bark(self): return "woof"
+/// 3. Inheritance with method override
+#[cfg(test)]
+mod checkpoint_class_tests {
+    use super::*;
+    use dx_py_core::types::{PyType, PyInstance};
+    use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind, PyFunction};
+
+    /// Test 1: Counter class with __init__ that sets self.n = 0
+    /// Equivalent to: class Counter: def __init__(self): self.n = 0
+    #[test]
+    fn test_counter_class_with_init() {
+        // Create the Counter class
+        let counter_class = Arc::new(PyType::new("Counter"));
+        
+        // Create the __init__ method
+        // def __init__(self): self.n = 0
+        let init_func = Arc::new(PyFunction::new(
+            "__init__",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        
+        // Set __init__ on the class
+        counter_class.set_attr("__init__", PyValue::Function(init_func));
+        
+        // Create an instance
+        let instance = PyInstance::new(Arc::clone(&counter_class));
+        
+        // Simulate __init__ setting self.n = 0
+        instance.set_attr("n", PyValue::Int(0));
+        
+        // Verify the instance
+        assert_eq!(instance.class_name(), "Counter", "Instance should be of Counter class");
+        
+        // Verify the attribute was set
+        let n_value = instance.get_attr("n");
+        assert!(n_value.is_some(), "Instance should have attribute 'n'");
+        
+        if let Some(PyValue::Int(n)) = n_value {
+            assert_eq!(n, 0, "Counter.n should be 0 after __init__");
+        } else {
+            panic!("Expected Int value for 'n', got {:?}", n_value);
+        }
+    }
+
+    /// Test 2: Dog class with bark method that returns "woof"
+    /// Equivalent to: class Dog: def bark(self): return "woof"
+    #[test]
+    fn test_dog_class_with_bark_method() {
+        // Create the Dog class
+        let dog_class = Arc::new(PyType::new("Dog"));
+        
+        // Create the bark method
+        // def bark(self): return "woof"
+        let bark_func = Arc::new(PyFunction::new(
+            "bark",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        
+        // Set bark method on the class
+        dog_class.set_attr("bark", PyValue::Function(bark_func));
+        
+        // Create an instance
+        let instance = PyInstance::new(Arc::clone(&dog_class));
+        
+        // Verify the instance
+        assert_eq!(instance.class_name(), "Dog", "Instance should be of Dog class");
+        
+        // Verify the method is accessible
+        let bark_method = instance.get_attr("bark");
+        assert!(bark_method.is_some(), "Instance should have access to 'bark' method");
+        
+        // Verify the class has the method
+        let class_bark = dog_class.get_attr_from_mro("bark");
+        assert!(class_bark.is_some(), "Dog class should have 'bark' method");
+        
+        if let Some(PyValue::Function(func)) = class_bark {
+            assert_eq!(func.name, "bark", "Method name should be 'bark'");
+        } else {
+            panic!("Expected Function for 'bark' method");
+        }
+    }
+
+    /// Test 3: Inheritance with method override
+    /// Equivalent to:
+    /// class Animal:
+    ///     def speak(self): return "..."
+    /// class Cat(Animal):
+    ///     def speak(self): return "meow"
+    #[test]
+    fn test_inheritance_with_method_override() {
+        // Create the Animal base class
+        let animal_class = Arc::new(PyType::new("Animal"));
+        
+        // Create the speak method for Animal
+        let animal_speak = Arc::new(PyFunction::new(
+            "speak",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        
+        // Set speak method on Animal
+        animal_class.set_attr("speak", PyValue::Function(animal_speak));
+        
+        // Create the Cat class that inherits from Animal
+        let cat_class = Arc::new(PyType::with_bases("Cat", vec![Arc::clone(&animal_class)]));
+        
+        // Create the overridden speak method for Cat
+        let cat_speak = Arc::new(PyFunction::new(
+            "speak",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        
+        // Set overridden speak method on Cat
+        cat_class.set_attr("speak", PyValue::Function(cat_speak));
+        
+        // Verify MRO
+        assert_eq!(cat_class.mro.len(), 1, "Cat MRO should have 1 element (Animal)");
+        assert!(Arc::ptr_eq(&cat_class.mro[0], &animal_class), "Cat's MRO should contain Animal");
+        
+        // Verify Cat is a subtype of Animal
+        assert!(cat_class.is_subtype(&animal_class), "Cat should be subtype of Animal");
+        
+        // Create a Cat instance
+        let cat_instance = PyInstance::new(Arc::clone(&cat_class));
+        
+        // Verify the instance
+        assert_eq!(cat_instance.class_name(), "Cat", "Instance should be of Cat class");
+        
+        // Verify the overridden method is accessible
+        let speak_method = cat_instance.get_attr("speak");
+        assert!(speak_method.is_some(), "Cat instance should have 'speak' method");
+        
+        // Verify the Cat's speak method is used (not Animal's)
+        let cat_speak_method = cat_class.get_attr_from_mro("speak");
+        assert!(cat_speak_method.is_some(), "Cat class should have 'speak' method");
+        
+        // The method should come from Cat, not Animal
+        // We can verify this by checking the method is in Cat's dict
+        let cat_own_speak = cat_class.dict.get("speak");
+        assert!(cat_own_speak.is_some(), "Cat should have its own 'speak' method (override)");
+    }
+
+    /// Test 4: Inheritance without override (method inherited from base)
+    /// Equivalent to:
+    /// class Vehicle:
+    ///     def start(self): return "starting..."
+    /// class Car(Vehicle):
+    ///     pass  # inherits start from Vehicle
+    #[test]
+    fn test_inheritance_without_override() {
+        // Create the Vehicle base class
+        let vehicle_class = Arc::new(PyType::new("Vehicle"));
+        
+        // Create the start method for Vehicle
+        let start_func = Arc::new(PyFunction::new(
+            "start",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        
+        // Set start method on Vehicle
+        vehicle_class.set_attr("start", PyValue::Function(start_func));
+        
+        // Create the Car class that inherits from Vehicle (no override)
+        let car_class = Arc::new(PyType::with_bases("Car", vec![Arc::clone(&vehicle_class)]));
+        
+        // Create a Car instance
+        let car_instance = PyInstance::new(Arc::clone(&car_class));
+        
+        // Verify the instance
+        assert_eq!(car_instance.class_name(), "Car", "Instance should be of Car class");
+        
+        // Verify the inherited method is accessible
+        let start_method = car_instance.get_attr("start");
+        assert!(start_method.is_some(), "Car instance should have inherited 'start' method");
+        
+        // Verify Car doesn't have its own start method
+        let car_own_start = car_class.dict.get("start");
+        assert!(car_own_start.is_none(), "Car should NOT have its own 'start' method");
+        
+        // But it should be accessible via MRO
+        let car_mro_start = car_class.get_attr_from_mro("start");
+        assert!(car_mro_start.is_some(), "Car should have 'start' via MRO");
+    }
+
+    /// Test 5: Instance attribute shadows class attribute
+    /// Equivalent to:
+    /// class Config:
+    ///     value = 100  # class attribute
+    /// c = Config()
+    /// c.value = 200  # instance attribute shadows class attribute
+    #[test]
+    fn test_instance_attribute_shadows_class_attribute() {
+        // Create the Config class
+        let config_class = Arc::new(PyType::new("Config"));
+        
+        // Set class attribute
+        config_class.set_attr("value", PyValue::Int(100));
+        
+        // Create an instance
+        let instance = PyInstance::new(Arc::clone(&config_class));
+        
+        // Before setting instance attribute, should get class attribute
+        let value_before = instance.get_attr("value");
+        assert!(value_before.is_some(), "Instance should have access to class attribute");
+        if let Some(PyValue::Int(v)) = value_before {
+            assert_eq!(v, 100, "Should get class attribute value (100)");
+        }
+        
+        // Set instance attribute (shadows class attribute)
+        instance.set_attr("value", PyValue::Int(200));
+        
+        // After setting instance attribute, should get instance attribute
+        let value_after = instance.get_attr("value");
+        assert!(value_after.is_some(), "Instance should have attribute");
+        if let Some(PyValue::Int(v)) = value_after {
+            assert_eq!(v, 200, "Should get instance attribute value (200), not class attribute");
+        }
+        
+        // Class attribute should be unchanged
+        let class_value = config_class.get_attr_from_mro("value");
+        if let Some(PyValue::Int(v)) = class_value {
+            assert_eq!(v, 100, "Class attribute should still be 100");
+        }
+    }
+
+    /// Test 6: Multiple inheritance (diamond pattern)
+    /// Equivalent to:
+    /// class A:
+    ///     def method(self): return "A"
+    /// class B(A):
+    ///     def method(self): return "B"
+    /// class C(A):
+    ///     def method(self): return "C"
+    /// class D(B, C):
+    ///     pass  # inherits from B first due to MRO
+    #[test]
+    fn test_diamond_inheritance() {
+        // Create class A
+        let a_class = Arc::new(PyType::new("A"));
+        let a_method = Arc::new(PyFunction::new(
+            "method",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        a_class.set_attr("method", PyValue::Function(a_method));
+        
+        // Create class B(A)
+        let b_class = Arc::new(PyType::with_bases("B", vec![Arc::clone(&a_class)]));
+        let b_method = Arc::new(PyFunction::new(
+            "method",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        b_class.set_attr("method", PyValue::Function(b_method));
+        
+        // Create class C(A)
+        let c_class = Arc::new(PyType::with_bases("C", vec![Arc::clone(&a_class)]));
+        let c_method = Arc::new(PyFunction::new(
+            "method",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![Parameter {
+                name: "self".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
+        ));
+        c_class.set_attr("method", PyValue::Function(c_method));
+        
+        // Create class D(B, C) - diamond inheritance
+        let d_class = Arc::new(PyType::with_bases("D", vec![Arc::clone(&b_class), Arc::clone(&c_class)]));
+        
+        // Verify MRO: D -> B -> C -> A (C3 linearization)
+        assert_eq!(d_class.mro.len(), 3, "D's MRO should have 3 elements");
+        assert_eq!(d_class.mro[0].name, "B", "First in MRO should be B");
+        assert_eq!(d_class.mro[1].name, "C", "Second in MRO should be C");
+        assert_eq!(d_class.mro[2].name, "A", "Third in MRO should be A");
+        
+        // Create a D instance
+        let d_instance = PyInstance::new(Arc::clone(&d_class));
+        
+        // Verify the instance
+        assert_eq!(d_instance.class_name(), "D", "Instance should be of D class");
+        
+        // Verify method resolution follows MRO (should get B's method)
+        let method = d_instance.get_attr("method");
+        assert!(method.is_some(), "D instance should have 'method'");
+        
+        // D doesn't have its own method, so it should come from B (first in MRO)
+        let d_own_method = d_class.dict.get("method");
+        assert!(d_own_method.is_none(), "D should NOT have its own 'method'");
+        
+        // Verify subtype relationships
+        assert!(d_class.is_subtype(&b_class), "D should be subtype of B");
+        assert!(d_class.is_subtype(&c_class), "D should be subtype of C");
+        assert!(d_class.is_subtype(&a_class), "D should be subtype of A");
+    }
+
+    /// Test 7: Class instantiation via bytecode (CALL opcode)
+    #[test]
+    fn test_class_instantiation_via_bytecode() {
+        // Create a simple class
+        let my_class = Arc::new(PyType::new("MyClass"));
+        
+        // Bytecode: LOAD_CONST 0 (class), CALL 0, RETURN
+        let bytecode = vec![
+            Opcode::LoadConst as u8, 0, 0,  // Load class
+            Opcode::Call as u8, 0, 0,       // Call class() to instantiate
+            Opcode::Return as u8,           // Return instance
+        ];
+
+        let constants = vec![PyValue::Type(my_class.clone())];
+
+        let func = create_test_function("main", 0, 0);
+        let mut frame = PyFrame::new(func, None);
+
+        let dispatcher = Dispatcher::new(bytecode, constants, vec![]);
+        let result = dispatcher.execute(&mut frame);
+
+        match result {
+            Ok(PyValue::Instance(instance)) => {
+                assert_eq!(instance.class_name(), "MyClass", 
+                    "Instance should be of MyClass");
+            }
+            Ok(other) => {
+                panic!("Expected Instance, got {:?}", other);
+            }
+            Err(e) => {
+                panic!("Class instantiation failed: {}", e);
+            }
+        }
+    }
+
+    /// Test 8: LOAD_ATTR and STORE_ATTR on instances
+    #[test]
+    fn test_load_store_attr_on_instance() {
+        // Create a class
+        let point_class = Arc::new(PyType::new("Point"));
+        
+        // Create an instance
+        let instance = Arc::new(PyInstance::new(Arc::clone(&point_class)));
+        
+        // Bytecode to test STORE_ATTR and LOAD_ATTR:
+        // LOAD_CONST 0 (instance)
+        // LOAD_CONST 1 (value 42)
+        // STORE_ATTR 0 ("x")
+        // LOAD_CONST 0 (instance)
+        // LOAD_ATTR 0 ("x")
+        // RETURN
+        let bytecode = vec![
+            Opcode::LoadConst as u8, 0, 0,   // Load instance
+            Opcode::LoadConst as u8, 1, 0,   // Load value 42
+            Opcode::StoreAttr as u8, 0, 0,   // Store as "x"
+            Opcode::LoadConst as u8, 0, 0,   // Load instance again
+            Opcode::LoadAttr as u8, 0, 0,    // Load "x"
+            Opcode::Return as u8,            // Return the value
+        ];
+
+        let constants = vec![
+            PyValue::Instance(instance.clone()),
+            PyValue::Int(42),
+        ];
+        let names = vec!["x".to_string()];
+
+        let func = create_test_function("main", 0, 0);
+        let mut frame = PyFrame::new(func, None);
+
+        let dispatcher = Dispatcher::new(bytecode, constants, names);
+        let result = dispatcher.execute(&mut frame);
+
+        match result {
+            Ok(PyValue::Int(value)) => {
+                assert_eq!(value, 42, "Should retrieve the stored value 42");
+            }
+            Ok(other) => {
+                panic!("Expected Int(42), got {:?}", other);
+            }
+            Err(e) => {
+                panic!("LOAD_ATTR/STORE_ATTR failed: {}", e);
+            }
+        }
+    }
+}

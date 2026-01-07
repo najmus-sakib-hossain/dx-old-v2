@@ -6,8 +6,8 @@ This implementation plan transforms the dx-cli crate from its current state with
 
 ## Tasks
 
-- [ ] 1. Fix Compilation Errors
-  - [ ] 1.1 Add proptest to workspace dependencies
+- [-] 1. Fix Compilation Errors
+  - [-] 1.1 Add proptest to workspace dependencies
     - Add `proptest = "1.4"` to workspace.dependencies in root Cargo.toml
     - This is blocking compilation of the entire workspace
     - _Requirements: 1.4_

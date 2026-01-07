@@ -119,7 +119,7 @@ This implementation plan wires together the existing DX-Py components into a ful
     - Optimize method calls without bound method creation
     - _Requirements: 3.6_
 
-- [-] 10. Checkpoint - Verify classes work
+- [ ] 10. Checkpoint - Verify classes work
   - Test: `class Counter: def __init__(self): self.n = 0`
   - Test: `class Dog: def bark(self): return "woof"`
   - Test: Inheritance with method override
