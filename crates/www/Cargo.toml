@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "a11y",
     "auth",
+    "benchmarks",
     "binary",
     "cache",
     "client",
@@ -133,3 +134,8 @@ strip = true
 inherits = "release"
 debug = true
 strip = false
+
+# Benchmark profile - optimized but with debug symbols for profiling
+[profile.bench]
+inherits = "release"
+debug = true

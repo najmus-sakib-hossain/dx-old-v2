@@ -106,50 +106,50 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Test nested loops with break/continue
   - Ask the user if questions arise
 
-- [-] 7. Type Coercion Implementation
-  - [-] 7.1 Implement loose equality (==) per ECMAScript spec
+- [x] 7. Type Coercion Implementation
+  - [x] 7.1 Implement loose equality (==) per ECMAScript spec
     - Handle type coercion rules for all type combinations
     - Modify comparison handling in codegen
     - _Requirements: 4.1_
-  - [ ] 7.2 Implement strict equality (===) without coercion
+  - [x] 7.2 Implement strict equality (===) without coercion
     - Compare types first, then values
     - _Requirements: 4.2_
-  - [ ] 7.3 Write property test for equality semantics
+  - [x] 7.3 Write property test for equality semantics
     - **Property 13: Equality Operator Semantics**
     - **Validates: Requirements 4.1, 4.2**
-  - [ ] 7.4 Implement ToBoolean conversion
+  - [x] 7.4 Implement ToBoolean conversion
     - Handle falsy values: 0, "", null, undefined, NaN, false
     - _Requirements: 4.4_
-  - [ ] 7.5 Implement ToNumber conversion
+  - [x] 7.5 Implement ToNumber conversion
     - Handle string to number, boolean to number, null/undefined
     - _Requirements: 4.5_
-  - [ ] 7.6 Implement ToString conversion
+  - [x] 7.6 Implement ToString conversion
     - Handle number to string, boolean to string, null/undefined
     - _Requirements: 4.6_
-  - [ ] 7.7 Write property test for type coercion
+  - [x] 7.7 Write property test for type coercion
     - **Property 14: Type Coercion Semantics**
     - **Validates: Requirements 4.4, 4.5, 4.6**
-  - [ ] 7.8 Implement string concatenation with + operator
+  - [x] 7.8 Implement string concatenation with + operator
     - Detect string operand and switch to concatenation
     - _Requirements: 4.3_
-  - [ ] 7.9 Write property test for string concatenation
+  - [x] 7.9 Write property test for string concatenation
     - **Property 15: String Concatenation**
     - **Validates: Requirements 4.3**
-  - [ ] 7.10 Implement BigInt/Number type checking
+  - [x] 7.10 Implement BigInt/Number type checking
     - Throw TypeError for arithmetic mixing
     - Allow comparison operations
     - _Requirements: 4.7_
-  - [ ] 7.11 Write property test for BigInt/Number interaction
+  - [x] 7.11 Write property test for BigInt/Number interaction
     - **Property 16: BigInt/Number Interaction**
     - **Validates: Requirements 4.7**
 
-- [ ] 8. Checkpoint - Type Coercion
+- [x] 8. Checkpoint - Type Coercion
   - Ensure all type coercion tests pass
   - Test edge cases (NaN, Infinity, empty string)
   - Ask the user if questions arise
 
-- [ ] 9. Async/Await Implementation
-  - [ ] 9.1 Implement async function wrapper
+- [-] 9. Async/Await Implementation
+  - [-] 9.1 Implement async function wrapper
     - Create Promise on async function call
     - Set up state machine for suspension
     - Modify `CreateAsyncFunction` instruction handling

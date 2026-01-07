@@ -15,3 +15,6 @@ path = "src/lib.rs"
 [dependencies]
 oxc_parser = "0.22"
 miette = "7.0"
+
+[dev-dependencies]
+proptest = { workspace = true }

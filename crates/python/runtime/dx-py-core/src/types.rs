@@ -250,6 +250,74 @@ impl BoundMethod {
             Self::Static { .. } | Self::Unbound { .. } => None,
         }
     }
+
+    /// Call the bound method with the given arguments.
+    /// For instance methods, prepends the instance to the args.
+    /// For class methods, prepends the class to the args.
+    /// For static methods, passes args unchanged.
+    /// 
+    /// Returns the full argument list to be passed to the underlying function.
+    pub fn prepare_call_args(&self, args: Vec<PyValue>) -> Vec<PyValue> {
+        match self {
+            Self::Instance { instance, .. } => {
+                // Prepend instance (self) to args
+                let mut full_args = vec![PyValue::Instance(Arc::clone(instance))];
+                full_args.extend(args);
+                full_args
+            }
+            Self::Class { class, .. } => {
+                // Prepend class (cls) to args
+                let mut full_args = vec![PyValue::Type(Arc::clone(class))];
+                full_args.extend(args);
+                full_args
+            }
+            Self::Static { .. } | Self::Unbound { .. } => {
+                // No binding, pass args as-is
+                args
+            }
+        }
+    }
+
+    /// Get the function to call (for use with prepare_call_args)
+    pub fn get_function(&self) -> &PyValue {
+        self.method()
+    }
+
+    /// Check if this is an instance method
+    pub fn is_instance_method(&self) -> bool {
+        matches!(self, Self::Instance { .. })
+    }
+
+    /// Check if this is a class method
+    pub fn is_class_method(&self) -> bool {
+        matches!(self, Self::Class { .. })
+    }
+
+    /// Check if this is a static method
+    pub fn is_static_method(&self) -> bool {
+        matches!(self, Self::Static { .. })
+    }
+
+    /// Check if this is an unbound method
+    pub fn is_unbound(&self) -> bool {
+        matches!(self, Self::Unbound { .. })
+    }
+
+    /// Get the instance if this is an instance method
+    pub fn get_instance(&self) -> Option<&Arc<PyInstance>> {
+        match self {
+            Self::Instance { instance, .. } => Some(instance),
+            _ => None,
+        }
+    }
+
+    /// Get the class if this is a class method
+    pub fn get_class(&self) -> Option<&Arc<PyType>> {
+        match self {
+            Self::Class { class, .. } => Some(class),
+            _ => None,
+        }
+    }
 }
 
 /// Method descriptor for instance methods

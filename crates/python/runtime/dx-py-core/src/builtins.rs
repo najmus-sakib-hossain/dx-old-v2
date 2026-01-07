@@ -1418,6 +1418,56 @@ pub fn builtin_delattr() -> PyBuiltinFunction {
     })
 }
 
+/// Create the __build_class__ builtin
+/// This is the internal function used to build class objects.
+/// Called as: __build_class__(class_body_func, class_name, *bases, **kwargs)
+pub fn builtin_build_class() -> PyBuiltinFunction {
+    PyBuiltinFunction::new("__build_class__", |args| {
+        // Minimum 2 arguments: class_body_func and class_name
+        if args.len() < 2 {
+            return Err(RuntimeError::type_error(
+                "at least 2 arguments",
+                format!("{} arguments", args.len()),
+            ));
+        }
+
+        // First argument is the class body function
+        let _class_body = &args[0];
+        
+        // Second argument is the class name
+        let class_name = match &args[1] {
+            PyValue::Str(s) => s.to_string(),
+            _ => return Err(RuntimeError::type_error("str", args[1].type_name())),
+        };
+
+        // Remaining arguments are base classes
+        let mut bases: Vec<Arc<crate::types::PyType>> = Vec::new();
+        for arg in args.iter().skip(2) {
+            match arg {
+                PyValue::Type(t) => bases.push(Arc::clone(t)),
+                _ => {
+                    // For now, skip non-type bases (could be metaclass keyword args)
+                }
+            }
+        }
+
+        // Create the PyType with bases
+        let class = if bases.is_empty() {
+            crate::types::PyType::new(&class_name)
+        } else {
+            crate::types::PyType::with_bases(&class_name, bases)
+        };
+
+        // In a full implementation, we would:
+        // 1. Create a new namespace dict
+        // 2. Execute the class body function with the namespace as locals
+        // 3. Extract methods and attributes from the namespace
+        // For now, we create an empty class
+
+        Ok(PyValue::Type(Arc::new(class)))
+    })
+}
+
 /// Get all builtin functions
 pub fn get_builtins() -> Vec<PyBuiltinFunction> {
     vec![
@@ -1481,6 +1531,8 @@ pub fn get_builtins() -> Vec<PyBuiltinFunction> {
         builtin_dir(),
         builtin_setattr(),
         builtin_delattr(),
+        // Class building (Task 8.1)
+        builtin_build_class(),
     ]
 }
 

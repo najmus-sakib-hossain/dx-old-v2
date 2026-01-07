@@ -209,22 +209,206 @@ impl Dispatcher {
                 let idx = arg.ok_or_else(|| {
                     InterpreterError::Runtime("LOAD_ATTR requires argument".into())
                 })?;
-                let _name = self.names.get(idx).ok_or_else(|| {
+                let name = self.names.get(idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", idx))
                 })?;
-                let _obj = frame.pop();
-                // TODO: Implement attribute access
-                return Err(InterpreterError::Runtime("LOAD_ATTR not fully implemented".into()));
+                let obj = frame.pop();
+                
+                let result = match &obj {
+                    PyValue::Instance(instance) => {
+                        // Use instance.get_attr() for lookup which follows Python's attribute resolution:
+                        // 1. Data descriptors from type's MRO
+                        // 2. Instance __dict__ or __slots__
+                        // 3. Non-data descriptors and other class attributes from MRO
+                        if let Some(value) = instance.get_attr(name) {
+                            // If it's a function from the class, create a bound method
+                            match &value {
+                                PyValue::Function(func) => {
+                                    // Create bound method with instance
+                                    PyValue::BoundMethod(dx_py_core::types::BoundMethod::bind_instance(
+                                        PyValue::Function(Arc::clone(func)),
+                                        Arc::clone(instance),
+                                    ))
+                                }
+                                _ => value,
+                            }
+                        } else {
+                            return Err(InterpreterError::AttributeError(format!(
+                                "'{}' object has no attribute '{}'",
+                                instance.class_name(), name
+                            )));
+                        }
+                    }
+                    PyValue::Type(class) => {
+                        // Get attribute from class (type object)
+                        if let Some(value) = class.get_attr_from_mro(name) {
+                            value
+                        } else {
+                            return Err(InterpreterError::AttributeError(format!(
+                                "type object '{}' has no attribute '{}'",
+                                class.name, name
+                            )));
+                        }
+                    }
+                    PyValue::Module(module) => {
+                        // Get attribute from module's dict
+                        module.dict.getitem(&PyKey::Str(Arc::from(name.as_str())))
+                            .map_err(|_| InterpreterError::AttributeError(format!(
+                                "module '{}' has no attribute '{}'",
+                                module.name, name
+                            )))?
+                    }
+                    PyValue::Dict(dict) => {
+                        // For dict, we support attribute-style access to common methods
+                        match name.as_str() {
+                            "keys" | "values" | "items" | "get" | "pop" | "update" | "clear" => {
+                                // Return a builtin method for dict operations
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "dict method '{}' not yet implemented as attribute",
+                                    name
+                                )));
+                            }
+                            _ => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "'dict' object has no attribute '{}'",
+                                    name
+                                )));
+                            }
+                        }
+                    }
+                    PyValue::List(list) => {
+                        // For list, support common methods
+                        match name.as_str() {
+                            "append" | "extend" | "insert" | "remove" | "pop" | "clear" | 
+                            "index" | "count" | "sort" | "reverse" | "copy" => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "list method '{}' not yet implemented as attribute",
+                                    name
+                                )));
+                            }
+                            _ => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "'list' object has no attribute '{}'",
+                                    name
+                                )));
+                            }
+                        }
+                    }
+                    PyValue::Str(s) => {
+                        // For str, support common methods
+                        match name.as_str() {
+                            "upper" | "lower" | "strip" | "split" | "join" | "replace" |
+                            "startswith" | "endswith" | "find" | "format" => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "str method '{}' not yet implemented as attribute",
+                                    name
+                                )));
+                            }
+                            _ => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "'str' object has no attribute '{}'",
+                                    name
+                                )));
+                            }
+                        }
+                    }
+                    _ => {
+                        return Err(InterpreterError::AttributeError(format!(
+                            "'{}' object has no attribute '{}'",
+                            obj.type_name(), name
+                        )));
+                    }
+                };
+                
+                frame.push(result);
             }
             Opcode::LoadMethod => {
                 let idx = arg.ok_or_else(|| {
                     InterpreterError::Runtime("LOAD_METHOD requires argument".into())
                 })?;
-                let _name = self.names.get(idx).ok_or_else(|| {
+                let name = self.names.get(idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", idx))
                 })?;
-                // TODO: Implement method loading
-                return Err(InterpreterError::Runtime("LOAD_METHOD not fully implemented".into()));
+                
+                // LOAD_METHOD is an optimization for method calls
+                // Stack: [obj] -> [method, self] or [NULL, bound_method]
+                // 
+                // If we find an unbound method (function in class), we push:
+                //   [method_function, self] - so CALL_METHOD can call directly
+                // If we find a bound method or other callable, we push:
+                //   [NULL, bound_method] - so CALL_METHOD knows to call without extra self
+                
+                let obj = frame.pop();
+                
+                match &obj {
+                    PyValue::Instance(instance) => {
+                        // Look up the method in the class hierarchy
+                        // First check instance dict (for bound methods stored on instance)
+                        if let Some(value) = instance.dict.get(name) {
+                            // Found in instance dict - it's already bound or a regular value
+                            frame.push(PyValue::None); // NULL marker
+                            frame.push(value.clone());
+                        } else if let Some(class_attr) = instance.class.get_attr_from_mro(name) {
+                            // Found in class - check if it's a function (unbound method)
+                            match &class_attr {
+                                PyValue::Function(_) => {
+                                    // Unbound method - push method and self separately
+                                    // CALL_METHOD will prepend self to args
+                                    frame.push(class_attr);
+                                    frame.push(PyValue::Instance(Arc::clone(instance)));
+                                }
+                                PyValue::BoundMethod(_) => {
+                                    // Already bound - push NULL and the bound method
+                                    frame.push(PyValue::None);
+                                    frame.push(class_attr);
+                                }
+                                PyValue::Builtin(_) => {
+                                    // Builtin method - push method and self
+                                    frame.push(class_attr);
+                                    frame.push(PyValue::Instance(Arc::clone(instance)));
+                                }
+                                _ => {
+                                    // Other callable - push NULL and the value
+                                    frame.push(PyValue::None);
+                                    frame.push(class_attr);
+                                }
+                            }
+                        } else {
+                            return Err(InterpreterError::AttributeError(format!(
+                                "'{}' object has no attribute '{}'",
+                                instance.class_name(), name
+                            )));
+                        }
+                    }
+                    PyValue::Type(class) => {
+                        // Method lookup on a class (e.g., MyClass.method)
+                        if let Some(value) = class.get_attr_from_mro(name) {
+                            frame.push(PyValue::None);
+                            frame.push(value);
+                        } else {
+                            return Err(InterpreterError::AttributeError(format!(
+                                "type object '{}' has no attribute '{}'",
+                                class.name, name
+                            )));
+                        }
+                    }
+                    PyValue::Module(module) => {
+                        // Method lookup on a module
+                        let value = module.dict.getitem(&PyKey::Str(Arc::from(name.as_str())))
+                            .map_err(|_| InterpreterError::AttributeError(format!(
+                                "module '{}' has no attribute '{}'",
+                                module.name, name
+                            )))?;
+                        frame.push(PyValue::None);
+                        frame.push(value);
+                    }
+                    _ => {
+                        return Err(InterpreterError::AttributeError(format!(
+                            "'{}' object has no attribute '{}'",
+                            obj.type_name(), name
+                        )));
+                    }
+                }
             }
             Opcode::LoadDeref | Opcode::LoadClassDeref => {
                 let idx = arg.ok_or_else(|| {
@@ -262,13 +446,38 @@ impl Dispatcher {
                 frame.set_local(idx, value);
             }
             Opcode::StoreAttr => {
-                let _idx = arg.ok_or_else(|| {
+                let idx = arg.ok_or_else(|| {
                     InterpreterError::Runtime("STORE_ATTR requires argument".into())
                 })?;
-                let _value = frame.pop();
-                let _obj = frame.pop();
-                // TODO: Implement attribute store
-                return Err(InterpreterError::Runtime("STORE_ATTR not fully implemented".into()));
+                let name = self.names.get(idx).ok_or_else(|| {
+                    InterpreterError::NameError(format!("name index {} out of range", idx))
+                })?;
+                let obj = frame.pop();
+                let value = frame.pop();
+                
+                match &obj {
+                    PyValue::Instance(instance) => {
+                        // Store attribute in instance's dict
+                        // This follows Python's attribute setting behavior:
+                        // - Check for data descriptors with __set__ in class
+                        // - Otherwise store in instance __dict__
+                        instance.set_attr(name.clone(), value);
+                    }
+                    PyValue::Type(class) => {
+                        // Store attribute on the class itself
+                        class.set_attr(name.clone(), value);
+                    }
+                    PyValue::Module(module) => {
+                        // Store attribute in module's dict
+                        module.dict.setitem(PyKey::Str(Arc::from(name.as_str())), value);
+                    }
+                    _ => {
+                        return Err(InterpreterError::AttributeError(format!(
+                            "'{}' object attribute '{}' is read-only",
+                            obj.type_name(), name
+                        )));
+                    }
+                }
             }
             Opcode::StoreDeref => {
                 let idx = arg.ok_or_else(|| {
@@ -736,6 +945,10 @@ impl Dispatcher {
                         // Handle bound method call
                         self.call_bound_method(method, &args)?
                     }
+                    PyValue::Type(ref class) => {
+                        // Class instantiation - create a new instance
+                        self.instantiate_class(class, &args)?
+                    }
                     _ => {
                         return Err(InterpreterError::TypeError(format!(
                             "'{}' object is not callable",
@@ -746,7 +959,84 @@ impl Dispatcher {
                 
                 frame.push(result);
             }
-            Opcode::CallKw | Opcode::CallEx | Opcode::CallMethod => {
+            Opcode::CallMethod => {
+                // CALL_METHOD is an optimization for method calls
+                // Works in conjunction with LOAD_METHOD
+                //
+                // Stack layout after LOAD_METHOD + pushing args:
+                //   Case 1 (unbound method): [method, self, arg0, ..., argN]
+                //   Case 2 (bound/other):    [NULL, callable, arg0, ..., argN]
+                //
+                // The NULL marker (PyValue::None from LOAD_METHOD) tells us which case we're in
+                
+                let argc = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("CALL_METHOD requires argument".into())
+                })?;
+                
+                // Pop arguments
+                let mut args = Vec::with_capacity(argc);
+                for _ in 0..argc {
+                    args.push(frame.pop());
+                }
+                args.reverse();
+                
+                // Pop self_or_callable (this is either 'self' or the callable depending on case)
+                let self_or_callable = frame.pop();
+                // Pop method_or_null (this is either the method or NULL marker)
+                let method_or_null = frame.pop();
+                
+                let result = if matches!(method_or_null, PyValue::None) {
+                    // Case 2: NULL marker means self_or_callable is the actual callable
+                    // (bound method or other callable)
+                    match self_or_callable {
+                        PyValue::Builtin(builtin) => {
+                            builtin.call(&args).map_err(InterpreterError::RuntimeError)?
+                        }
+                        PyValue::Function(func) => {
+                            self.call_user_function(&func, &args)?
+                        }
+                        PyValue::BoundMethod(ref method) => {
+                            self.call_bound_method(method, &args)?
+                        }
+                        PyValue::Type(ref class) => {
+                            self.instantiate_class(class, &args)?
+                        }
+                        _ => {
+                            return Err(InterpreterError::TypeError(format!(
+                                "'{}' object is not callable",
+                                self_or_callable.type_name()
+                            )));
+                        }
+                    }
+                } else {
+                    // Case 1: method_or_null is the actual method, self_or_callable is 'self'
+                    // Prepend self to args and call the method
+                    let mut full_args = vec![self_or_callable];
+                    full_args.extend(args);
+                    
+                    match method_or_null {
+                        PyValue::Function(func) => {
+                            self.call_user_function(&func, &full_args)?
+                        }
+                        PyValue::Builtin(builtin) => {
+                            builtin.call(&full_args).map_err(InterpreterError::RuntimeError)?
+                        }
+                        PyValue::BoundMethod(ref method) => {
+                            // This shouldn't normally happen, but handle it gracefully
+                            self.call_bound_method(method, &full_args)?
+                        }
+                        _ => {
+                            return Err(InterpreterError::TypeError(format!(
+                                "'{}' object is not callable",
+                                method_or_null.type_name()
+                            )));
+                        }
+                    }
+                };
+                
+                frame.push(result);
+            }
+            Opcode::CallKw | Opcode::CallEx => {
                 return Err(InterpreterError::Runtime("Advanced call opcodes not implemented".into()));
             }
             Opcode::MakeFunction => {
@@ -1094,6 +1384,83 @@ impl Dispatcher {
                 for item in items.into_iter().rev() {
                     frame.push(item);
                 }
+            }
+            Opcode::BuildClass => {
+                // BUILD_CLASS creates a class from:
+                // Stack: class_body_func, class_name, *bases -> class
+                // The argument specifies the number of base classes
+                let num_bases = arg.unwrap_or(0);
+                
+                // Pop base classes (in reverse order)
+                let mut bases: Vec<Arc<dx_py_core::types::PyType>> = Vec::with_capacity(num_bases);
+                for _ in 0..num_bases {
+                    let base = frame.pop();
+                    match base {
+                        PyValue::Type(t) => bases.push(t),
+                        _ => return Err(InterpreterError::TypeError(format!(
+                            "bases must be types, not '{}'",
+                            base.type_name()
+                        ))),
+                    }
+                }
+                bases.reverse(); // Restore original order
+                
+                // Pop class name
+                let name = frame.pop();
+                let class_name = match &name {
+                    PyValue::Str(s) => s.to_string(),
+                    _ => return Err(InterpreterError::TypeError(
+                        "class name must be a string".into()
+                    )),
+                };
+                
+                // Pop class body function
+                let body_func = frame.pop();
+                
+                // Create namespace dict for the class
+                let namespace = Arc::new(dx_py_core::PyDict::new());
+                
+                // Execute class body function to populate namespace
+                // The class body function takes __locals__ dict as argument
+                // and populates it with class attributes/methods
+                if let PyValue::Function(func) = &body_func {
+                    // Execute the class body to populate the namespace
+                    // We need to call the function and capture its side effects on the namespace
+                    let body_result = self.execute_class_body(func, &namespace)?;
+                    
+                    // If the body returned a dict, merge it into namespace
+                    if let PyValue::Dict(d) = body_result {
+                        for entry in d.iter() {
+                            namespace.setitem(
+                                PyKey::Str(Arc::from(entry.key().as_str())),
+                                entry.value().clone()
+                            );
+                        }
+                    }
+                } else if let PyValue::Code(code) = &body_func {
+                    // If we got a code object directly, execute it
+                    let body_result = self.execute_class_body_from_code(code, &namespace)?;
+                    
+                    if let PyValue::Dict(d) = body_result {
+                        for entry in d.iter() {
+                            namespace.setitem(
+                                PyKey::Str(Arc::from(entry.key().as_str())),
+                                entry.value().clone()
+                            );
+                        }
+                    }
+                }
+                
+                // Create the class object with computed MRO
+                let class = dx_py_core::types::PyType::with_bases(class_name.clone(), bases);
+                
+                // Copy namespace attributes to class dict
+                for entry in namespace.iter() {
+                    class.dict.insert(entry.key().to_string(), entry.value().clone());
+                }
+                
+                // Push the class onto the stack
+                frame.push(PyValue::Type(Arc::new(class)));
             }
 
 
@@ -1812,5 +2179,47 @@ impl Dispatcher {
         }
 
         Ok(locals)
+    }
+
+    /// Instantiate a class - create a new instance and call __init__ if defined
+    fn instantiate_class(
+        &self,
+        class: &Arc<dx_py_core::types::PyType>,
+        args: &[PyValue],
+    ) -> InterpreterResult<PyValue> {
+        // Create a new instance of the class
+        let instance = Arc::new(dx_py_core::types::PyInstance::new(Arc::clone(class)));
+
+        // Check if the class has an __init__ method
+        if let Some(init_method) = class.get_init() {
+            // Prepare arguments: prepend the instance (self) to the args
+            let mut init_args = vec![PyValue::Instance(Arc::clone(&instance))];
+            init_args.extend(args.iter().cloned());
+
+            // Call __init__ method
+            match init_method {
+                PyValue::Function(func) => {
+                    // Call the __init__ function with self prepended
+                    let _ = self.call_user_function(&func, &init_args)?;
+                }
+                PyValue::Builtin(builtin) => {
+                    // Call builtin __init__
+                    let _ = builtin.call(&init_args).map_err(InterpreterError::RuntimeError)?;
+                }
+                PyValue::BoundMethod(ref method) => {
+                    // Call bound method __init__
+                    let _ = self.call_bound_method(method, args)?;
+                }
+                _ => {
+                    // __init__ is not callable - this is an error
+                    return Err(InterpreterError::TypeError(
+                        "__init__ is not callable".into()
+                    ));
+                }
+            }
+        }
+
+        // Return the instance
+        Ok(PyValue::Instance(instance))
     }
 }

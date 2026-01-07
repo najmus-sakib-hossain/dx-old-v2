@@ -40,7 +40,8 @@ impl StringTable {
         let mut hasher = Hasher::new();
         hasher.update(s.as_bytes());
         let hash = hasher.finalize();
-        let hash_u64 = u64::from_le_bytes(hash.as_bytes()[..8].try_into().unwrap());
+        // SAFETY: blake3 hash is always 32 bytes, we take first 8
+        let hash_u64 = u64::from_le_bytes(hash.as_bytes()[..8].try_into().expect("blake3 hash is 32 bytes"));
 
         // Check if already exists
         if let Some(&id) = self.lookup.get(&hash_u64) {

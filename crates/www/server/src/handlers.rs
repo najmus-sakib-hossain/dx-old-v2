@@ -165,7 +165,7 @@ pub async fn serve_binary_stream(
                 .status(StatusCode::NOT_MODIFIED)
                 .header(header::ETAG, format!("\"{}\"", current_hash_str))
                 .body(Body::empty())
-                .unwrap();
+                .expect("valid response builder");
         }
 
         // Case 2: Client has old version → Send Patch
@@ -195,7 +195,7 @@ pub async fn serve_binary_stream(
                 .header("X-Dx-Base-Hash", client_hash_str)
                 .header("X-Dx-Target-Hash", current_hash_str)
                 .body(Body::from(patch_data))
-                .unwrap();
+                .expect("valid response builder");
         }
 
         // Case 3: Unknown old version → Fall through to full stream
@@ -249,7 +249,7 @@ pub async fn serve_binary_stream(
         response_builder = response_builder.header(header::ETAG, format!("\"{}\"", hash));
     }
 
-    let response = response_builder.body(body).unwrap();
+    let response = response_builder.body(body).expect("valid response builder");
 
     tracing::debug!("✅ Stream initialized");
     response

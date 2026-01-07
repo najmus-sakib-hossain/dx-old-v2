@@ -211,6 +211,8 @@ pub enum Opcode {
     SetAdd = 0x87,
     /// Map add
     MapAdd = 0x88,
+    /// Build class from name, bases, and namespace
+    BuildClass = 0x89,
     /// Unpack sequence
     UnpackSequence = 0x8D,
 
@@ -375,6 +377,7 @@ impl Opcode {
             0x86 => Some(Opcode::ListAppend),
             0x87 => Some(Opcode::SetAdd),
             0x88 => Some(Opcode::MapAdd),
+            0x89 => Some(Opcode::BuildClass),
             0x8D => Some(Opcode::UnpackSequence),
 
             // Exception handling (0x90-0x9F)
@@ -483,6 +486,7 @@ impl Opcode {
                 | Opcode::BuildDict
                 | Opcode::BuildString
                 | Opcode::BuildSlice
+                | Opcode::BuildClass
                 | Opcode::UnpackSequence
                 | Opcode::Raise
                 | Opcode::ListAppend

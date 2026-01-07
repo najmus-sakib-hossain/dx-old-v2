@@ -187,7 +187,8 @@ fn compute_base_hash(data: &[u8]) -> [u8; 8] {
 /// Compute block hash for matching
 fn compute_block_hash(block: &[u8]) -> u64 {
     let hash = blake3::hash(block);
-    u64::from_le_bytes(hash.as_bytes()[..8].try_into().unwrap())
+    // SAFETY: blake3 hash is always 32 bytes, we take first 8
+    u64::from_le_bytes(hash.as_bytes()[..8].try_into().expect("blake3 hash is 32 bytes"))
 }
 
 /// Generate delta patch from base to target

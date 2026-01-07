@@ -2,8 +2,8 @@
 //!
 //! Parses `.tsx` files using OXC (Oxidation Compiler) for accurate AST analysis.
 //! Falls back to regex-based parsing when OXC feature is disabled.
-
-us! ## Features
+//!
+//! ## Features
 //!
 //! - Full JSX/TSX syntax support via OXC
 //! - Component extraction with props and state

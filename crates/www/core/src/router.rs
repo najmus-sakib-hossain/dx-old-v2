@@ -138,7 +138,8 @@ impl TrieNode {
         if self.find_child(c).is_none() {
             self.children.push(TrieNode::new(c));
         }
-        self.find_child_mut(c).unwrap()
+        // SAFETY: We just added the child if it didn't exist
+        self.find_child_mut(c).expect("child was just added")
     }
 }
 
@@ -190,7 +191,9 @@ impl BinaryRouter {
                 if node.find_param_child().is_none() {
                     node.children.push(TrieNode::param(param_name));
                 }
-                node = node.children.iter_mut().find(|n| n.is_param).unwrap();
+                // SAFETY: We just added the param child if it didn't exist
+                node = node.children.iter_mut().find(|n| n.is_param)
+                    .expect("param child was just added");
             } else {
                 // Static segment
                 for c in segment.bytes() {

@@ -150,12 +150,14 @@ fn split_jsx(
     // with binding: SLOT_0 -> self.count
 
     // Simplified regex-based approach (production would use proper AST)
-    let expression_pattern = Regex::new(r"\{([^}]+)\}").unwrap();
+    let expression_pattern = Regex::new(r"\{([^}]+)\}")
+        .expect("valid regex pattern");
 
     // html initialized above
 
     for capture in expression_pattern.captures_iter(jsx_body) {
-        let expression = capture.get(1).unwrap().as_str().trim();
+        let Some(expr_match) = capture.get(1) else { continue };
+        let expression = expr_match.as_str().trim();
         let slot_id = *next_slot_id;
         *next_slot_id += 1;
 

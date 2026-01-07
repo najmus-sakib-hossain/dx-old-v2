@@ -1840,3 +1840,263 @@ mod checkpoint_basic_functions {
 
 /// Property tests for closure behavior (LOAD_DEREF, STORE_DEREF opcodes)
 /// Feature: dx-py-vm-integration, Property 2: Closure Cell Preservat
+
+
+/// Property tests for class instantiation and method resolution order (MRO)
+/// Feature: dx-py-vm-integration, Property 3: Class Instantiation and Method Resolution
+/// Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6
+mod class_mro_tests {
+    use super::*;
+    use dx_py_core::types::{PyType, PyInstance};
+
+    /// Generate arbitrary class name
+    fn arb_class_name() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[A-Z][a-zA-Z0-9]{0,10}").unwrap()
+    }
+
+    /// Generate arbitrary attribute name
+    fn arb_attr_name() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[a-z][a-z0-9_]{0,10}").unwrap()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: dx-py-vm-integration, Property 3: Class Instantiation and Method Resolution
+        /// Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6
+        ///
+        /// For any class definition, creating an instance SHALL produce an object
+        /// whose class attribute matches the original class.
+        #[test]
+        fn class_instantiation_preserves_class(
+            class_name in arb_class_name(),
+        ) {
+            // Create a class
+            let class = Arc::new(PyType::new(&class_name));
+            
+            // Create an instance
+            let instance = PyInstance::new(Arc::clone(&class));
+            
+            // Verify the instance's class matches
+            prop_assert_eq!(instance.class_name(), &class_name, 
+                "Instance class name should match the class name");
+            prop_assert!(Arc::ptr_eq(&instance.class, &class),
+                "Instance class should be the same Arc as the original class");
+        }
+
+        /// For any class with attributes, instances SHALL be able to access class attributes.
+        #[test]
+        fn instance_can_access_class_attributes(
+            class_name in arb_class_name(),
+            attr_name in arb_attr_name(),
+            attr_value in arb_int(),
+        ) {
+            // Create a class with an attribute
+            let class = Arc::new(PyType::new(&class_name));
+            class.set_attr(&attr_name, PyValue::Int(attr_value));
+            
+            // Create an instance
+            let instance = PyInstance::new(Arc::clone(&class));
+            
+            // Instance should be able to access the class attribute
+            let retrieved = instance.get_attr(&attr_name);
+            prop_assert!(retrieved.is_some(), 
+                "Instance should be able to access class attribute '{}'", attr_name);
+            
+            if let Some(PyValue::Int(v)) = retrieved {
+                prop_assert_eq!(v, attr_value, 
+                    "Retrieved attribute value should match");
+            } else {
+                prop_assert!(false, "Expected Int value for attribute");
+            }
+        }
+
+        /// For any instance with its own attribute, instance attribute SHALL shadow class attribute.
+        #[test]
+        fn instance_attribute_shadows_class_attribute(
+            class_name in arb_class_name(),
+            attr_name in arb_attr_name(),
+            class_value in arb_int(),
+            instance_value in arb_int(),
+        ) {
+            // Create a class with an attribute
+            let class = Arc::new(PyType::new(&class_name));
+            class.set_attr(&attr_name, PyValue::Int(class_value));
+            
+            // Create an instance and set the same attribute
+            let instance = PyInstance::new(Arc::clone(&class));
+            instance.set_attr(&attr_name, PyValue::Int(instance_value));
+            
+            // Instance attribute should shadow class attribute
+            let retrieved = instance.get_attr(&attr_name);
+            prop_assert!(retrieved.is_some(), 
+                "Instance should have attribute '{}'", attr_name);
+            
+            if let Some(PyValue::Int(v)) = retrieved {
+                prop_assert_eq!(v, instance_value, 
+                    "Instance attribute should shadow class attribute");
+            } else {
+                prop_assert!(false, "Expected Int value for attribute");
+            }
+        }
+
+        /// For any class hierarchy, MRO SHALL follow C3 linearization.
+        /// Single inheritance: D -> B -> A means MRO is [B, A]
+        #[test]
+        fn single_inheritance_mro(
+            base_name in arb_class_name(),
+            derived_name in arb_class_name(),
+        ) {
+            // Create base class
+            let base = Arc::new(PyType::new(&base_name));
+            
+            // Create derived class
+            let derived = PyType::with_bases(&derived_name, vec![Arc::clone(&base)]);
+            
+            // MRO should contain base class
+            prop_assert_eq!(derived.mro.len(), 1, 
+                "Single inheritance MRO should have 1 element");
+            prop_assert!(Arc::ptr_eq(&derived.mro[0], &base),
+                "MRO should contain the base class");
+        }
+
+        /// For any class hierarchy, attribute lookup SHALL follow MRO order.
+        #[test]
+        fn attribute_lookup_follows_mro(
+            base_name in arb_class_name(),
+            derived_name in arb_class_name(),
+            attr_name in arb_attr_name(),
+            base_value in arb_int(),
+        ) {
+            // Create base class with an attribute
+            let base = Arc::new(PyType::new(&base_name));
+            base.set_attr(&attr_name, PyValue::Int(base_value));
+            
+            // Create derived class (no override)
+            let derived = Arc::new(PyType::with_bases(&derived_name, vec![Arc::clone(&base)]));
+            
+            // Create instance of derived class
+            let instance = PyInstance::new(Arc::clone(&derived));
+            
+            // Instance should find attribute from base class via MRO
+            let retrieved = instance.get_attr(&attr_name);
+            prop_assert!(retrieved.is_some(), 
+                "Instance should find attribute '{}' from base class", attr_name);
+            
+            if let Some(PyValue::Int(v)) = retrieved {
+                prop_assert_eq!(v, base_value, 
+                    "Attribute value should come from base class");
+            } else {
+                prop_assert!(false, "Expected Int value for attribute");
+            }
+        }
+
+        /// For any class hierarchy, derived class attribute SHALL override base class attribute.
+        #[test]
+        fn derived_attribute_overrides_base(
+            base_name in arb_class_name(),
+            derived_name in arb_class_name(),
+            attr_name in arb_attr_name(),
+            base_value in arb_int(),
+            derived_value in arb_int(),
+        ) {
+            // Create base class with an attribute
+            let base = Arc::new(PyType::new(&base_name));
+            base.set_attr(&attr_name, PyValue::Int(base_value));
+            
+            // Create derived class with same attribute (override)
+            let derived = Arc::new(PyType::with_bases(&derived_name, vec![Arc::clone(&base)]));
+            derived.set_attr(&attr_name, PyValue::Int(derived_value));
+            
+            // Create instance of derived class
+            let instance = PyInstance::new(Arc::clone(&derived));
+            
+            // Instance should find derived class's attribute (not base)
+            let retrieved = instance.get_attr(&attr_name);
+            prop_assert!(retrieved.is_some(), 
+                "Instance should find attribute '{}'", attr_name);
+            
+            if let Some(PyValue::Int(v)) = retrieved {
+                prop_assert_eq!(v, derived_value, 
+                    "Attribute value should come from derived class (override)");
+            } else {
+                prop_assert!(false, "Expected Int value for attribute");
+            }
+        }
+    }
+
+    /// Test diamond inheritance MRO (C3 linearization)
+    #[test]
+    fn test_diamond_inheritance_mro() {
+        // Diamond: D -> B, C -> A
+        //     A
+        //    / \
+        //   B   C
+        //    \ /
+        //     D
+        let a = Arc::new(PyType::new("A"));
+        let b = Arc::new(PyType::with_bases("B", vec![Arc::clone(&a)]));
+        let c = Arc::new(PyType::with_bases("C", vec![Arc::clone(&a)]));
+        let d = PyType::with_bases("D", vec![Arc::clone(&b), Arc::clone(&c)]);
+
+        // MRO should be: B, C, A (C3 linearization)
+        assert_eq!(d.mro.len(), 3, "Diamond MRO should have 3 elements");
+        assert_eq!(d.mro[0].name, "B", "First in MRO should be B");
+        assert_eq!(d.mro[1].name, "C", "Second in MRO should be C");
+        assert_eq!(d.mro[2].name, "A", "Third in MRO should be A");
+    }
+
+    /// Test that is_subtype works correctly
+    #[test]
+    fn test_is_subtype() {
+        let base = Arc::new(PyType::new("Base"));
+        let derived = Arc::new(PyType::with_bases("Derived", vec![Arc::clone(&base)]));
+
+        // Derived is a subtype of Base
+        assert!(derived.is_subtype(&base), "Derived should be subtype of Base");
+        
+        // Base is not a subtype of Derived
+        assert!(!base.is_subtype(&derived), "Base should not be subtype of Derived");
+        
+        // A type is a subtype of itself
+        assert!(base.is_subtype(&base), "Base should be subtype of itself");
+    }
+
+    /// Test class instantiation via CALL opcode
+    #[test]
+    fn test_class_instantiation_via_call() {
+        // Create a class
+        let class = Arc::new(PyType::new("TestClass"));
+        
+        // Bytecode to instantiate the class:
+        // LOAD_CONST 0 (class)
+        // CALL 0 (no args)
+        // RETURN
+        let bytecode = vec![
+            Opcode::LoadConst as u8, 0, 0,  // Load class
+            Opcode::Call as u8, 0, 0,       // Call class() to instantiate
+            Opcode::Return as u8,           // Return instance
+        ];
+
+        let constants = vec![PyValue::Type(class.clone())];
+
+        let func = create_test_function("main", 0, 0);
+        let mut frame = PyFrame::new(func, None);
+
+        let dispatcher = Dispatcher::new(bytecode, constants, vec![]);
+        let result = dispatcher.execute(&mut frame);
+
+        match result {
+            Ok(PyValue::Instance(instance)) => {
+                assert_eq!(instance.class_name(), "TestClass", 
+                    "Instance should be of TestClass");
+            }
+            Ok(other) => {
+                panic!("Expected Instance, got {:?}", other);
+            }
+            Err(e) => {
+                panic!("Class instantiation failed: {}", e);
+            }
+        }
+    }
+}

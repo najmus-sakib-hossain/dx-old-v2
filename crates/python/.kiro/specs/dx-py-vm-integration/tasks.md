@@ -73,53 +73,53 @@ This implementation plan wires together the existing DX-Py components into a ful
     - **Property 2: Closure Cell Preservation**
     - **Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5**
 
-- [-] 7. Implement PyClass and PyInstance
-  - [-] 7.1 Create PyClass struct in dx-py-core/src/types.rs
+- [x] 7. Implement PyClass and PyInstance
+  - [x] 7.1 Create PyClass struct in dx-py-core/src/types.rs
     - Fields: name, bases, mro, namespace, metaclass
     - Implement compute_mro() with C3 linearization
     - Implement getattr() with MRO lookup
     - _Requirements: 3.1, 4.4_
-  - [ ] 7.2 Create PyInstance struct
+  - [x] 7.2 Create PyInstance struct
     - Fields: class, dict
     - Implement getattr() with instance → class → bases lookup
     - Implement setattr() to store in instance dict
     - _Requirements: 3.2, 3.3, 3.4_
-  - [ ] 7.3 Implement PyBoundMethod
+  - [x] 7.3 Implement PyBoundMethod
     - Fields: func, instance
     - Implement call() that prepends instance to args
     - _Requirements: 3.5_
 
-- [ ] 8. Implement BUILD_CLASS opcode handler
-  - [ ] 8.1 Add BUILD_CLASS handler to dispatch.rs
+- [x] 8. Implement BUILD_CLASS opcode handler
+  - [x] 8.1 Add BUILD_CLASS handler to dispatch.rs
     - Pop class body function, name, bases from stack
     - Execute class body to populate namespace
     - Create PyClass with computed MRO
     - Push class onto stack
     - _Requirements: 3.1_
-  - [ ] 8.2 Implement class instantiation in CALL
+  - [x] 8.2 Implement class instantiation in CALL
     - When callable is PyValue::Class, create PyInstance
     - Call __init__ if defined
     - Return instance
     - _Requirements: 3.2_
-  - [ ] 8.3 Write property test for class MRO
+  - [x] 8.3 Write property test for class MRO
     - **Property 3: Class Instantiation and Method Resolution**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6**
 
-- [ ] 9. Implement LOAD_ATTR and STORE_ATTR for instances
-  - [ ] 9.1 Enhance LOAD_ATTR handler
+- [-] 9. Implement LOAD_ATTR and STORE_ATTR for instances
+  - [x] 9.1 Enhance LOAD_ATTR handler
     - Check if object is PyInstance
     - Use instance.getattr() for lookup
     - Create bound method for function attributes
     - _Requirements: 3.3, 3.5_
-  - [ ] 9.2 Enhance STORE_ATTR handler
+  - [x] 9.2 Enhance STORE_ATTR handler
     - Check if object is PyInstance
     - Store in instance.dict
     - _Requirements: 3.4_
-  - [ ] 9.3 Implement LOAD_METHOD and CALL_METHOD
+  - [x] 9.3 Implement LOAD_METHOD and CALL_METHOD
     - Optimize method calls without bound method creation
     - _Requirements: 3.6_
 
-- [ ] 10. Checkpoint - Verify classes work
+- [-] 10. Checkpoint - Verify classes work
   - Test: `class Counter: def __init__(self): self.n = 0`
   - Test: `class Dog: def bark(self): return "woof"`
   - Test: Inheritance with method override

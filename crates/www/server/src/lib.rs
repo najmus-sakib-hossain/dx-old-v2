@@ -124,16 +124,21 @@ impl ServerState {
             self.binary_cache.insert("layout.bin".to_string(), bytes.clone());
 
             // Store version for delta patching
-            let hash = {
-                let mut store = self.version_store.lock().unwrap();
-                store.store(bytes)
+            let hash = match self.version_store.lock() {
+                Ok(mut store) => store.store(bytes),
+                Err(poisoned) => {
+                    tracing::warn!("version_store lock poisoned, recovering");
+                    poisoned.into_inner().store(bytes.clone())
+                }
             };
             self.current_version.insert("layout.bin".to_string(), hash.clone());
-            tracing::debug!(
-                "  ✓ Cached layout.bin ({} bytes, hash: {})",
-                self.binary_cache.get("layout.bin").unwrap().len(),
-                &hash[..8]
-            );
+            if let Some(entry) = self.binary_cache.get("layout.bin") {
+                tracing::debug!(
+                    "  ✓ Cached layout.bin ({} bytes, hash: {})",
+                    entry.len(),
+                    &hash[..8]
+                );
+            }
         }
 
         // Load app.wasm
@@ -144,9 +149,12 @@ impl ServerState {
             self.binary_cache.insert("app.wasm".to_string(), bytes.clone());
 
             // Store version for delta patching
-            let hash = {
-                let mut store = self.version_store.lock().unwrap();
-                store.store(bytes)
+            let hash = match self.version_store.lock() {
+                Ok(mut store) => store.store(bytes),
+                Err(poisoned) => {
+                    tracing::warn!("version_store lock poisoned, recovering");
+                    poisoned.into_inner().store(bytes.clone())
+                }
             };
             self.current_version.insert("app.wasm".to_string(), hash.clone());
             tracing::info!("  ✓ Loaded app.wasm ({} bytes, hash: {})", size, &hash[..8]);
@@ -165,7 +173,13 @@ impl ServerState {
     /// Set project directory for serving static files
     pub fn set_project_dir(&self, dir: std::path::PathBuf) {
         tracing::info!("📁 Project directory: {}", dir.display());
-        *self.project_dir.write().unwrap() = Some(dir);
+        match self.project_dir.write() {
+            Ok(mut guard) => *guard = Some(dir),
+            Err(poisoned) => {
+                tracing::warn!("project_dir lock poisoned, recovering");
+                *poisoned.into_inner() = Some(dir);
+            }
+        }
     }
 }
 

@@ -158,115 +158,115 @@ This implementation plan transforms dx-www from a prototype into a production-re
 - [x] 8. Checkpoint - Verify delta and reactor
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Complete client runtime
-  - [ ] 9.1 Create JavaScript host function implementations
+- [x] 9. Complete client runtime
+  - [x] 9.1 Create JavaScript host function implementations
     - Create client/js/dx-client-host.js with DxClientHost class
     - Implement template operations: host_clone_template, host_cache_template
     - _Requirements: 8.1_
 
-  - [ ] 9.2 Implement DOM manipulation host functions
+  - [x] 9.2 Implement DOM manipulation host functions
     - Implement host_append, host_remove, host_set_text, host_set_attr, host_toggle_class
     - Maintain node ID to DOM element mapping
     - _Requirements: 8.2_
 
-  - [ ] 9.3 Implement event handling host functions
+  - [x] 9.3 Implement event handling host functions
     - Implement host_listen to register DOM event listeners
     - Dispatch events to WASM handlers via handler ID
     - _Requirements: 8.3_
 
-  - [ ] 9.4 Implement HTIP stream parser in client
+  - [x] 9.4 Implement HTIP stream parser in client
     - Parse HTIP header and validate magic/version
     - Process template definitions and instructions
     - _Requirements: 8.2_
 
-  - [ ] 9.5 Implement dirty bit tracking for incremental updates
+  - [x] 9.5 Implement dirty bit tracking for incremental updates
     - Track which nodes depend on which state
     - Update only affected nodes on state change
     - _Requirements: 8.4_
 
-  - [ ] 9.6 Create JavaScript loader/bootstrap script
+  - [x] 9.6 Create JavaScript loader/bootstrap script
     - Create client/js/dx-loader.js for WASM initialization
     - Handle fetch, compile, instantiate with host imports
     - _Requirements: 8.5_
 
-  - [ ] 9.7 Write property test for HTIP rendering
+  - [x] 9.7 Write property test for HTIP rendering
     - **Property 9: Client HTIP Rendering Correctness**
     - Generate valid HTIP streams, verify DOM matches expected structure
     - **Validates: Requirements 8.2, 8.6**
 
-  - [ ] 9.8 Write property test for event dispatch
+  - [x] 9.8 Write property test for event dispatch
     - **Property 10: Client Event Dispatch**
     - Register handlers, fire events, verify handler called exactly once
     - **Validates: Requirements 8.3**
 
-  - [ ] 9.9 Write property test for incremental updates
+  - [x] 9.9 Write property test for incremental updates
     - **Property 11: Client Incremental Updates**
     - Change state, verify only dependent nodes updated
     - **Validates: Requirements 8.4**
 
-- [ ] 10. Checkpoint - Verify client runtime
+- [x] 10. Checkpoint - Verify client runtime
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Eliminate unsafe unwrap calls
-  - [ ] 11.1 Audit and fix unwraps in core crate
+- [x] 11. Eliminate unsafe unwrap calls
+  - [x] 11.1 Audit and fix unwraps in core crate
     - Replace .unwrap() with ? or .ok_or() in non-test code
     - Use .expect("reason") only for true invariants
     - _Requirements: 7.1, 7.2, 7.4, 7.5_
 
-  - [ ] 11.2 Audit and fix unwraps in binary crate
+  - [x] 11.2 Audit and fix unwraps in binary crate
     - Replace .unwrap() with proper error handling
     - _Requirements: 7.1, 7.2, 7.4_
 
-  - [ ] 11.3 Audit and fix unwraps in server crate
+  - [x] 11.3 Audit and fix unwraps in server crate
     - Replace .unwrap() with ? or .expect() for invariants
     - Handle mutex lock failures with try_lock or error propagation
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
 
-  - [ ] 11.4 Audit and fix unwraps in reactor crate
+  - [x] 11.4 Audit and fix unwraps in reactor crate
     - Replace .unwrap() with proper error handling
     - _Requirements: 7.1, 7.2, 7.4_
 
-- [ ] 12. Complete A11y AST analysis
-  - [ ] 12.1 Refactor A11y analyzer to use parsed AST
+- [x] 12. Complete A11y AST analysis
+  - [x] 12.1 Refactor A11y analyzer to use parsed AST
     - Replace string pattern matching with AST traversal
     - Accept ParsedModule as input instead of raw source
     - _Requirements: 11.1_
 
-  - [ ] 12.2 Implement missing alt attribute detection
+  - [x] 12.2 Implement missing alt attribute detection
     - Traverse JSX elements, find img without alt
     - Report file, line, column, suggested fix
     - _Requirements: 11.2, 11.6_
 
-  - [ ] 12.3 Implement missing label detection
+  - [x] 12.3 Implement missing label detection
     - Find form inputs without associated labels
     - Check for aria-label, aria-labelledby, or label element
     - _Requirements: 11.3, 11.6_
 
-  - [ ] 12.4 Implement invalid ARIA detection
+  - [x] 12.4 Implement invalid ARIA detection
     - Validate ARIA attributes against WAI-ARIA spec
     - Detect invalid roles, states, and properties
     - _Requirements: 11.4, 11.6_
 
-  - [ ] 12.5 Implement heading level skip detection
+  - [x] 12.5 Implement heading level skip detection
     - Track heading levels in document order
     - Report skips (e.g., h1 to h3)
     - _Requirements: 11.5, 11.6_
 
-  - [ ] 12.6 Write property test for A11y rule detection
+  - [x] 12.6 Write property test for A11y rule detection
     - **Property 12: A11y Rule Detection**
     - Generate JSX with known violations, verify all detected
     - **Validates: Requirements 11.2, 11.3, 11.4, 11.5**
 
-  - [ ] 12.7 Write property test for error report completeness
+  - [x] 12.7 Write property test for error report completeness
     - **Property 13: A11y Error Report Completeness**
     - Verify reports contain file, line, column, rule, fix
     - **Validates: Requirements 11.6**
 
-- [ ] 13. Checkpoint - Verify unwrap elimination and A11y
+- [x] 13. Checkpoint - Verify unwrap elimination and A11y
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 14. Add benchmark suite
-  - [ ] 14.1 Set up criterion benchmark infrastructure
+- [-] 14. Add benchmark suite
+  - [-] 14.1 Set up criterion benchmark infrastructure
     - Add criterion to workspace dev-dependencies
     - Create benches/ directory structure
     - _Requirements: 9.6_
