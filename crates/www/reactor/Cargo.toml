@@ -13,6 +13,7 @@ categories = ["asynchronous", "network-programming"]
 workspace = true
 
 [lib]
+name = "dx_reactor"
 crate-type = ["rlib"]
 
 [dependencies]

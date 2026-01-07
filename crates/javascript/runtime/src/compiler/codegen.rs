@@ -923,6 +923,509 @@ extern "C" fn builtin_bigint_type_check(a: f64, b: f64) -> f64 {
     0.0 // No type error
 }
 
+// ============================================================================
+// Type Coercion Built-ins (ECMAScript Specification)
+// ============================================================================
+
+/// Special value constants for type checking
+const NULL_VALUE: f64 = -999_999_999.0;
+const UNDEFINED_VALUE: f64 = f64::NAN;
+const TRUE_VALUE: f64 = 1.0;
+const FALSE_VALUE: f64 = 0.0;
+
+/// Check if a value represents null
+fn is_null_value(value: f64) -> bool {
+    value == NULL_VALUE
+}
+
+/// Check if a value represents undefined (NaN)
+fn is_undefined_value(value: f64) -> bool {
+    value.is_nan()
+}
+
+/// Check if a value is nullish (null or undefined)
+fn is_nullish_value(value: f64) -> bool {
+    is_null_value(value) || is_undefined_value(value)
+}
+
+/// Check if a value is a boolean (0.0 or 1.0 that's not a heap object)
+fn is_boolean_value(value: f64) -> bool {
+    (value == 0.0 || value == 1.0) && !is_heap_object_id(value)
+}
+
+/// Check if a value is a heap object ID (positive integer in object range)
+fn is_heap_object_id(value: f64) -> bool {
+    value > 0.0 && value < 1_000_000.0 && value.fract() == 0.0
+}
+
+/// Get the type tag of a value for comparison
+/// Returns: 0=undefined, 1=null, 2=boolean, 3=number, 4=string, 5=bigint, 6=object
+fn get_value_type(value: f64) -> u8 {
+    if is_undefined_value(value) {
+        0 // undefined
+    } else if is_null_value(value) {
+        1 // null
+    } else if is_string_id(value) {
+        4 // string
+    } else if is_bigint_id(value) {
+        5 // bigint
+    } else if is_heap_object_id(value) {
+        6 // object (array, function, etc.)
+    } else {
+        3 // number (includes booleans in our representation)
+    }
+}
+
+/// ToBoolean conversion per ECMAScript spec
+/// Returns 1.0 for truthy, 0.0 for falsy
+/// 
+/// Falsy values: undefined, null, false, +0, -0, NaN, ""
+/// Everything else is truthy
+extern "C" fn builtin_to_boolean(value: f64) -> f64 {
+    // undefined is falsy
+    if is_undefined_value(value) {
+        return FALSE_VALUE;
+    }
+    
+    // null is falsy
+    if is_null_value(value) {
+        return FALSE_VALUE;
+    }
+    
+    // Strings: empty string is falsy, non-empty is truthy
+    if is_string_id(value) {
+        let string_id = decode_string_id(value);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        if let Some(s) = heap.get_string(string_id) {
+            return if s.is_empty() { FALSE_VALUE } else { TRUE_VALUE };
+        }
+        return FALSE_VALUE;
+    }
+    
+    // BigInt: 0n is falsy, everything else is truthy
+    if is_bigint_id(value) {
+        if let Some(bigint) = get_bigint_from_value(value) {
+            return if bigint == num_bigint::BigInt::from(0) { FALSE_VALUE } else { TRUE_VALUE };
+        }
+        return FALSE_VALUE;
+    }
+    
+    // Objects are always truthy
+    if is_heap_object_id(value) {
+        return TRUE_VALUE;
+    }
+    
+    // Numbers: +0, -0, NaN are falsy, everything else is truthy
+    if value == 0.0 || value == -0.0 {
+        return FALSE_VALUE;
+    }
+    
+    TRUE_VALUE
+}
+
+/// ToNumber conversion per ECMAScript spec
+/// 
+/// - undefined -> NaN
+/// - null -> +0
+/// - boolean -> 1 if true, +0 if false
+/// - number -> identity
+/// - string -> parse as number
+/// - bigint -> TypeError (returns NaN)
+/// - object -> ToPrimitive then ToNumber
+extern "C" fn builtin_to_number(value: f64) -> f64 {
+    // undefined -> NaN
+    if is_undefined_value(value) {
+        return f64::NAN;
+    }
+    
+    // null -> +0
+    if is_null_value(value) {
+        return 0.0;
+    }
+    
+    // Strings: parse as number
+    if is_string_id(value) {
+        let string_id = decode_string_id(value);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        if let Some(s) = heap.get_string(string_id) {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                return 0.0; // Empty string -> 0
+            }
+            return trimmed.parse::<f64>().unwrap_or(f64::NAN);
+        }
+        return f64::NAN;
+    }
+    
+    // BigInt -> TypeError (return NaN for now)
+    if is_bigint_id(value) {
+        throw_type_error("Cannot convert BigInt to number");
+        return f64::NAN;
+    }
+    
+    // Objects -> NaN (simplified, should call ToPrimitive)
+    if is_heap_object_id(value) {
+        return f64::NAN;
+    }
+    
+    // Numbers: identity
+    value
+}
+
+/// ToString conversion per ECMAScript spec
+/// Returns a string ID
+/// 
+/// - undefined -> "undefined"
+/// - null -> "null"
+/// - boolean -> "true" or "false"
+/// - number -> number string representation
+/// - string -> identity
+/// - bigint -> bigint string representation
+/// - object -> "[object Object]" (simplified)
+extern "C" fn builtin_to_string(value: f64) -> f64 {
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    
+    // undefined -> "undefined"
+    if is_undefined_value(value) {
+        let id = heap.allocate_string("undefined".to_string());
+        return encode_string_id(id);
+    }
+    
+    // null -> "null"
+    if is_null_value(value) {
+        let id = heap.allocate_string("null".to_string());
+        return encode_string_id(id);
+    }
+    
+    // Strings: identity
+    if is_string_id(value) {
+        return value;
+    }
+    
+    // BigInt -> string representation
+    if is_bigint_id(value) {
+        let bigint_id = decode_bigint_id(value);
+        if let Some(bigint) = heap.get_bigint(bigint_id) {
+            let s = bigint.to_string();
+            let id = heap.allocate_string(s);
+            return encode_string_id(id);
+        }
+        let id = heap.allocate_string("0".to_string());
+        return encode_string_id(id);
+    }
+    
+    // Objects -> "[object Object]" (simplified)
+    if is_heap_object_id(value) {
+        let id = heap.allocate_string("[object Object]".to_string());
+        return encode_string_id(id);
+    }
+    
+    // Numbers: string representation
+    let s = if value.is_nan() {
+        "NaN".to_string()
+    } else if value.is_infinite() {
+        if value > 0.0 { "Infinity".to_string() } else { "-Infinity".to_string() }
+    } else if value.fract() == 0.0 && value.abs() < 1e15 {
+        format!("{}", value as i64)
+    } else {
+        format!("{}", value)
+    };
+    
+    let id = heap.allocate_string(s);
+    encode_string_id(id)
+}
+
+/// Strict equality (===) per ECMAScript spec
+/// Returns 1.0 for true, 0.0 for false
+/// 
+/// - Different types -> false
+/// - NaN === NaN -> false
+/// - +0 === -0 -> true
+/// - Same value -> true
+extern "C" fn builtin_strict_equals(a: f64, b: f64) -> f64 {
+    let type_a = get_value_type(a);
+    let type_b = get_value_type(b);
+    
+    // Different types are never strictly equal
+    if type_a != type_b {
+        return FALSE_VALUE;
+    }
+    
+    // Both undefined
+    if type_a == 0 {
+        return TRUE_VALUE;
+    }
+    
+    // Both null
+    if type_a == 1 {
+        return TRUE_VALUE;
+    }
+    
+    // Both strings
+    if type_a == 4 {
+        let id_a = decode_string_id(a);
+        let id_b = decode_string_id(b);
+        
+        // Same string ID means same string
+        if id_a == id_b {
+            return TRUE_VALUE;
+        }
+        
+        // Compare string contents
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        let str_a = heap.get_string(id_a);
+        let str_b = heap.get_string(id_b);
+        
+        match (str_a, str_b) {
+            (Some(a), Some(b)) => if a == b { TRUE_VALUE } else { FALSE_VALUE },
+            _ => FALSE_VALUE,
+        }
+    }
+    // Both BigInts
+    else if type_a == 5 {
+        let bigint_a = get_bigint_from_value(a);
+        let bigint_b = get_bigint_from_value(b);
+        
+        match (bigint_a, bigint_b) {
+            (Some(a), Some(b)) => if a == b { TRUE_VALUE } else { FALSE_VALUE },
+            _ => FALSE_VALUE,
+        }
+    }
+    // Both objects (compare by reference/ID)
+    else if type_a == 6 {
+        if a == b { TRUE_VALUE } else { FALSE_VALUE }
+    }
+    // Both numbers
+    else {
+        // NaN !== NaN
+        if a.is_nan() && b.is_nan() {
+            return FALSE_VALUE;
+        }
+        
+        // +0 === -0
+        if a == 0.0 && b == 0.0 {
+            return TRUE_VALUE;
+        }
+        
+        // Regular number comparison
+        if a == b { TRUE_VALUE } else { FALSE_VALUE }
+    }
+}
+
+/// Loose equality (==) per ECMAScript spec
+/// Returns 1.0 for true, 0.0 for false
+/// 
+/// Implements the Abstract Equality Comparison Algorithm:
+/// 1. If same type, use strict equality
+/// 2. null == undefined (and vice versa)
+/// 3. Number == String: convert string to number
+/// 4. Boolean == anything: convert boolean to number
+/// 5. Object == primitive: convert object to primitive
+extern "C" fn builtin_loose_equals(a: f64, b: f64) -> f64 {
+    let type_a = get_value_type(a);
+    let type_b = get_value_type(b);
+    
+    // Same type: use strict equality
+    if type_a == type_b {
+        return builtin_strict_equals(a, b);
+    }
+    
+    // null == undefined (and vice versa)
+    if (type_a == 0 && type_b == 1) || (type_a == 1 && type_b == 0) {
+        return TRUE_VALUE;
+    }
+    
+    // Number == String: convert string to number
+    if type_a == 3 && type_b == 4 {
+        let b_num = builtin_to_number(b);
+        return builtin_strict_equals(a, b_num);
+    }
+    if type_a == 4 && type_b == 3 {
+        let a_num = builtin_to_number(a);
+        return builtin_strict_equals(a_num, b);
+    }
+    
+    // BigInt == String: convert string to BigInt
+    if type_a == 5 && type_b == 4 {
+        // Try to parse string as BigInt
+        let string_id = decode_string_id(b);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        if let Some(s) = heap.get_string(string_id) {
+            if let Ok(parsed) = s.trim().parse::<num_bigint::BigInt>() {
+                if let Some(bigint_a) = get_bigint_from_value(a) {
+                    return if bigint_a == parsed { TRUE_VALUE } else { FALSE_VALUE };
+                }
+            }
+        }
+        return FALSE_VALUE;
+    }
+    if type_a == 4 && type_b == 5 {
+        // Try to parse string as BigInt
+        let string_id = decode_string_id(a);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        if let Some(s) = heap.get_string(string_id) {
+            if let Ok(parsed) = s.trim().parse::<num_bigint::BigInt>() {
+                if let Some(bigint_b) = get_bigint_from_value(b) {
+                    return if parsed == bigint_b { TRUE_VALUE } else { FALSE_VALUE };
+                }
+            }
+        }
+        return FALSE_VALUE;
+    }
+    
+    // BigInt == Number: compare values (no type error for comparison)
+    if type_a == 5 && type_b == 3 {
+        if let Some(bigint_a) = get_bigint_from_value(a) {
+            // Check if number is NaN or Infinity
+            if b.is_nan() || b.is_infinite() {
+                return FALSE_VALUE;
+            }
+            // Check if number has fractional part
+            if b.fract() != 0.0 {
+                return FALSE_VALUE;
+            }
+            // Compare as BigInt
+            use num_traits::ToPrimitive;
+            if let Some(b_i64) = (b as i64).to_i64() {
+                let bigint_b = num_bigint::BigInt::from(b_i64);
+                return if bigint_a == bigint_b { TRUE_VALUE } else { FALSE_VALUE };
+            }
+        }
+        return FALSE_VALUE;
+    }
+    if type_a == 3 && type_b == 5 {
+        if let Some(bigint_b) = get_bigint_from_value(b) {
+            // Check if number is NaN or Infinity
+            if a.is_nan() || a.is_infinite() {
+                return FALSE_VALUE;
+            }
+            // Check if number has fractional part
+            if a.fract() != 0.0 {
+                return FALSE_VALUE;
+            }
+            // Compare as BigInt
+            use num_traits::ToPrimitive;
+            if let Some(a_i64) = (a as i64).to_i64() {
+                let bigint_a = num_bigint::BigInt::from(a_i64);
+                return if bigint_a == bigint_b { TRUE_VALUE } else { FALSE_VALUE };
+            }
+        }
+        return FALSE_VALUE;
+    }
+    
+    // Boolean == anything: convert boolean to number first
+    // In our representation, booleans are 0.0 or 1.0 which are already numbers
+    // But we need to handle the case where we're comparing with other types
+    
+    // Object == primitive: simplified (return false for now)
+    // Full implementation would call ToPrimitive
+    
+    FALSE_VALUE
+}
+
+/// String concatenation with + operator
+/// If either operand is a string, concatenate as strings
+/// Returns a string ID
+extern "C" fn builtin_string_concat(a: f64, b: f64) -> f64 {
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    
+    // Convert both operands to strings
+    let str_a = value_to_string_internal(a, &heap);
+    let str_b = value_to_string_internal(b, &heap);
+    
+    let result = format!("{}{}", str_a, str_b);
+    let id = heap.allocate_string(result);
+    encode_string_id(id)
+}
+
+/// Helper function to convert a value to string without allocating
+fn value_to_string_internal(value: f64, heap: &RuntimeHeap) -> String {
+    if is_undefined_value(value) {
+        return "undefined".to_string();
+    }
+    
+    if is_null_value(value) {
+        return "null".to_string();
+    }
+    
+    if is_string_id(value) {
+        let string_id = decode_string_id(value);
+        if let Some(s) = heap.get_string(string_id) {
+            return s.clone();
+        }
+        return "".to_string();
+    }
+    
+    if is_bigint_id(value) {
+        let bigint_id = decode_bigint_id(value);
+        if let Some(bigint) = heap.get_bigint(bigint_id) {
+            return bigint.to_string();
+        }
+        return "0".to_string();
+    }
+    
+    if is_heap_object_id(value) {
+        // Check if it's an array
+        let id = value as u64;
+        if let Some(arr) = heap.get_array(id) {
+            let elements: Vec<String> = arr.iter()
+                .map(|&v| value_to_string_internal(v, heap))
+                .collect();
+            return elements.join(",");
+        }
+        return "[object Object]".to_string();
+    }
+    
+    // Number
+    if value.is_nan() {
+        "NaN".to_string()
+    } else if value.is_infinite() {
+        if value > 0.0 { "Infinity".to_string() } else { "-Infinity".to_string() }
+    } else if value.fract() == 0.0 && value.abs() < 1e15 {
+        format!("{}", value as i64)
+    } else {
+        format!("{}", value)
+    }
+}
+
+/// Check if either operand is a string (for + operator dispatch)
+/// Returns 1.0 if either is a string, 0.0 otherwise
+extern "C" fn builtin_is_string_operand(a: f64, b: f64) -> f64 {
+    if is_string_id(a) || is_string_id(b) {
+        TRUE_VALUE
+    } else {
+        FALSE_VALUE
+    }
+}
+
+/// Check if mixing BigInt and Number in arithmetic
+/// Throws TypeError if mixing, returns 0.0 if OK
+extern "C" fn builtin_check_bigint_number_mix(a: f64, b: f64) -> f64 {
+    let a_is_bigint = is_bigint_id(a);
+    let b_is_bigint = is_bigint_id(b);
+    
+    // If one is BigInt and the other is a regular number, throw TypeError
+    if a_is_bigint != b_is_bigint {
+        let non_bigint = if a_is_bigint { b } else { a };
+        
+        // Check if the non-BigInt is a regular number (not string, not object)
+        if !is_string_id(non_bigint) && !is_heap_object_id(non_bigint) && 
+           !is_null_value(non_bigint) && !is_undefined_value(non_bigint) {
+            throw_type_error("Cannot mix BigInt and other types, use explicit conversions");
+            return TRUE_VALUE; // Indicates error
+        }
+    }
+    
+    FALSE_VALUE // No error
+}
+
 /// JSON.parse - parse a JSON string and return a heap object/array/value
 extern "C" fn builtin_json_parse(json_str_id: f64) -> f64 {
     // Get the string from the heap
@@ -2422,6 +2925,16 @@ impl CodeGenerator {
         builder.symbol("__dx_bigint_from_number", builtin_bigint_from_number as *const u8);
         builder.symbol("__dx_is_bigint", builtin_is_bigint as *const u8);
         builder.symbol("__dx_bigint_type_check", builtin_bigint_type_check as *const u8);
+        
+        // Type coercion built-ins (ECMAScript spec)
+        builder.symbol("__dx_to_boolean", builtin_to_boolean as *const u8);
+        builder.symbol("__dx_to_number", builtin_to_number as *const u8);
+        builder.symbol("__dx_to_string", builtin_to_string as *const u8);
+        builder.symbol("__dx_strict_equals", builtin_strict_equals as *const u8);
+        builder.symbol("__dx_loose_equals", builtin_loose_equals as *const u8);
+        builder.symbol("__dx_string_concat", builtin_string_concat as *const u8);
+        builder.symbol("__dx_is_string_operand", builtin_is_string_operand as *const u8);
+        builder.symbol("__dx_check_bigint_number_mix", builtin_check_bigint_number_mix as *const u8);
         
         builder.symbol("__dx_create_async_function", builtin_create_async_function as *const u8);
         builder.symbol("__dx_get_property", builtin_get_property as *const u8);

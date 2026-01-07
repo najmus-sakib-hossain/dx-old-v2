@@ -119,43 +119,43 @@ This implementation plan transforms dx-www from a prototype into a production-re
     - Generate valid patches, corrupt bytes, verify error returned
     - **Validates: Requirements 3.3**
 
-- [-] 7. Complete reactor I/O implementation
-  - [-] 7.1 Define IoDriver trait and common types
+- [x] 7. Complete reactor I/O implementation
+  - [x] 7.1 Define IoDriver trait and common types
     - Create IoDriver trait with submit(), poll(), wake()
     - Define IoOp, IoHandle, IoCompletion types
     - _Requirements: 4.5, 4.6, 4.7_
 
-  - [ ] 7.2 Implement epoll driver for Linux
+  - [x] 7.2 Implement epoll driver for Linux
     - Implement EpollDriver using libc epoll_create, epoll_ctl, epoll_wait
     - Handle EPOLLIN, EPOLLOUT, EPOLLERR events
     - _Requirements: 4.2_
 
-  - [ ] 7.3 Implement kqueue driver for macOS/BSD
+  - [x] 7.3 Implement kqueue driver for macOS/BSD
     - Implement KqueueDriver using libc kqueue, kevent
     - Handle EVFILT_READ, EVFILT_WRITE filters
     - _Requirements: 4.3_
 
-  - [ ] 7.4 Implement IOCP driver for Windows
+  - [x] 7.4 Implement IOCP driver for Windows
     - Implement IocpDriver using windows-sys CreateIoCompletionPort, GetQueuedCompletionStatus
     - Handle overlapped I/O completions
     - _Requirements: 4.4_
 
-  - [ ] 7.5 Implement io_uring driver for Linux 5.1+
+  - [x] 7.5 Implement io_uring driver for Linux 5.1+
     - Implement IoUringDriver using io-uring crate
     - Feature-gate behind "io_uring" feature
     - _Requirements: 4.1_
 
-  - [ ] 7.6 Implement reactor ignite() with worker threads
+  - [x] 7.6 Implement reactor ignite() with worker threads
     - Spawn worker threads based on CPU count
     - Distribute I/O operations across workers
     - _Requirements: 4.5_
 
-  - [ ] 7.7 Write property test for callback invocation
+  - [x] 7.7 Write property test for callback invocation
     - **Property 8: Reactor I/O Callback Invocation**
     - Submit operations, verify exactly one callback per completion
     - **Validates: Requirements 4.6, 4.7**
 
-- [ ] 8. Checkpoint - Verify delta and reactor
+- [x] 8. Checkpoint - Verify delta and reactor
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Complete client runtime

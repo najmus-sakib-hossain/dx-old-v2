@@ -58,7 +58,7 @@ This implementation plan wires together the existing DX-Py components into a ful
   - Test: `def greet(name="World"): return "Hello " + name; print(greet())`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 6. Implement closure support (LOAD_DEREF, STORE_DEREF)
+- [x] 6. Implement closure support (LOAD_DEREF, STORE_DEREF)
   - [x] 6.1 Add LOAD_DEREF handler
     - Load value from cell at specified index
     - _Requirements: 2.2_
@@ -69,12 +69,12 @@ This implementation plan wires together the existing DX-Py components into a ful
     - Add cells: Vec<Arc<PyCell>> to PyFrame
     - Add freevars: Vec<Arc<PyCell>> to PyFrame
     - _Requirements: 2.4_
-  - [-] 6.4 Write property test for closure behavior
+  - [x] 6.4 Write property test for closure behavior
     - **Property 2: Closure Cell Preservation**
     - **Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5**
 
-- [ ] 7. Implement PyClass and PyInstance
-  - [ ] 7.1 Create PyClass struct in dx-py-core/src/types.rs
+- [-] 7. Implement PyClass and PyInstance
+  - [-] 7.1 Create PyClass struct in dx-py-core/src/types.rs
     - Fields: name, bases, mro, namespace, metaclass
     - Implement compute_mro() with C3 linearization
     - Implement getattr() with MRO lookup

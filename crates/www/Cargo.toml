@@ -47,7 +47,8 @@ dx-www-binary = { path = "binary" }
 dx-www-cache = { path = "cache" }
 dx-www-client = { path = "client" }
 dx-www-client-tiny = { path = "client-tiny" }
-dx-www-core = { path = "core" }
+dx-www-compiler = { path = "core" }
+dx-www-core = { path = "framework-core" }
 dx-www-db = { path = "db" }
 dx-www-db-teleport = { path = "db-teleport" }
 dx-www-debug = { path = "debug" }

@@ -106,8 +106,8 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Test nested loops with break/continue
   - Ask the user if questions arise
 
-- [ ] 7. Type Coercion Implementation
-  - [ ] 7.1 Implement loose equality (==) per ECMAScript spec
+- [-] 7. Type Coercion Implementation
+  - [-] 7.1 Implement loose equality (==) per ECMAScript spec
     - Handle type coercion rules for all type combinations
     - Modify comparison handling in codegen
     - _Requirements: 4.1_

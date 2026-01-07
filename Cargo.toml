@@ -183,7 +183,15 @@ tokio-tungstenite = "0.24"
 flume = "0.11"
 yrs = "0.21"
 maud = "0.26"
-oxc_parser = "0.39"
+
+# OXC Parser ecosystem (for JS/TS parsing)
+oxc_parser = "0.52"
+oxc_allocator = "0.52"
+oxc_ast = "0.52"
+oxc_span = "0.52"
+oxc_diagnostics = "0.52"
+oxc_syntax = "0.52"
+
 miette = "7.4"
 lightningcss = "1.0.0-alpha.71"
 unic-langid = "0.9"
