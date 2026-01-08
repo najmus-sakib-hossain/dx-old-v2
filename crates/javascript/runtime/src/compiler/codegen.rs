@@ -2868,39 +2868,246 @@ fn call_closure_with_value(closure_id: u64, value: f64) -> f64 {
     }
 }
 
+// Thread-local storage for the current async function context
+thread_local! {
+    /// The ID of the currently executing async function (0 if none)
+    static CURRENT_ASYNC_FUNCTION: std::cell::RefCell<u64> = const { std::cell::RefCell::new(0) };
+    /// Flag indicating if we're in an await suspension state
+    static AWAIT_SUSPENDED: std::cell::RefCell<bool> = const { std::cell::RefCell::new(false) };
+}
+
+/// Set the current async function context
+extern "C" fn builtin_set_async_context(async_fn_id: f64) -> f64 {
+    CURRENT_ASYNC_FUNCTION.with(|c| {
+        *c.borrow_mut() = async_fn_id as u64;
+    });
+    async_fn_id
+}
+
+/// Get the current async function context
+extern "C" fn builtin_get_async_context() -> f64 {
+    CURRENT_ASYNC_FUNCTION.with(|c| *c.borrow() as f64)
+}
+
+/// Clear the current async function context
+extern "C" fn builtin_clear_async_context() -> f64 {
+    CURRENT_ASYNC_FUNCTION.with(|c| {
+        *c.borrow_mut() = 0;
+    });
+    0.0
+}
+
+/// Check if we're in an await suspension state
+extern "C" fn builtin_is_await_suspended() -> f64 {
+    AWAIT_SUSPENDED.with(|s| if *s.borrow() { 1.0 } else { 0.0 })
+}
+
 /// Await a promise - handles suspension and resumption
 /// Requirements: 5.2 - WHEN await is encountered, THE DX_Runtime SHALL suspend execution until the Promise resolves
 /// Requirements: 5.3 - WHEN an awaited Promise rejects, THE DX_Runtime SHALL throw the rejection reason as an exception
 extern "C" fn builtin_await(promise_id: f64) -> f64 {
+    // First, check if the value is not a promise - return it directly (auto-wrapping)
     let heap = get_runtime_heap_lock().lock().unwrap();
     let id = promise_id as u64;
     
     if let Some(promise) = heap.get_promise(id) {
         match promise.state {
             PromiseState::Fulfilled => {
-                // Promise is already fulfilled - return the value
+                // Promise is already fulfilled - return the value immediately
                 promise.value
             }
             PromiseState::Rejected => {
-                // Promise is rejected - throw the rejection reason
+                // Promise is rejected - throw the rejection reason as an exception
+                // Requirements: 5.3 - WHEN an awaited Promise rejects, THE DX_Runtime SHALL throw the rejection reason
                 let reason = promise.value;
                 drop(heap);
-                // Set the exception state
+                
+                // Set the exception state so the caller can handle it
                 CURRENT_EXCEPTION.with(|exc| {
                     *exc.borrow_mut() = reason;
                 });
+                
+                // Also set a structured exception for better error reporting
+                let error_msg = {
+                    let heap = get_runtime_heap_lock().lock().unwrap();
+                    if is_string_id(reason) {
+                        let str_id = decode_string_id(reason);
+                        heap.get_string(str_id).cloned().unwrap_or_else(|| "Promise rejected".to_string())
+                    } else {
+                        format!("Promise rejected with value: {}", reason)
+                    }
+                };
+                throw_type_error(error_msg);
+                
                 f64::NAN
             }
             PromiseState::Pending => {
-                // Promise is pending - in a synchronous context, we can't truly suspend
-                // For now, return NaN to indicate pending state
-                // In a full implementation, this would involve coroutines or continuations
+                // Promise is pending - we need to suspend execution
+                // Requirements: 5.2 - WHEN await is encountered, THE DX_Runtime SHALL suspend execution
+                
+                // Get the current async function context
+                let async_fn_id = CURRENT_ASYNC_FUNCTION.with(|c| *c.borrow());
+                
+                if async_fn_id == 0 {
+                    // Not in an async function context - this is an error
+                    // In a real implementation, await outside async function is a syntax error
+                    // For runtime, we return NaN to indicate the pending state
+                    drop(heap);
+                    return f64::NAN;
+                }
+                
+                // Save the current state for later resumption
+                drop(heap);
+                
+                // Register callbacks on the promise to resume execution when it settles
+                // The callback will resolve/reject the async function's result promise
+                let mut heap = get_runtime_heap_lock().lock().unwrap();
+                
+                if let Some(async_fn) = heap.get_async_function(async_fn_id) {
+                    let result_promise_id = async_fn.result_promise_id;
+                    
+                    // Register then/catch callbacks on the awaited promise
+                    if let Some(promise) = heap.get_promise_mut(id) {
+                        // Add a callback that will be triggered when the promise settles
+                        // The callback will chain to the async function's result promise
+                        promise.then_callbacks.push((None, result_promise_id));
+                        promise.catch_callbacks.push((None, result_promise_id));
+                    }
+                }
+                
+                // Mark that we're in a suspended state
+                AWAIT_SUSPENDED.with(|s| {
+                    *s.borrow_mut() = true;
+                });
+                
+                // Return NaN to indicate suspension
+                // The caller should check AWAIT_SUSPENDED to know if this is a suspension
                 f64::NAN
             }
         }
     } else {
-        // Not a promise - return the value directly (auto-wrapping)
+        // Not a promise - return the value directly (auto-wrapping per spec)
+        // This handles cases like `await 42` which should just return 42
         promise_id
+    }
+}
+
+/// Await a promise with explicit async function context
+/// This version takes the async function ID explicitly for better control
+/// Requirements: 5.2 - WHEN await is encountered, THE DX_Runtime SHALL suspend execution until the Promise resolves
+/// Requirements: 5.3 - WHEN an awaited Promise rejects, THE DX_Runtime SHALL throw the rejection reason as an exception
+extern "C" fn builtin_await_with_context(promise_id: f64, async_fn_id: f64) -> f64 {
+    // Set the async context temporarily
+    let old_context = CURRENT_ASYNC_FUNCTION.with(|c| {
+        let old = *c.borrow();
+        *c.borrow_mut() = async_fn_id as u64;
+        old
+    });
+    
+    // Call the regular await
+    let result = builtin_await(promise_id);
+    
+    // Restore the old context
+    CURRENT_ASYNC_FUNCTION.with(|c| {
+        *c.borrow_mut() = old_context;
+    });
+    
+    result
+}
+
+/// Save the execution state of an async function for later resumption
+/// This is called when an await encounters a pending promise
+extern "C" fn builtin_save_async_state(async_fn_id: f64, state_index: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    let id = async_fn_id as u64;
+    
+    if let Some(async_fn) = heap.get_async_function_mut(id) {
+        // Save the current state index (which await point we're at)
+        async_fn.current_state = state_index as u32;
+        1.0 // Success
+    } else {
+        0.0 // Failure - async function not found
+    }
+}
+
+/// Save a local variable value for an async function
+/// This is used to preserve local variables across await points
+extern "C" fn builtin_save_async_local(async_fn_id: f64, local_index: f64, value: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    let id = async_fn_id as u64;
+    
+    if let Some(async_fn) = heap.get_async_function_mut(id) {
+        let idx = local_index as usize;
+        // Ensure the saved_locals vector is large enough
+        while async_fn.saved_locals.len() <= idx {
+            async_fn.saved_locals.push(f64::NAN);
+        }
+        async_fn.saved_locals[idx] = value;
+        value
+    } else {
+        f64::NAN
+    }
+}
+
+/// Restore a local variable value for an async function
+/// This is used to restore local variables when resuming after await
+extern "C" fn builtin_restore_async_local(async_fn_id: f64, local_index: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    let id = async_fn_id as u64;
+    
+    if let Some(async_fn) = heap.get_async_function(id) {
+        let idx = local_index as usize;
+        async_fn.saved_locals.get(idx).copied().unwrap_or(f64::NAN)
+    } else {
+        f64::NAN
+    }
+}
+
+/// Get the current state index of an async function
+/// This is used to determine which await point to resume from
+extern "C" fn builtin_get_async_state(async_fn_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    let id = async_fn_id as u64;
+    
+    if let Some(async_fn) = heap.get_async_function(id) {
+        async_fn.current_state as f64
+    } else {
+        0.0
+    }
+}
+
+/// Resume an async function after an await point
+/// This is called when a pending promise settles
+extern "C" fn builtin_resume_async(async_fn_id: f64, resolved_value: f64, is_rejection: f64) -> f64 {
+    // Clear the suspension flag
+    AWAIT_SUSPENDED.with(|s| {
+        *s.borrow_mut() = false;
+    });
+    
+    if is_rejection != 0.0 {
+        // The promise was rejected - set the exception state
+        CURRENT_EXCEPTION.with(|exc| {
+            *exc.borrow_mut() = resolved_value;
+        });
+        
+        // Reject the async function's result promise
+        let mut heap = get_runtime_heap_lock().lock().unwrap();
+        let id = async_fn_id as u64;
+        
+        if let Some(async_fn) = heap.get_async_function(id) {
+            let result_promise_id = async_fn.result_promise_id;
+            if let Some(promise) = heap.get_promise_mut(result_promise_id) {
+                if promise.state == PromiseState::Pending {
+                    promise.state = PromiseState::Rejected;
+                    promise.value = resolved_value;
+                }
+            }
+        }
+        
+        f64::NAN
+    } else {
+        // The promise was fulfilled - return the resolved value
+        resolved_value
     }
 }
 
@@ -3604,6 +3811,16 @@ impl CodeGenerator {
         builder.symbol("__dx_async_resolve", builtin_async_resolve as *const u8);
         builder.symbol("__dx_async_reject", builtin_async_reject as *const u8);
         builder.symbol("__dx_await", builtin_await as *const u8);
+        builder.symbol("__dx_await_with_context", builtin_await_with_context as *const u8);
+        builder.symbol("__dx_set_async_context", builtin_set_async_context as *const u8);
+        builder.symbol("__dx_get_async_context", builtin_get_async_context as *const u8);
+        builder.symbol("__dx_clear_async_context", builtin_clear_async_context as *const u8);
+        builder.symbol("__dx_is_await_suspended", builtin_is_await_suspended as *const u8);
+        builder.symbol("__dx_save_async_state", builtin_save_async_state as *const u8);
+        builder.symbol("__dx_save_async_local", builtin_save_async_local as *const u8);
+        builder.symbol("__dx_restore_async_local", builtin_restore_async_local as *const u8);
+        builder.symbol("__dx_get_async_state", builtin_get_async_state as *const u8);
+        builder.symbol("__dx_resume_async", builtin_resume_async as *const u8);
         builder.symbol("__dx_promise_then", builtin_promise_then as *const u8);
         builder.symbol("__dx_promise_catch", builtin_promise_catch as *const u8);
         builder.symbol("__dx_promise_all", builtin_promise_all_runtime as *const u8);
@@ -3768,6 +3985,17 @@ impl CodeGenerator {
             ("__dx_promise_reject", u32::MAX - 52, 2),
             ("__dx_promise_get_value", u32::MAX - 53, 1),
             ("__dx_create_async_function", u32::MAX - 60, 2),
+            ("__dx_await", u32::MAX - 61, 1),
+            ("__dx_await_with_context", u32::MAX - 62, 2),
+            ("__dx_set_async_context", u32::MAX - 63, 1),
+            ("__dx_get_async_context", u32::MAX - 64, 0),
+            ("__dx_clear_async_context", u32::MAX - 65, 0),
+            ("__dx_is_await_suspended", u32::MAX - 66, 0),
+            ("__dx_save_async_state", u32::MAX - 67, 2),
+            ("__dx_save_async_local", u32::MAX - 68, 3),
+            ("__dx_restore_async_local", u32::MAX - 69, 2),
+            ("__dx_get_async_state", u32::MAX - 130, 1),
+            ("__dx_resume_async", u32::MAX - 131, 3),
             ("__dx_get_property", u32::MAX - 70, 2),
             ("__dx_set_property", u32::MAX - 71, 3),
             ("__dx_get_property_dynamic", u32::MAX - 72, 2),

@@ -8,7 +8,7 @@ use console::style;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-use super::icon::OutputFormat;
+use crate::output::OutputFormat;
 
 /// Media type filter
 #[derive(Debug, Clone, clap::ValueEnum)]

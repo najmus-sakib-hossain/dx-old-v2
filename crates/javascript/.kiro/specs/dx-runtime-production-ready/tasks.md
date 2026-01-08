@@ -154,25 +154,25 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
     - Set up state machine for suspension
     - Modify `CreateAsyncFunction` instruction handling
     - _Requirements: 5.1_
-  - [-] 9.2 Implement await suspension mechanism
+  - [x] 9.2 Implement await suspension mechanism
     - Save execution state on await
     - Register callback for Promise resolution
     - Resume execution when Promise settles
     - _Requirements: 5.2_
-  - [ ] 9.3 Implement await rejection handling
+  - [x] 9.3 Implement await rejection handling
     - Throw rejection reason as exception on rejected Promise
     - _Requirements: 5.3_
-  - [ ] 9.4 Write property test for async function Promise return
+  - [x] 9.4 Write property test for async function Promise return
     - **Property 17: Async Function Promise Return**
     - **Validates: Requirements 5.1, 5.4, 5.5**
-  - [ ] 9.5 Write property test for await suspension
+  - [x] 9.5 Write property test for await suspension
     - **Property 18: Await Suspension**
     - **Validates: Requirements 5.2, 5.3**
-  - [ ] 9.6 Implement Promise.all
+  - [x] 9.6 Implement Promise.all
     - Wait for all promises, return array of results
     - Reject on first rejection
     - _Requirements: 5.6_
-  - [ ] 9.7 Implement Promise.race
+  - [x] 9.7 Implement Promise.race
     - Resolve/reject with first settled promise
     - _Requirements: 5.7_
   - [ ] 9.8 Write property test for Promise.all/race

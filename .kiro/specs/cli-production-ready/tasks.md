@@ -40,25 +40,26 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Replace hardcoded timeout 30 secs in daemon_client.rs
     - _Requirements: 8.1, 8.2, 8.3_
 
-- [ ] 3. Consolidate Output Formatting
+- [x] 3. Consolidate Output Formatting
   - [x] 3.1 Enhance output.rs as single source of truth
     - ✓ OutputFormat enum exists in output.rs with Table, Json, Simple variants
     - ✓ SuccessResponse and ErrorResponse structs exist with builder methods
     - _Requirements: 3.1, 3.4, 3.5_
 
-  - [-] 3.2 Add version field to response structs
+  - [x] 3.2 Add version field to response structs
     - Add version field to SuccessResponse
     - Add version field to ErrorResponse (include CLI version by default)
     - _Requirements: 10.3_
 
-  - [ ] 3.3 Remove duplicate OutputFormat definitions
+  - [x] 3.3 Remove duplicate OutputFormat definitions
     - Remove OutputFormat from commands/check.rs (line 15)
     - Remove OutputFormat from commands/icon.rs (line 12)
     - Remove OutputFormat from commands/security.rs (line 21)
     - Update all command files to import from crate::output
     - _Requirements: 3.1, 3.2_
 
-  - [ ]* 3.4 Write property test for JSON output structure
+  - [-] 3.4 Write property test for JSON output structure
+
     - **Property 2: JSON Error Structure**
     - **Property 3: JSON Success Structure**
     - **Validates: Requirements 2.5, 3.4, 3.5**
@@ -81,7 +82,7 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Add --verbose and --quiet global flags to CLI struct
     - _Requirements: 7.1, 7.2_
 
-  - [ ]* 4.4 Write property test for logging behavior
+  - [ ] 4.4 Write property test for logging behavior
     - **Property 6: Log Output Format**
     - **Property 7: Quiet Mode Suppression**
     - **Validates: Requirements 7.4, 7.5**
@@ -109,7 +110,7 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Include file paths in file operation errors
     - _Requirements: 2.2, 2.3, 2.4_
 
-  - [ ]* 5.4 Write property test for error handling
+  - [ ] 5.4 Write property test for error handling
     - **Property 1: Error Handling Consistency**
     - **Validates: Requirements 2.1**
 
@@ -139,7 +140,7 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Clean up temp files on error
     - _Requirements: 9.3_
 
-  - [ ]* 7.5 Write property test for atomic writes
+  - [ ] 7.5 Write property test for atomic writes
     - **Property 5: Atomic File Writes**
     - **Validates: Requirements 9.3**
 
@@ -155,7 +156,7 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Display warning for mismatched versions
     - _Requirements: 10.1, 10.2_
 
-  - [ ]* 8.3 Write property test for version in responses
+  - [ ] 8.3 Write property test for version in responses
     - **Property 10: Version in Error Responses**
     - **Validates: Requirements 10.3**
 
@@ -199,7 +200,7 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Cover Forge, Check, Icon, Font, Media, Gen commands
     - _Requirements: 4.5_
 
-  - [ ]* 10.5 Write property test for documentation
+  - [ ] 10.5 Write property test for documentation
     - **Property 8: Help Text Examples**
     - **Property 9: Public API Documentation**
     - **Validates: Requirements 4.3, 4.5**

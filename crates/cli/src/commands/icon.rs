@@ -7,17 +7,7 @@ use clap::{Subcommand, ValueEnum};
 use console::style;
 use serde::{Deserialize, Serialize};
 
-/// Output format for CLI commands
-#[derive(Debug, Clone, ValueEnum, Default)]
-pub enum OutputFormat {
-    /// Human-readable table format
-    #[default]
-    Table,
-    /// JSON format for programmatic consumption
-    Json,
-    /// Minimal text format for scripting
-    Simple,
-}
+use crate::output::OutputFormat;
 
 /// Framework for component generation
 #[derive(Debug, Clone, ValueEnum)]

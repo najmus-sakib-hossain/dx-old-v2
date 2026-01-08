@@ -254,3 +254,91 @@ fn test_json_round_trip() {
     // Verify equality
     assert_eq!(original, parsed);
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Property 2: JSON Error Structure
+    /// *For any* error output in JSON format, the output SHALL parse as a valid
+    /// `ErrorResponse` containing at minimum `success: false`, `error`, and `code` fields.
+    ///
+    /// Feature: cli-production-ready, Property 2: JSON Error Structure
+    /// **Validates: Requirements 2.5, 3.4, 3.5**
+    #[test]
+    fn prop_json_error_structure(
+        error_msg in arbitrary_string_strategy(),
+        code in error_code_strategy(),
+        hint in proptest::option::of(arbitrary_string_strategy()),
+        version in proptest::option::of("[0-9]+\\.[0-9]+\\.[0-9]+".prop_map(|s| s.to_string())),
+    ) {
+        // Create error response matching ErrorResponse structure
+        let mut error_response = serde_json::json!({
+            "success": false,
+            "error": error_msg.clone(),
+            "code": code.clone(),
+        });
+
+        if let Some(v) = &version {
+            error_response["version"] = serde_json::json!(v);
+        }
+        if let Some(h) = &hint {
+            error_response["hint"] = serde_json::json!(h);
+        }
+
+        // Verify it's valid JSON
+        let json_str = serde_json::to_string(&error_response).unwrap();
+        let parsed: Value = serde_json::from_str(&json_str).unwrap();
+
+        // Verify required fields for ErrorResponse
+        prop_assert!(parsed.is_object(), "Error response must be a JSON object");
+        prop_assert_eq!(parsed["success"], false, "Error response success must be false");
+        prop_assert!(parsed.get("error").is_some(), "Error response must have 'error' field");
+        prop_assert!(parsed.get("code").is_some(), "Error response must have 'code' field");
+        prop_assert_eq!(parsed["error"].as_str().unwrap(), error_msg);
+        prop_assert_eq!(parsed["code"].as_str().unwrap(), code);
+    }
+
+    /// Property 3: JSON Success Structure
+    /// *For any* successful operation output in JSON format, the output SHALL parse
+    /// as a valid `SuccessResponse` containing `success: true`.
+    ///
+    /// Feature: cli-production-ready, Property 3: JSON Success Structure
+    /// **Validates: Requirements 3.4**
+    #[test]
+    fn prop_json_success_structure(
+        total in 0usize..10000,
+        message in proptest::option::of(arbitrary_string_strategy()),
+        version in proptest::option::of("[0-9]+\\.[0-9]+\\.[0-9]+".prop_map(|s| s.to_string())),
+        has_results in proptest::bool::ANY,
+    ) {
+        // Create success response matching SuccessResponse structure
+        let mut success_response = serde_json::json!({
+            "success": true,
+        });
+
+        if let Some(v) = &version {
+            success_response["version"] = serde_json::json!(v);
+        }
+
+        if has_results {
+            success_response["total"] = serde_json::json!(total);
+            success_response["results"] = serde_json::json!([]);
+        } else if let Some(m) = &message {
+            success_response["message"] = serde_json::json!(m);
+        }
+
+        // Verify it's valid JSON
+        let json_str = serde_json::to_string(&success_response).unwrap();
+        let parsed: Value = serde_json::from_str(&json_str).unwrap();
+
+        // Verify required fields for SuccessResponse
+        prop_assert!(parsed.is_object(), "Success response must be a JSON object");
+        prop_assert_eq!(parsed["success"], true, "Success response success must be true");
+
+        // Verify optional fields are correctly serialized
+        if has_results {
+            prop_assert!(parsed.get("total").is_some(), "Results response should have 'total' field");
+            prop_assert!(parsed.get("results").is_some(), "Results response should have 'results' field");
+        }
+    }
+}

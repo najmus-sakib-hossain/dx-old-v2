@@ -10,9 +10,9 @@ use std::time::Instant;
 
 use dx_check::{Checker, CheckerConfig, DiagnosticSeverity, FixEngine};
 
-/// Output format for check results
+/// Output format for check results (specialized for linting output)
 #[derive(Clone, Copy, Debug, ValueEnum, Default)]
-pub enum OutputFormat {
+pub enum CheckOutputFormat {
     /// Colored terminal output with context
     #[default]
     Pretty,
@@ -41,7 +41,7 @@ pub enum CheckCommands {
 
         /// Output format
         #[arg(short = 'F', long, default_value = "pretty")]
-        format: OutputFormat,
+        format: CheckOutputFormat,
 
         /// Show timing and processing information
         #[arg(short, long)]
@@ -137,7 +137,7 @@ impl CheckCacheCommands {
 async fn lint_files(
     paths: Vec<PathBuf>,
     fix: bool,
-    format: OutputFormat,
+    format: CheckOutputFormat,
     verbose: bool,
     max_errors: usize,
 ) -> Result<()> {
@@ -213,11 +213,11 @@ async fn lint_files(
 
     // Output results
     match format {
-        OutputFormat::Pretty => output_pretty(&all_diagnostics, verbose),
-        OutputFormat::Compact => output_compact(&all_diagnostics),
-        OutputFormat::Json => output_json(&all_diagnostics)?,
-        OutputFormat::Github => output_github(&all_diagnostics),
-        OutputFormat::Junit => output_junit(&all_diagnostics)?,
+        CheckOutputFormat::Pretty => output_pretty(&all_diagnostics, verbose),
+        CheckOutputFormat::Compact => output_compact(&all_diagnostics),
+        CheckOutputFormat::Json => output_json(&all_diagnostics)?,
+        CheckOutputFormat::Github => output_github(&all_diagnostics),
+        CheckOutputFormat::Junit => output_junit(&all_diagnostics)?,
     }
 
     let duration = start.elapsed();

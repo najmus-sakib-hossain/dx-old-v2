@@ -2,193 +2,182 @@
 
 ## Introduction
 
-This specification defines the requirements for making the dx-www codebase production-ready and professional. The current codebase is a well-architected prototype with excellent documentation but has critical gaps in implementation, testing infrastructure, and release processes that prevent production use.
+This specification defines the requirements for making the dx-www codebase production-ready. The codebase is a high-performance web framework with a TSX-to-binary compilation pipeline. While the architecture is sound and follows Rust best practices, there are gaps in implementation completeness, test coverage, and documentation that must be addressed before production deployment.
 
-The goal is to transform dx-www from a proof-of-concept into a reliable, shippable web framework that developers can confidently use to build and deploy applications.
+The goal is to close all critical TODOs, achieve comprehensive test coverage, complete API documentation, and ensure all core features are fully implemented.
 
 ## Glossary
 
-- **dx-www**: The core web framework providing TSX-to-binary compilation
+- **Parser**: The module that parses TSX/JSX source files into an AST using OXC or regex fallback
 - **HTIP**: Hyper Text Interchange Protocol - the binary format for template streaming
-- **Parser**: The module that reads TSX/JSX files and builds an AST
-- **Reactor**: The cross-platform I/O abstraction layer
-- **Tree_Shaking**: Dead code elimination during compilation
-- **Delta_Patching**: Binary diff/patch for incremental updates
-- **CI_Pipeline**: Continuous Integration automation for testing and releases
-- **Workspace**: The Cargo workspace containing all dx-www crates
+- **Delta_Patch**: Binary diff format for efficient incremental updates
+- **Tree_Shaker**: Module that eliminates unused code from the compilation output
+- **Morph**: The DOM morphing/diffing layer that applies state changes to the DOM
+- **Reactor**: Cross-platform I/O abstraction layer (io_uring, epoll, kqueue, IOCP)
+- **SSR**: Server-Side Rendering - generating HTML on the server for SEO and initial load
+- **WASM_Client**: The WebAssembly runtime that executes in the browser
+- **Dirty_Bit**: A flag indicating which component state fields have changed
+- **Binding_Map**: Static lookup table mapping dirty bits to DOM update operations
 
 ## Requirements
 
-### Requirement 1: Complete Core Parser Implementation
+### Requirement 1: Parser Completeness
 
-**User Story:** As a developer, I want to compile real TSX/JSX files, so that I can build web applications using the dx-www framework.
-
-#### Acceptance Criteria
-
-1. WHEN a valid TSX file is provided, THE Parser SHALL produce a complete AST using OXC (Oxidation Compiler) instead of regex patterns
-2. WHEN the Parser encounters JSX elements, THE Parser SHALL correctly extract component names, props, children, and expressions
-3. WHEN the Parser encounters TypeScript type annotations, THE Parser SHALL preserve type information for downstream analysis
-4. WHEN the Parser encounters import statements, THE Parser SHALL resolve relative and absolute imports correctly
-5. WHEN the Parser encounters syntax errors, THE Parser SHALL return descriptive error messages with line and column numbers
-6. FOR ALL valid TSX files, parsing then pretty-printing SHALL produce semantically equivalent output (round-trip property)
-
-### Requirement 2: Implement Tree Shaking
-
-**User Story:** As a developer, I want unused code to be eliminated from my bundle, so that my application has minimal payload size.
+**User Story:** As a developer, I want the parser to correctly handle all valid TSX/JSX syntax, so that my components compile without errors.
 
 #### Acceptance Criteria
 
-1. WHEN a module exports symbols that are never imported, THE Tree_Shaking module SHALL remove those exports from the final bundle
-2. WHEN a module imports symbols that are never used, THE Tree_Shaking module SHALL remove those imports
-3. WHEN tree shaking is applied, THE Tree_Shaking module SHALL preserve all symbols that are transitively reachable from entry points
-4. WHEN tree shaking completes, THE Tree_Shaking module SHALL report the number of symbols removed and bytes saved
-5. FOR ALL valid module graphs, tree shaking SHALL preserve program semantics (no runtime behavior change)
+1. WHEN parsing valid TSX source, THE Parser SHALL produce a complete AST with all components, imports, and exports extracted
+2. WHEN parsing JSX with nested expressions, THE Parser SHALL correctly identify all dynamic bindings
+3. WHEN parsing fails, THE Parser SHALL return an error with accurate line and column information
+4. WHEN parsing source with banned keywords (eval, innerHTML, etc.), THE Parser SHALL reject the source with a security error
+5. FOR ALL valid TSX sources, parsing then pretty-printing then parsing again SHALL produce an equivalent AST (round-trip property)
+6. THE Parser SHALL support all React hook patterns (useState, useEffect, useMemo, useCallback, useRef)
 
-### Requirement 3: Implement Delta Patching
+### Requirement 2: JSX Splitter Implementation
 
-**User Story:** As a developer, I want incremental updates to be transmitted efficiently, so that users experience fast navigation and reduced bandwidth usage.
-
-#### Acceptance Criteria
-
-1. WHEN generating a delta between two binary payloads, THE Delta module SHALL produce a patch smaller than the full payload for similar content
-2. WHEN applying a delta patch to a base payload, THE Delta module SHALL reconstruct the exact target payload
-3. IF the delta patch is corrupted, THEN THE Delta module SHALL return an error rather than producing incorrect output
-4. FOR ALL base and target payload pairs, applying generate_delta then apply_delta SHALL produce the original target (round-trip property)
-5. WHEN payloads are identical, THE Delta module SHALL produce an empty or minimal patch
-
-### Requirement 4: Complete Reactor I/O Implementation
-
-**User Story:** As a developer, I want the server to handle I/O efficiently on all platforms, so that my application performs well regardless of deployment environment.
+**User Story:** As a developer, I want the JSX splitter to correctly separate templates from bindings, so that the binary output is optimized.
 
 #### Acceptance Criteria
 
-1. WHEN running on Linux 5.1+, THE Reactor SHALL use io_uring for I/O operations
-2. WHEN running on older Linux, THE Reactor SHALL fall back to epoll
-3. WHEN running on macOS/BSD, THE Reactor SHALL use kqueue
-4. WHEN running on Windows, THE Reactor SHALL use IOCP
-5. WHEN the ignite() method is called, THE Reactor SHALL spawn worker threads and process I/O events
-6. WHEN an I/O operation completes, THE Reactor SHALL invoke the registered callback with the result
-7. IF an I/O operation fails, THEN THE Reactor SHALL propagate the error to the caller
+1. WHEN splitting a component, THE Splitter SHALL extract static HTML templates from dynamic expressions
+2. WHEN a component contains conditional rendering, THE Splitter SHALL generate appropriate binding entries
+3. WHEN a component contains list rendering (map), THE Splitter SHALL generate iteration bindings
+4. THE Splitter SHALL NOT produce "dummy templates" - all templates must be derived from actual JSX
+5. FOR ALL components, the generated templates combined with bindings SHALL reproduce the original component behavior
 
-### Requirement 5: Establish CI/CD Pipeline
+### Requirement 3: Delta Patching Completeness
 
-**User Story:** As a maintainer, I want automated testing and releases, so that code quality is enforced and releases are consistent.
+**User Story:** As a developer, I want delta patching to work end-to-end, so that incremental updates are efficient.
 
 #### Acceptance Criteria
 
-1. WHEN code is pushed to any branch, THE CI_Pipeline SHALL run cargo fmt --check on all crates
-2. WHEN code is pushed to any branch, THE CI_Pipeline SHALL run cargo clippy with warnings as errors
-3. WHEN code is pushed to any branch, THE CI_Pipeline SHALL run cargo test on all crates
-4. WHEN code is pushed to any branch, THE CI_Pipeline SHALL build for Linux, macOS, and Windows targets
-5. WHEN a version tag is pushed, THE CI_Pipeline SHALL publish affected crates to crates.io
-6. WHEN tests fail, THE CI_Pipeline SHALL block merging to main branch
-7. THE CI_Pipeline SHALL generate and publish code coverage reports
+1. WHEN generating a delta between two binary versions, THE Delta_Generator SHALL produce a minimal patch
+2. WHEN applying a delta patch, THE Delta_Applier SHALL reconstruct the target binary exactly
+3. FOR ALL base and target pairs, generating then applying a delta SHALL produce the exact target (round-trip property)
+4. WHEN the delta would be larger than the target, THE Delta_Generator SHALL return the full target instead
+5. THE WASM_Client SHALL implement patch chunk handling (currently stubbed)
 
-### Requirement 6: Create Workspace Configuration
+### Requirement 4: Morph Binding Completeness
 
-**User Story:** As a developer, I want a properly configured Cargo workspace, so that I can build and test all crates consistently.
+**User Story:** As a developer, I want all binding types to work, so that my components update correctly.
 
 #### Acceptance Criteria
 
-1. THE Workspace SHALL define a root Cargo.toml with all member crates listed
-2. THE Workspace SHALL define shared version, edition, authors, license, and repository fields
-3. THE Workspace SHALL define workspace-level dependencies for common crates (serde, tokio, etc.)
-4. WHEN cargo build is run at workspace root, THE Workspace SHALL build all member crates
-5. WHEN cargo test is run at workspace root, THE Workspace SHALL test all member crates
+1. WHEN a Text binding is triggered, THE Morph SHALL update the text content of the target node
+2. WHEN an Attribute binding is triggered, THE Morph SHALL update the attribute value of the target node
+3. WHEN a ClassToggle binding is triggered, THE Morph SHALL add or remove the class from the target node
+4. WHEN a Style binding is triggered, THE Morph SHALL update the style property of the target node
+5. FOR ALL dirty bit patterns, the Morph SHALL process all set bits and generate correct RenderOps
 
-### Requirement 7: Eliminate Unsafe Unwrap Calls
+### Requirement 5: Binary Validation
 
-**User Story:** As a developer, I want the framework to handle errors gracefully, so that my application doesn't panic unexpectedly in production.
-
-#### Acceptance Criteria
-
-1. THE Codebase SHALL NOT contain .unwrap() calls on Result types in non-test code paths
-2. THE Codebase SHALL NOT contain .unwrap() calls on Option types in non-test code paths
-3. WHEN a mutex lock fails, THE Codebase SHALL return an error or use try_lock with fallback
-4. WHEN an operation can fail, THE Codebase SHALL propagate errors using ? operator or explicit handling
-5. IF unwrap is necessary for invariants, THEN THE Codebase SHALL use .expect() with descriptive messages
-
-### Requirement 8: Complete Client Runtime
-
-**User Story:** As a developer, I want the WASM client to actually run in browsers, so that my application can render and respond to user interactions.
+**User Story:** As a developer, I want binary streams to be validated, so that corrupted data is detected.
 
 #### Acceptance Criteria
 
-1. THE Client SHALL provide JavaScript host function implementations for all FFI imports
-2. WHEN the client receives an HTIP stream, THE Client SHALL parse and render templates to the DOM
-3. WHEN a user interaction occurs, THE Client SHALL dispatch events to registered handlers
-4. WHEN state changes, THE Client SHALL update only the affected DOM nodes using dirty bit tracking
-5. THE Client SHALL include a JavaScript loader/bootstrap script for initialization
-6. FOR ALL valid HTIP streams, rendering SHALL produce the expected DOM structure
+1. WHEN loading a binary stream, THE Validator SHALL verify the magic bytes match "DXB1"
+2. WHEN loading a binary stream, THE Validator SHALL verify the version is supported
+3. WHEN loading a binary stream, THE Validator SHALL verify the Ed25519 signature
+4. WHEN loading a binary stream, THE Validator SHALL verify the CRC32 checksum (currently TODO)
+5. IF validation fails, THE Validator SHALL return a specific error indicating the failure reason
 
-### Requirement 9: Add Benchmark Suite
+### Requirement 6: Storage Statistics
 
-**User Story:** As a maintainer, I want to verify performance claims with benchmarks, so that I can ensure the framework meets its performance targets.
-
-#### Acceptance Criteria
-
-1. THE Benchmark_Suite SHALL measure HTIP serialization throughput (bytes/second)
-2. THE Benchmark_Suite SHALL measure HTIP deserialization throughput (bytes/second)
-3. THE Benchmark_Suite SHALL measure SSR inflation time (pages/second)
-4. THE Benchmark_Suite SHALL measure parser throughput (lines/second)
-5. THE Benchmark_Suite SHALL measure delta patch generation and application time
-6. WHEN benchmarks are run, THE Benchmark_Suite SHALL output results in a machine-readable format
-7. THE CI_Pipeline SHALL run benchmarks and detect performance regressions
-
-### Requirement 10: Implement Proper Versioning
-
-**User Story:** As a user of the framework, I want clear version history and changelogs, so that I can understand what changed between releases.
+**User Story:** As a developer, I want to monitor cache storage usage, so that I can optimize my application.
 
 #### Acceptance Criteria
 
-1. THE Workspace SHALL use semantic versioning (MAJOR.MINOR.PATCH) for all crates
-2. WHEN a release is made, THE Changelog SHALL be updated with Added, Changed, Deprecated, Removed, Fixed, and Security sections
-3. THE Changelog SHALL include the release date for each version
-4. WHEN breaking changes are introduced, THE Version SHALL increment the MAJOR number
-5. THE Repository SHALL use git tags matching crate versions (e.g., v0.1.0)
+1. WHEN requesting storage stats, THE Cache SHALL return the IndexedDB size in bytes
+2. WHEN requesting storage stats, THE Cache SHALL return the Cache API size in bytes
+3. WHEN requesting storage stats, THE Cache SHALL return the total entry count
+4. THE Storage_Stats SHALL be accurate within 5% of actual usage
 
-### Requirement 11: Complete A11y AST Analysis
+### Requirement 7: Server Integration Tests
 
-**User Story:** As a developer, I want real accessibility auditing based on AST analysis, so that I can catch accessibility issues at compile time.
-
-#### Acceptance Criteria
-
-1. WHEN analyzing JSX, THE A11y_Analyzer SHALL use the parsed AST rather than string pattern matching
-2. THE A11y_Analyzer SHALL detect missing alt attributes on img elements
-3. THE A11y_Analyzer SHALL detect missing labels on form inputs
-4. THE A11y_Analyzer SHALL detect invalid ARIA attribute usage
-5. THE A11y_Analyzer SHALL detect heading level skips (e.g., h1 to h3)
-6. WHEN issues are found, THE A11y_Analyzer SHALL report file, line, column, and suggested fix
-
-### Requirement 12: Add Integration Tests
-
-**User Story:** As a maintainer, I want end-to-end tests that verify the full compilation pipeline, so that I can catch integration issues.
+**User Story:** As a developer, I want the server to be thoroughly tested, so that I can deploy with confidence.
 
 #### Acceptance Criteria
 
-1. THE Integration_Tests SHALL compile sample TSX applications through the full pipeline
-2. THE Integration_Tests SHALL verify the generated HTIP binary is valid and parseable
-3. THE Integration_Tests SHALL verify SSR output matches expected HTML
-4. THE Integration_Tests SHALL verify the WASM client can render the HTIP stream
-5. THE Integration_Tests SHALL run in CI on every pull request
-6. THE Integration_Tests SHALL include at least 5 representative application scenarios
+1. THE Server SHALL have integration tests that verify the health check endpoint
+2. THE Server SHALL have integration tests that verify binary streaming
+3. THE Server SHALL have integration tests that verify SSR output for bots
+4. THE Server SHALL have integration tests that verify delta patch serving
+5. WHEN an error occurs, THE Server SHALL return appropriate HTTP status codes
 
-### Requirement 13: Documentation and Examples
+### Requirement 8: End-to-End Tests
 
-**User Story:** As a new user, I want comprehensive documentation and examples, so that I can learn how to use the framework effectively.
+**User Story:** As a developer, I want end-to-end tests that verify the full pipeline, so that regressions are caught.
 
 #### Acceptance Criteria
 
-1. THE Documentation SHALL include a getting-started guide with installation instructions
-2. THE Documentation SHALL include API documentation for all public types and functions
-3. THE Documentation SHALL include at least 3 complete example applications
-4. THE Examples SHALL demonstrate forms, routing, state management, and SSR
-5. WHEN cargo doc is run, THE Documentation SHALL build without warnings
-6. THE Repository SHALL include a CONTRIBUTING.md with development setup instructions
+1. THE Test_Suite SHALL include tests that compile TSX, serve it, and verify browser rendering
+2. THE Test_Suite SHALL include tests that verify state updates propagate to the DOM
+3. THE Test_Suite SHALL include tests that verify event handlers are correctly wired
+4. THE Test_Suite SHALL include tests that verify SSR hydration works correctly
 
-### Requirement 14: Security Audit Preparation
+### Requirement 9: API Documentation
 
-**User Story:** As a security-conscious developer, I want the codebase to be audit-ready, so that I can trust it with sensitive applications.
+**User Story:** As a developer, I want comprehensive API documentation, so that I can use the framework effectively.
+
+#### Acceptance Criteria
+
+1. THE Documentation SHALL include rustdoc for all public types and functions
+2. THE Documentation SHALL include usage examples for each crate
+3. THE Documentation SHALL include architecture diagrams showing data flow
+4. THE Documentation SHALL build without warnings (RUSTDOCFLAGS=-Dwarnings)
+5. THE Documentation SHALL be published to docs.rs or a custom documentation site
+
+### Requirement 10: Example Applications
+
+**User Story:** As a developer, I want complete example applications, so that I can learn how to use the framework.
+
+#### Acceptance Criteria
+
+1. THE Examples SHALL include a complete todo application with all features working
+2. THE Examples SHALL include a dashboard application demonstrating data fetching
+3. THE Examples SHALL include a blog application demonstrating SSR and routing
+4. EACH Example SHALL have a README with setup instructions and feature explanations
+5. EACH Example SHALL compile and run without errors
+
+### Requirement 11: Error Messages
+
+**User Story:** As a developer, I want clear error messages, so that I can debug issues quickly.
+
+#### Acceptance Criteria
+
+1. WHEN a parse error occurs, THE Error SHALL include the file path, line number, and column number
+2. WHEN a compilation error occurs, THE Error SHALL include a suggestion for how to fix it
+3. WHEN a runtime error occurs, THE Error SHALL include a stack trace when available
+4. THE Error messages SHALL NOT expose internal implementation details to end users
+
+### Requirement 12: Performance Benchmarks
+
+**User Story:** As a developer, I want performance benchmarks, so that I can verify the framework meets its performance claims.
+
+#### Acceptance Criteria
+
+1. THE Benchmarks SHALL measure parser throughput (lines/second, bytes/second)
+2. THE Benchmarks SHALL measure delta patch generation and application speed
+3. THE Benchmarks SHALL measure SSR rendering time
+4. THE Benchmarks SHALL measure WASM client initialization time
+5. THE Benchmarks SHALL be run in CI and results tracked over time
+
+### Requirement 13: Property-Based Test Coverage
+
+**User Story:** As a developer, I want property-based tests for all core modules, so that edge cases are discovered.
+
+#### Acceptance Criteria
+
+1. THE Parser SHALL have property tests for round-trip consistency
+2. THE Delta_Patch SHALL have property tests for round-trip consistency
+3. THE Morph SHALL have property tests for dirty bit operations
+4. THE Binary_Encoder SHALL have property tests for encode/decode round-trip
+5. EACH property test SHALL run at least 100 iterations in CI
+
+### Requirement 14: Security Hardening
+
+**User Story:** As a developer, I want the framework to be secure by default, so that my applications are protected.
 
 #### Acceptance Criteria
 
@@ -197,3 +186,16 @@ The goal is to transform dx-www from a proof-of-concept into a reliable, shippab
 3. THE Codebase SHALL use #![forbid(unsafe_code)] in crates that don't require unsafe
 4. WHEN unsafe is required, THE Codebase SHALL isolate it in dedicated modules with clear boundaries
 5. THE Security documentation SHALL list the threat model and security assumptions
+
+### Requirement 15: CI/CD Completeness
+
+**User Story:** As a maintainer, I want comprehensive CI/CD, so that releases are reliable.
+
+#### Acceptance Criteria
+
+1. THE CI SHALL run all tests on Linux, macOS, and Windows
+2. THE CI SHALL run clippy with all warnings as errors
+3. THE CI SHALL run cargo fmt and fail on formatting issues
+4. THE CI SHALL run cargo doc and fail on documentation warnings
+5. THE CI SHALL run cargo audit and fail on known vulnerabilities
+6. THE CI SHALL publish to crates.io when a version tag is pushed

@@ -10,15 +10,15 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use dx_security::cli::{
-    check_threshold, exit_codes, OutputFormat as SecurityOutputFormat, SecurityCommand,
+    check_threshold, exit_codes, OutputFormat as DxSecurityOutputFormat, SecurityCommand,
     SecurityScanner,
 };
 use dx_security::report::{BinaryFinding, MarkdownReportGenerator, ReportExporter, SecurityReport};
 use dx_security::stream::{FindingType, Severity};
 
-/// Output format for security results
+/// Output format for security results (specialized for security scanning)
 #[derive(Clone, Copy, Debug, ValueEnum, Default)]
-pub enum OutputFormat {
+pub enum SecurityOutputFormat {
     /// Colored terminal output
     #[default]
     Terminal,
@@ -30,13 +30,13 @@ pub enum OutputFormat {
     Binary,
 }
 
-impl From<OutputFormat> for SecurityOutputFormat {
-    fn from(format: OutputFormat) -> Self {
+impl From<SecurityOutputFormat> for DxSecurityOutputFormat {
+    fn from(format: SecurityOutputFormat) -> Self {
         match format {
-            OutputFormat::Terminal => SecurityOutputFormat::Terminal,
-            OutputFormat::Json => SecurityOutputFormat::Json,
-            OutputFormat::Markdown => SecurityOutputFormat::Markdown,
-            OutputFormat::Binary => SecurityOutputFormat::Binary,
+            SecurityOutputFormat::Terminal => DxSecurityOutputFormat::Terminal,
+            SecurityOutputFormat::Json => DxSecurityOutputFormat::Json,
+            SecurityOutputFormat::Markdown => DxSecurityOutputFormat::Markdown,
+            SecurityOutputFormat::Binary => DxSecurityOutputFormat::Binary,
         }
     }
 }
@@ -64,7 +64,7 @@ pub enum SecurityCommands {
 
         /// Output format
         #[arg(short = 'F', long, default_value = "terminal")]
-        format: OutputFormat,
+        format: SecurityOutputFormat,
 
         /// Enable verbose output
         #[arg(short, long)]
@@ -104,7 +104,7 @@ pub enum SecurityCommands {
 
         /// Output format (markdown, json, binary)
         #[arg(short = 'F', long, default_value = "markdown")]
-        format: OutputFormat,
+        format: SecurityOutputFormat,
     },
 }
 
@@ -139,7 +139,7 @@ async fn scan_security(
     fail_under: Option<u8>,
     _sign: bool,
     output: Option<PathBuf>,
-    format: OutputFormat,
+    format: SecurityOutputFormat,
     verbose: bool,
     incremental: bool,
 ) -> Result<()> {
@@ -175,10 +175,10 @@ async fn scan_security(
 
     // Output results based on format
     match format {
-        OutputFormat::Terminal => output_terminal(&result, verbose),
-        OutputFormat::Json => output_json(&result)?,
-        OutputFormat::Markdown => output_markdown(&result)?,
-        OutputFormat::Binary => {
+        SecurityOutputFormat::Terminal => output_terminal(&result, verbose),
+        SecurityOutputFormat::Json => output_json(&result)?,
+        SecurityOutputFormat::Markdown => output_markdown(&result)?,
+        SecurityOutputFormat::Binary => {
             if let Some(ref out_path) = output {
                 output_binary(&result, out_path)?;
             } else {
@@ -436,7 +436,7 @@ async fn verify_report(report_path: PathBuf, _key_path: Option<PathBuf>) -> Resu
     Ok(())
 }
 
-async fn generate_report(path: PathBuf, output: PathBuf, format: OutputFormat) -> Result<()> {
+async fn generate_report(path: PathBuf, output: PathBuf, format: SecurityOutputFormat) -> Result<()> {
     println!("{} Generating security report...", style("📝").cyan());
 
     let mut scanner = SecurityScanner::new();
@@ -446,10 +446,10 @@ async fn generate_report(path: PathBuf, output: PathBuf, format: OutputFormat) -
     let report = create_security_report(&result);
 
     match format {
-        OutputFormat::Markdown => {
+        SecurityOutputFormat::Markdown => {
             MarkdownReportGenerator::export(&report, &output)?;
         }
-        OutputFormat::Json => {
+        SecurityOutputFormat::Json => {
             // Write to file instead of stdout
             let json_str = serde_json::to_string_pretty(&serde_json::json!({
                 "score": result.score,
@@ -462,10 +462,10 @@ async fn generate_report(path: PathBuf, output: PathBuf, format: OutputFormat) -
             }))?;
             std::fs::write(&output, json_str)?;
         }
-        OutputFormat::Binary => {
+        SecurityOutputFormat::Binary => {
             ReportExporter::export_unsigned(&report, &output)?;
         }
-        OutputFormat::Terminal => {
+        SecurityOutputFormat::Terminal => {
             println!("{} Terminal format not supported for report generation", style("✗").red());
             return Ok(());
         }

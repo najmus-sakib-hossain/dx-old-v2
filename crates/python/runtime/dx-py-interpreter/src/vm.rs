@@ -6,9 +6,10 @@ use dashmap::DashMap;
 use dx_py_core::builtins::get_builtins;
 use dx_py_core::pyframe::PyFrame;
 use dx_py_core::pyfunction::{CodeRef, ParameterKind, PyBuiltinFunction, PyFunction};
-use dx_py_core::pylist::PyValue;
+use dx_py_core::pylist::{PyModule, PyValue};
 use dx_py_core::PyDict;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Callable value - either a Python function or a builtin
@@ -26,8 +27,10 @@ pub struct VirtualMachine {
     pub builtins: DashMap<String, Arc<PyBuiltinFunction>>,
     /// User-defined functions
     pub functions: DashMap<String, Arc<PyFunction>>,
-    /// Loaded modules
-    pub modules: DashMap<String, Arc<PyDict>>,
+    /// Loaded modules (sys.modules equivalent)
+    pub modules: Arc<DashMap<String, Arc<PyModule>>>,
+    /// Module search paths (sys.path equivalent)
+    pub sys_path: Arc<Vec<PathBuf>>,
     /// Current frame (if any)
     pub current_frame: Option<Arc<PyFrame>>,
     /// Bytecode storage (function name -> bytecode)
@@ -45,7 +48,8 @@ impl VirtualMachine {
             globals: Arc::new(PyDict::new()),
             builtins: DashMap::new(),
             functions: DashMap::new(),
-            modules: DashMap::new(),
+            modules: Arc::new(DashMap::new()),
+            sys_path: Arc::new(Vec::new()),
             current_frame: None,
             bytecode_store: DashMap::new(),
             constants_store: DashMap::new(),
@@ -58,6 +62,25 @@ impl VirtualMachine {
         }
 
         vm
+    }
+
+    /// Create a new VM with custom sys.path
+    pub fn with_sys_path(sys_path: Vec<PathBuf>) -> Self {
+        let mut vm = Self::new();
+        vm.sys_path = Arc::new(sys_path);
+        vm
+    }
+
+    /// Add a path to sys.path
+    pub fn add_path(&mut self, path: PathBuf) {
+        let mut paths = (*self.sys_path).clone();
+        paths.push(path);
+        self.sys_path = Arc::new(paths);
+    }
+
+    /// Get sys.path
+    pub fn get_sys_path(&self) -> &[PathBuf] {
+        &self.sys_path
     }
 
     /// Get a global variable
@@ -322,25 +345,216 @@ impl VirtualMachine {
 
         let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> = 
             self.builtins.iter().map(|r| (r.key().clone(), r.value().clone())).collect();
-        let dispatcher = Dispatcher::with_globals(
+        let dispatcher = Dispatcher::with_modules(
             bytecode,
             constants,
             names,
             Arc::clone(&self.globals),
             builtins_map,
+            Arc::clone(&self.modules),
+            Arc::clone(&self.sys_path),
         );
         dispatcher.execute(&mut frame)
     }
 
-    /// Import a module
-    pub fn import_module(&self, name: &str) -> InterpreterResult<Arc<PyDict>> {
+    /// Import a module by name
+    /// 
+    /// This method provides module import functionality with caching.
+    /// Modules are cached in self.modules (equivalent to sys.modules).
+    pub fn import_module(&self, name: &str) -> InterpreterResult<Arc<PyModule>> {
         // Check if already loaded
         if let Some(module) = self.modules.get(name) {
-            return Ok(module.clone());
+            return Ok(Arc::clone(&module));
         }
 
-        // Module loading from DPM files is not yet implemented
+        // List of built-in modules that we support
+        let builtin_modules = [
+            "sys", "builtins", "os", "io", "json", "re", "math",
+            "collections", "itertools", "functools", "typing",
+            "pathlib", "datetime", "time", "random", "string",
+        ];
+
+        // Check if it's a built-in module
+        if builtin_modules.contains(&name) {
+            let module = self.create_builtin_module(name)?;
+            let module_arc = Arc::new(module);
+            self.modules.insert(name.to_string(), Arc::clone(&module_arc));
+            return Ok(module_arc);
+        }
+
+        // Try to find the module in sys.path
+        for path in self.sys_path.iter() {
+            // Check for package (directory with __init__.py)
+            let package_dir = path.join(name);
+            let init_py = package_dir.join("__init__.py");
+            if init_py.exists() {
+                let module = self.load_source_module(name, &init_py, true)?;
+                let module_arc = Arc::new(module);
+                self.modules.insert(name.to_string(), Arc::clone(&module_arc));
+                return Ok(module_arc);
+            }
+
+            // Check for source file
+            let py_file = path.join(format!("{}.py", name));
+            if py_file.exists() {
+                let module = self.load_source_module(name, &py_file, false)?;
+                let module_arc = Arc::new(module);
+                self.modules.insert(name.to_string(), Arc::clone(&module_arc));
+                return Ok(module_arc);
+            }
+        }
+
         Err(InterpreterError::ImportError(format!("No module named '{}'", name)))
+    }
+
+    /// Get a cached module by name
+    pub fn get_module(&self, name: &str) -> Option<Arc<PyModule>> {
+        self.modules.get(name).map(|m| Arc::clone(&m))
+    }
+
+    /// Add a module to the cache
+    pub fn add_module(&self, name: impl Into<String>, module: Arc<PyModule>) {
+        self.modules.insert(name.into(), module);
+    }
+
+    /// Remove a module from the cache
+    pub fn remove_module(&self, name: &str) -> Option<Arc<PyModule>> {
+        self.modules.remove(name).map(|(_, m)| m)
+    }
+
+    /// Create a built-in module with standard attributes
+    fn create_builtin_module(&self, name: &str) -> InterpreterResult<PyModule> {
+        let mut module = PyModule::new(name);
+        
+        // Set standard module attributes
+        module.dict.insert("__name__".to_string(), PyValue::Str(Arc::from(name)));
+        module.dict.insert("__doc__".to_string(), PyValue::None);
+        module.dict.insert("__package__".to_string(), PyValue::Str(Arc::from("")));
+        module.dict.insert("__loader__".to_string(), PyValue::Str(Arc::from("<built-in>")));
+        module.dict.insert("__spec__".to_string(), PyValue::None);
+        
+        // Add module-specific attributes based on the module name
+        match name {
+            "sys" => {
+                module.dict.insert("version".to_string(), 
+                    PyValue::Str(Arc::from("3.12.0 (dx-py)")));
+                module.dict.insert("platform".to_string(), 
+                    PyValue::Str(Arc::from(std::env::consts::OS)));
+                module.dict.insert("executable".to_string(), 
+                    PyValue::Str(Arc::from(std::env::current_exe()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default())));
+                let path_list: Vec<PyValue> = self.sys_path.iter()
+                    .map(|p| PyValue::Str(Arc::from(p.to_string_lossy().as_ref())))
+                    .collect();
+                module.dict.insert("path".to_string(), 
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(path_list))));
+            }
+            "os" => {
+                module.dict.insert("name".to_string(), 
+                    PyValue::Str(Arc::from(if cfg!(windows) { "nt" } else { "posix" })));
+                module.dict.insert("sep".to_string(), 
+                    PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())));
+                module.dict.insert("linesep".to_string(), 
+                    PyValue::Str(Arc::from(if cfg!(windows) { "\r\n" } else { "\n" })));
+            }
+            "math" => {
+                module.dict.insert("pi".to_string(), PyValue::Float(std::f64::consts::PI));
+                module.dict.insert("e".to_string(), PyValue::Float(std::f64::consts::E));
+                module.dict.insert("tau".to_string(), PyValue::Float(std::f64::consts::TAU));
+                module.dict.insert("inf".to_string(), PyValue::Float(f64::INFINITY));
+                module.dict.insert("nan".to_string(), PyValue::Float(f64::NAN));
+            }
+            _ => {}
+        }
+        
+        module.mark_initialized();
+        Ok(module)
+    }
+
+    /// Load a Python source module from a file
+    fn load_source_module(&self, name: &str, path: &std::path::Path, is_package: bool) -> InterpreterResult<PyModule> {
+        let source = std::fs::read_to_string(path)
+            .map_err(|e| InterpreterError::ImportError(format!("Cannot read '{}': {}", path.display(), e)))?;
+        
+        let mut module = PyModule::new(name)
+            .with_file(path.to_path_buf());
+        
+        if is_package {
+            module = module.with_package(name);
+            if let Some(parent) = path.parent() {
+                module.dict.insert("__path__".to_string(), 
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(vec![
+                        PyValue::Str(Arc::from(parent.to_string_lossy().as_ref()))
+                    ]))));
+            }
+        }
+        
+        // Extract simple definitions from source
+        Self::extract_definitions(&source, &module);
+        
+        module.mark_initialized();
+        Ok(module)
+    }
+
+    /// Extract simple definitions from source
+    fn extract_definitions(source: &str, module: &PyModule) {
+        for line in source.lines() {
+            let trimmed = line.trim();
+            
+            if line.starts_with("def ") {
+                if let Some(name) = trimmed.strip_prefix("def ") {
+                    let name = name.split('(').next().unwrap_or("").trim();
+                    if !name.is_empty() {
+                        module.set_attr(name, PyValue::Str(Arc::from(format!("<function {}>", name))));
+                    }
+                }
+            }
+            else if line.starts_with("class ") {
+                if let Some(name) = trimmed.strip_prefix("class ") {
+                    let name = name.split(['(', ':']).next().unwrap_or("").trim();
+                    if !name.is_empty() {
+                        module.set_attr(name, PyValue::Str(Arc::from(format!("<class {}>", name))));
+                    }
+                }
+            }
+            else if !line.starts_with(' ') && !line.starts_with('\t') && !line.starts_with('#') {
+                if let Some(eq_pos) = line.find('=') {
+                    let before_eq = &line[..eq_pos];
+                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^']) {
+                        let name = before_eq.trim();
+                        if !name.is_empty()
+                            && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+                            && !name.starts_with(char::is_numeric)
+                        {
+                            let value = line[eq_pos + 1..].trim();
+                            if let Some(v) = Self::parse_simple_value(value) {
+                                module.set_attr(name, v);
+                            } else {
+                                module.set_attr(name, PyValue::Str(Arc::from(value)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Parse simple Python values
+    fn parse_simple_value(value: &str) -> Option<PyValue> {
+        let value = value.trim();
+        
+        if value == "None" { return Some(PyValue::None); }
+        if value == "True" { return Some(PyValue::Bool(true)); }
+        if value == "False" { return Some(PyValue::Bool(false)); }
+        if let Ok(i) = value.parse::<i64>() { return Some(PyValue::Int(i)); }
+        if let Ok(f) = value.parse::<f64>() { return Some(PyValue::Float(f)); }
+        if (value.starts_with('\'') && value.ends_with('\''))
+            || (value.starts_with('"') && value.ends_with('"'))
+        {
+            return Some(PyValue::Str(Arc::from(&value[1..value.len() - 1])));
+        }
+        None
     }
 
     /// Execute a simple expression (for REPL)

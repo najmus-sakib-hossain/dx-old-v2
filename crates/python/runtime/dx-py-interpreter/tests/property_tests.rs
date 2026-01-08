@@ -2579,3 +2579,345 @@ mod checkpoint_class_tests {
         }
     }
 }
+
+
+/// Property tests for module import caching (IMPORT_NAME opcode)
+/// Feature: dx-py-vm-integration, Property 4: Module Import Caching
+/// Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6
+mod module_import_caching_tests {
+    use super::*;
+    use dx_py_interpreter::VirtualMachine;
+    use dx_py_core::PyDict;
+    use dx_py_core::pyfunction::PyBuiltinFunction;
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    /// Generate arbitrary module names from a set of built-in modules
+    fn arb_builtin_module_name() -> impl Strategy<Value = String> {
+        prop_oneof![
+            Just("sys".to_string()),
+            Just("os".to_string()),
+            Just("math".to_string()),
+            Just("builtins".to_string()),
+            Just("io".to_string()),
+            Just("json".to_string()),
+            Just("re".to_string()),
+            Just("collections".to_string()),
+            Just("itertools".to_string()),
+            Just("functools".to_string()),
+            Just("typing".to_string()),
+            Just("pathlib".to_string()),
+            Just("datetime".to_string()),
+            Just("time".to_string()),
+            Just("random".to_string()),
+            Just("string".to_string()),
+        ]
+    }
+
+    /// Generate arbitrary number of import attempts (2-10)
+    fn arb_import_count() -> impl Strategy<Value = usize> {
+        2usize..11usize
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: dx-py-vm-integration, Property 4: Module Import Caching
+        /// Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6
+        ///
+        /// For any module that is imported multiple times, the second and subsequent
+        /// imports SHALL return the exact same module object (identity, not just equality).
+        #[test]
+        fn module_import_caching_returns_same_object(
+            module_name in arb_builtin_module_name(),
+            import_count in arb_import_count(),
+        ) {
+            let vm = VirtualMachine::new();
+            
+            // Import the module multiple times
+            let mut modules: Vec<Arc<dx_py_core::PyModule>> = Vec::with_capacity(import_count);
+            
+            for _ in 0..import_count {
+                let result = vm.import_module(&module_name);
+                prop_assert!(result.is_ok(), "Import of '{}' should succeed", module_name);
+                modules.push(result.unwrap());
+            }
+            
+            // Verify all imports return the exact same Arc (pointer equality)
+            let first_module = &modules[0];
+            for (i, module) in modules.iter().enumerate().skip(1) {
+                prop_assert!(
+                    Arc::ptr_eq(first_module, module),
+                    "Import {} of '{}' should return the same module object as import 0 (identity check)",
+                    i, module_name
+                );
+            }
+        }
+
+        /// For any module, importing it should populate the module cache.
+        #[test]
+        fn module_import_populates_cache(module_name in arb_builtin_module_name()) {
+            let vm = VirtualMachine::new();
+            
+            // Initially, module should not be in cache
+            let cached_before = vm.get_module(&module_name);
+            prop_assert!(cached_before.is_none(), "Module '{}' should not be cached before import", module_name);
+            
+            // Import the module
+            let imported = vm.import_module(&module_name);
+            prop_assert!(imported.is_ok(), "Import of '{}' should succeed", module_name);
+            let imported_module = imported.unwrap();
+            
+            // Now module should be in cache
+            let cached_after = vm.get_module(&module_name);
+            prop_assert!(cached_after.is_some(), "Module '{}' should be cached after import", module_name);
+            
+            // Cached module should be the same as imported module
+            let cached_module = cached_after.unwrap();
+            prop_assert!(
+                Arc::ptr_eq(&imported_module, &cached_module),
+                "Cached module should be identical to imported module"
+            );
+        }
+
+        /// For any module, the module name attribute should match the import name.
+        #[test]
+        fn module_has_correct_name_attribute(module_name in arb_builtin_module_name()) {
+            let vm = VirtualMachine::new();
+            
+            let result = vm.import_module(&module_name);
+            prop_assert!(result.is_ok(), "Import of '{}' should succeed", module_name);
+            let module = result.unwrap();
+            
+            // Check __name__ attribute using get() which returns Option<Ref>
+            let name_attr = module.dict.get("__name__");
+            prop_assert!(name_attr.is_some(), "Module should have __name__ attribute");
+            
+            if let Some(ref_val) = name_attr {
+                if let PyValue::Str(name) = ref_val.value() {
+                    prop_assert_eq!(
+                        name.as_ref(), module_name.as_str(),
+                        "Module __name__ should match import name"
+                    );
+                } else {
+                    prop_assert!(false, "Module __name__ should be a string");
+                }
+            }
+        }
+    }
+
+    /// Test that removing a module from cache allows re-import with new object
+    #[test]
+    fn test_module_cache_removal_allows_reimport() {
+        let vm = VirtualMachine::new();
+        
+        // Import a module
+        let first_import = vm.import_module("math").expect("First import should succeed");
+        
+        // Remove from cache
+        let removed = vm.remove_module("math");
+        assert!(removed.is_some(), "Module should be removed from cache");
+        assert!(Arc::ptr_eq(&first_import, &removed.unwrap()), "Removed module should be the same");
+        
+        // Re-import should create a new module object
+        let second_import = vm.import_module("math").expect("Second import should succeed");
+        
+        // The new import should be a different object (not pointer-equal)
+        assert!(!Arc::ptr_eq(&first_import, &second_import), 
+            "After cache removal, re-import should create new module object");
+    }
+
+    /// Test that add_module correctly adds to cache
+    #[test]
+    fn test_add_module_to_cache() {
+        let vm = VirtualMachine::new();
+        
+        // Create a custom module
+        let custom_module = Arc::new(dx_py_core::PyModule::new("custom_test"));
+        
+        // Add to cache
+        vm.add_module("custom_test", Arc::clone(&custom_module));
+        
+        // Verify it's in cache
+        let cached = vm.get_module("custom_test");
+        assert!(cached.is_some(), "Custom module should be in cache");
+        assert!(Arc::ptr_eq(&custom_module, &cached.unwrap()), 
+            "Cached module should be the same as added module");
+    }
+
+    /// Test IMPORT_NAME opcode via bytecode execution
+    #[test]
+    fn test_import_name_opcode() {
+        use dx_py_core::pyframe::PyFrame;
+        use dashmap::DashMap;
+        use std::path::PathBuf;
+        
+        // Create a VM with module cache
+        let modules: Arc<DashMap<String, Arc<dx_py_core::PyModule>>> = Arc::new(DashMap::new());
+        let sys_path: Arc<Vec<PathBuf>> = Arc::new(vec![]);
+        
+        // Bytecode: LOAD_CONST 0 (level=0), LOAD_CONST 1 (fromlist=None), IMPORT_NAME 0 ("math"), RETURN
+        let bytecode = vec![
+            Opcode::LoadConst as u8, 0, 0,    // Load level (0)
+            Opcode::LoadConst as u8, 1, 0,    // Load fromlist (None)
+            Opcode::ImportName as u8, 0, 0,   // Import "math"
+            Opcode::Return as u8,             // Return module
+        ];
+
+        let constants = vec![
+            PyValue::Int(0),    // level
+            PyValue::None,      // fromlist
+        ];
+        let names = vec!["math".to_string()];
+
+        let func = create_test_function("main", 0, 0);
+        let mut frame = PyFrame::new(func, None);
+
+        let builtins: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
+        let dispatcher = Dispatcher::with_modules(
+            bytecode, 
+            constants, 
+            names, 
+            Arc::new(PyDict::new()),  // globals
+            builtins,                  // builtins
+            Arc::clone(&modules),
+            Arc::clone(&sys_path),
+        );
+        let result = dispatcher.execute(&mut frame);
+
+        match result {
+            Ok(PyValue::Module(module)) => {
+                assert_eq!(module.name.as_ref(), "math", "Should import math module");
+                // Verify module is cached
+                assert!(modules.contains_key("math"), "Module should be cached after import");
+            }
+            Ok(other) => {
+                panic!("Expected Module, got {:?}", other);
+            }
+            Err(e) => {
+                panic!("IMPORT_NAME failed: {}", e);
+            }
+        }
+    }
+
+    /// Test IMPORT_FROM opcode via bytecode execution
+    #[test]
+    fn test_import_from_opcode() {
+        use dx_py_core::pyframe::PyFrame;
+        use dashmap::DashMap;
+        use std::path::PathBuf;
+        
+        // Create a VM with module cache
+        let modules: Arc<DashMap<String, Arc<dx_py_core::PyModule>>> = Arc::new(DashMap::new());
+        let sys_path: Arc<Vec<PathBuf>> = Arc::new(vec![]);
+        
+        // Bytecode: LOAD_CONST 0 (level=0), LOAD_CONST 1 (fromlist), IMPORT_NAME 0 ("math"), 
+        //           IMPORT_FROM 1 ("pi"), RETURN
+        let bytecode = vec![
+            Opcode::LoadConst as u8, 0, 0,    // Load level (0)
+            Opcode::LoadConst as u8, 1, 0,    // Load fromlist (("pi",))
+            Opcode::ImportName as u8, 0, 0,   // Import "math"
+            Opcode::ImportFrom as u8, 1, 0,   // Import "pi" from math
+            Opcode::Return as u8,             // Return pi value
+        ];
+
+        let constants = vec![
+            PyValue::Int(0),    // level
+            PyValue::Tuple(Arc::new(dx_py_core::PyTuple::from_values(vec![
+                PyValue::Str(Arc::from("pi"))
+            ]))),  // fromlist
+        ];
+        let names = vec!["math".to_string(), "pi".to_string()];
+
+        let func = create_test_function("main", 0, 0);
+        let mut frame = PyFrame::new(func, None);
+
+        let builtins: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
+        let dispatcher = Dispatcher::with_modules(
+            bytecode, 
+            constants, 
+            names, 
+            Arc::new(PyDict::new()),  // globals
+            builtins,                  // builtins
+            Arc::clone(&modules),
+            Arc::clone(&sys_path),
+        );
+        let result = dispatcher.execute(&mut frame);
+
+        match result {
+            Ok(PyValue::Float(pi)) => {
+                // Verify pi is approximately correct
+                assert!((pi - std::f64::consts::PI).abs() < 1e-10, 
+                    "Should import pi from math module, got {}", pi);
+            }
+            Ok(other) => {
+                panic!("Expected Float (pi), got {:?}", other);
+            }
+            Err(e) => {
+                panic!("IMPORT_FROM failed: {}", e);
+            }
+        }
+    }
+
+    /// Test that multiple imports via bytecode return the same cached module
+    #[test]
+    fn test_multiple_imports_via_bytecode_use_cache() {
+        use dx_py_core::pyframe::PyFrame;
+        use dashmap::DashMap;
+        use std::path::PathBuf;
+        
+        // Shared module cache
+        let modules: Arc<DashMap<String, Arc<dx_py_core::PyModule>>> = Arc::new(DashMap::new());
+        let sys_path: Arc<Vec<PathBuf>> = Arc::new(vec![]);
+        
+        // First import
+        let bytecode1 = vec![
+            Opcode::LoadConst as u8, 0, 0,
+            Opcode::LoadConst as u8, 1, 0,
+            Opcode::ImportName as u8, 0, 0,
+            Opcode::Return as u8,
+        ];
+
+        let constants = vec![PyValue::Int(0), PyValue::None];
+        let names = vec!["sys".to_string()];
+
+        let func1 = create_test_function("main1", 0, 0);
+        let mut frame1 = PyFrame::new(func1, None);
+
+        let builtins1: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
+        let dispatcher1 = Dispatcher::with_modules(
+            bytecode1.clone(), 
+            constants.clone(), 
+            names.clone(), 
+            Arc::new(PyDict::new()),
+            builtins1,
+            Arc::clone(&modules),
+            Arc::clone(&sys_path),
+        );
+        let result1 = dispatcher1.execute(&mut frame1).expect("First import should succeed");
+        
+        // Second import (using same cache)
+        let func2 = create_test_function("main2", 0, 0);
+        let mut frame2 = PyFrame::new(func2, None);
+
+        let builtins2: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
+        let dispatcher2 = Dispatcher::with_modules(
+            bytecode1, 
+            constants, 
+            names, 
+            Arc::new(PyDict::new()),
+            builtins2,
+            Arc::clone(&modules),
+            Arc::clone(&sys_path),
+        );
+        let result2 = dispatcher2.execute(&mut frame2).expect("Second import should succeed");
+
+        // Both should be the same module object
+        if let (PyValue::Module(m1), PyValue::Module(m2)) = (result1, result2) {
+            assert!(Arc::ptr_eq(&m1, &m2), 
+                "Multiple imports should return the same cached module object");
+        } else {
+            panic!("Expected Module results from both imports");
+        }
+    }
+}

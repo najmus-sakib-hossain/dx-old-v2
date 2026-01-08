@@ -126,20 +126,20 @@ This implementation plan wires together the existing DX-Py components into a ful
   - Ensure all tests pass, ask the user if questions arise.
 
 - [-] 11. Implement module import system
-  - [-] 11.1 Add IMPORT_NAME handler
+  - [x] 11.1 Add IMPORT_NAME handler
     - Look up module name from names table
     - Use import system to locate and load module
     - Push module onto stack
     - _Requirements: 4.1, 4.2_
-  - [ ] 11.2 Add IMPORT_FROM handler
+  - [x] 11.2 Add IMPORT_FROM handler
     - Get attribute from module on stack
     - Push attribute value onto stack
     - _Requirements: 4.4_
-  - [ ] 11.3 Implement module caching
+  - [x] 11.3 Implement module caching
     - Store loaded modules in VM.modules
     - Return cached module on subsequent imports
     - _Requirements: 4.3_
-  - [ ] 11.4 Write property test for module caching
+  - [x] 11.4 Write property test for module caching
     - **Property 4: Module Import Caching**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6**
 

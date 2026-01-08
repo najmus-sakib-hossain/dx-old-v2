@@ -19,7 +19,7 @@ use console::style;
 use serde::Serialize;
 use std::path::PathBuf;
 
-use super::icon::OutputFormat;
+use crate::output::OutputFormat;
 
 /// Generator subcommands
 #[derive(Subcommand, Debug)]

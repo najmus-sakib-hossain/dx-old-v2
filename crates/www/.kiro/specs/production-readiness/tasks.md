@@ -2,401 +2,265 @@
 
 ## Overview
 
-This implementation plan transforms dx-www from a prototype into a production-ready web framework. The plan is organized into phases: infrastructure setup, core implementation completion, testing infrastructure, and documentation. Each task builds incrementally on previous work.
+This implementation plan transforms the dx-www codebase from a well-architected v0.1.0 into a production-ready framework. Tasks are organized by priority: critical path TODOs first, then test coverage, then documentation.
 
 ## Tasks
 
-- [x] 1. Set up workspace configuration and CI/CD infrastructure
-  - [x] 1.1 Configure Cargo workspace with shared dependencies
-    - Update root Cargo.toml with workspace members, shared package metadata, and workspace dependencies
-    - Define version = "0.1.0", edition = "2024", license = "MIT OR Apache-2.0"
-    - Add workspace.dependencies for serde, tokio, anyhow, thiserror, blake3, proptest
-    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
-
-  - [x] 1.2 Create CI workflow for formatting, linting, and testing
-    - Create .github/workflows/ci.yml with fmt, clippy, test, and build jobs
-    - Configure matrix builds for ubuntu-latest, macos-latest, windows-latest
-    - Add cargo-llvm-cov for coverage reporting
-    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.6, 5.7_
-
-  - [x] 1.3 Create release workflow for crates.io publishing
-    - Create .github/workflows/release.yml triggered on version tags
-    - Configure cargo publish with proper ordering for workspace dependencies
-    - _Requirements: 5.5, 10.5_
-
-- [x] 2. Checkpoint - Verify CI pipeline works
-  - Ensure all tests pass, ask the user if questions arise.
-
-- [x] 3. Implement core parser with OXC
-  - [x] 3.1 Add OXC dependencies and parser module structure
-    - Add oxc_allocator, oxc_parser, oxc_ast to core/Cargo.toml
-    - Create parser trait and OxcParser implementation skeleton
-    - _Requirements: 1.1_
-
-  - [x] 3.2 Implement TSX/JSX parsing with OXC
-    - Implement parse() method using OXC allocator and parser
-    - Extract component names, props, children, and expressions from JSX
-    - Preserve TypeScript type annotations
-    - _Requirements: 1.1, 1.2, 1.3_
-
-  - [x] 3.3 Implement import resolution
-    - Parse import declarations and resolve relative/absolute paths
-    - Build module dependency graph
-    - _Requirements: 1.4_
-
-  - [x] 3.4 Implement error reporting with source locations
-    - Convert OXC diagnostics to DxError with file, line, column
-    - Provide descriptive error messages
-    - _Requirements: 1.5_
-
-  - [x] 3.5 Write property test for parser round-trip
-    - **Property 1: Parser Round-Trip Consistency**
-    - Generate valid TSX source, parse, print, parse again, verify AST equivalence
-    - **Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.6**
-
-  - [x] 3.6 Write property test for parser error locations
-    - **Property 2: Parser Error Location Accuracy**
-    - Generate invalid TSX, verify error contains valid line/column within bounds
-    - **Validates: Requirements 1.5**
-
-- [x] 4. Implement tree shaking
-  - [x] 4.1 Create usage graph data structure
-    - Implement UsageGraph with symbols, edges, and entry_points
-    - Add methods for adding symbols and references
+- [ ] 1. Implement JSX Splitter Properly
+  - [ ] 1.1 Replace dummy template generation with actual JSX parsing
+    - Parse JSX AST to extract static HTML structure
+    - Identify dynamic expression boundaries
+    - Generate Template structs with proper slot markers
+    - _Requirements: 2.1, 2.4_
+  - [ ] 1.2 Implement conditional rendering detection
+    - Detect && expressions in JSX
+    - Detect ternary expressions in JSX
+    - Generate conditional binding entries with appropriate flags
+    - _Requirements: 2.2_
+  - [ ] 1.3 Implement list rendering detection
+    - Detect .map() calls in JSX expressions
+    - Generate iteration binding entries
+    - Track key expressions for reconciliation
     - _Requirements: 2.3_
-
-  - [x] 4.2 Implement reachability analysis
-    - Implement mark_reachable() using BFS/DFS from entry points
-    - Track transitive closure of symbol references
-    - _Requirements: 2.3_
-
-  - [x] 4.3 Implement dead code elimination
-    - Implement shake() to remove unreachable symbols from modules
-    - Remove unused imports and exports
-    - _Requirements: 2.1, 2.2_
-
-  - [x] 4.4 Implement statistics reporting
-    - Track symbols_removed, bytes_saved, modules_affected
-    - Return TreeShakeStats from shake operation
-    - _Requirements: 2.4_
-
-  - [x] 4.5 Write property test for reachability preservation
-    - **Property 3: Tree Shaking Reachability Preservation**
-    - Generate module graphs, verify all reachable symbols preserved
-    - **Validates: Requirements 2.1, 2.2, 2.3, 2.5**
-
-  - [x] 4.6 Write property test for statistics accuracy
-    - **Property 4: Tree Shaking Statistics Accuracy**
-    - Verify reported stats match actual input/output difference
+  - [ ] 1.4 Write property test for splitter no dummy templates
+    - **Property 12: Splitter No Dummy Templates**
     - **Validates: Requirements 2.4**
+  - [ ] 1.5 Write property test for conditional binding generation
+    - **Property 13: Splitter Conditional Binding Generation**
+    - **Validates: Requirements 2.2**
+  - [ ] 1.6 Write property test for iteration binding generation
+    - **Property 14: Splitter Iteration Binding Generation**
+    - **Validates: Requirements 2.3**
 
-- [x] 5. Checkpoint - Verify parser and tree shaking
-  - Ensure all tests pass, ask the user if questions arise.
-
-- [x] 6. Complete delta patching implementation
-  - [x] 6.1 Review and verify existing delta implementation
-    - Audit binary/src/delta.rs for correctness
-    - Verify block-based hashing with BLAKE3
-    - _Requirements: 3.1, 3.2_
-
-  - [x] 6.2 Add corruption detection
-    - Implement base hash verification on apply
-    - Return DeltaError::HashMismatch on corruption
-    - _Requirements: 3.3_
-
-  - [x] 6.3 Write property test for delta round-trip
-    - **Property 5: Delta Patch Round-Trip**
-    - Generate random base/target pairs, verify apply(base, generate(base, target)) == target
-    - **Validates: Requirements 3.2, 3.4**
-
-  - [x] 6.4 Write property test for delta efficiency
-    - **Property 6: Delta Patch Efficiency**
-    - Generate similar byte sequences, verify patch smaller than target
-    - **Validates: Requirements 3.1, 3.5**
-
-  - [x] 6.5 Write property test for corruption detection
-    - **Property 7: Delta Corruption Detection**
-    - Generate valid patches, corrupt bytes, verify error returned
-    - **Validates: Requirements 3.3**
-
-- [x] 7. Complete reactor I/O implementation
-  - [x] 7.1 Define IoDriver trait and common types
-    - Create IoDriver trait with submit(), poll(), wake()
-    - Define IoOp, IoHandle, IoCompletion types
-    - _Requirements: 4.5, 4.6, 4.7_
-
-  - [x] 7.2 Implement epoll driver for Linux
-    - Implement EpollDriver using libc epoll_create, epoll_ctl, epoll_wait
-    - Handle EPOLLIN, EPOLLOUT, EPOLLERR events
-    - _Requirements: 4.2_
-
-  - [x] 7.3 Implement kqueue driver for macOS/BSD
-    - Implement KqueueDriver using libc kqueue, kevent
-    - Handle EVFILT_READ, EVFILT_WRITE filters
+- [ ] 2. Implement Morph Binding Types
+  - [ ] 2.1 Implement ClassToggle binding type
+    - Add ClassToggle case to patch() method in morph/src/lib.rs
+    - Generate RenderOp with correct opcode for class toggle
+    - Handle both add and remove class operations
     - _Requirements: 4.3_
-
-  - [x] 7.4 Implement IOCP driver for Windows
-    - Implement IocpDriver using windows-sys CreateIoCompletionPort, GetQueuedCompletionStatus
-    - Handle overlapped I/O completions
+  - [ ] 2.2 Implement Style binding type
+    - Add Style case to patch() method in morph/src/lib.rs
+    - Generate RenderOp with correct opcode for style update
+    - Support arbitrary CSS property names
     - _Requirements: 4.4_
+  - [ ] 2.3 Write property test for morph dirty bit processing
+    - **Property 6: Morph Dirty Bit Processing**
+    - **Validates: Requirements 4.5**
+  - [ ] 2.4 Write property test for binding type coverage
+    - **Property 7: Morph Binding Type Coverage**
+    - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
 
-  - [x] 7.5 Implement io_uring driver for Linux 5.1+
-    - Implement IoUringDriver using io-uring crate
-    - Feature-gate behind "io_uring" feature
-    - _Requirements: 4.1_
+- [ ] 3. Implement Binary Validation
+  - [ ] 3.1 Add CRC32 checksum to HTIP format
+    - Add crc32fast dependency to binary/Cargo.toml
+    - Compute CRC32 over payload during serialization
+    - Store checksum in header (4 bytes after existing fields)
+    - _Requirements: 5.4_
+  - [ ] 3.2 Implement CRC32 validation in deserializer
+    - Read checksum from header
+    - Compute CRC32 over received payload
+    - Return ChecksumMismatch error if mismatch
+    - _Requirements: 5.4, 5.5_
+  - [ ] 3.3 Write property test for checksum validation
+    - **Property 11: Binary Validation Checksum**
+    - **Validates: Requirements 5.4**
+  - [ ] 3.4 Write property tests for other validation steps
+    - **Property 8: Binary Validation Magic Bytes**
+    - **Property 9: Binary Validation Version**
+    - **Property 10: Binary Validation Signature**
+    - **Validates: Requirements 5.1, 5.2, 5.3**
 
-  - [x] 7.6 Implement reactor ignite() with worker threads
-    - Spawn worker threads based on CPU count
-    - Distribute I/O operations across workers
-    - _Requirements: 4.5_
-
-  - [x] 7.7 Write property test for callback invocation
-    - **Property 8: Reactor I/O Callback Invocation**
-    - Submit operations, verify exactly one callback per completion
-    - **Validates: Requirements 4.6, 4.7**
-
-- [x] 8. Checkpoint - Verify delta and reactor
+- [ ] 4. Checkpoint - Core Implementation Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 9. Complete client runtime
-  - [x] 9.1 Create JavaScript host function implementations
-    - Create client/js/dx-client-host.js with DxClientHost class
-    - Implement template operations: host_clone_template, host_cache_template
-    - _Requirements: 8.1_
+- [ ] 5. Implement Delta Patch Completeness
+  - [ ] 5.1 Add size comparison to delta generator
+    - Compare generated patch size to target size
+    - Return full target if patch would be larger
+    - Add header overhead constant to comparison
+    - _Requirements: 3.4_
+  - [ ] 5.2 Implement patch chunk handling in WASM client
+    - Add OP_PATCH opcode handling in client/src/lib.rs
+    - Parse patch header and operations
+    - Apply copy and insert operations to base
+    - _Requirements: 3.5_
+  - [ ] 5.3 Write property test for delta round-trip
+    - **Property 4: Delta Patch Round-Trip**
+    - **Validates: Requirements 3.2, 3.3**
+  - [ ] 5.4 Write property test for delta size bound
+    - **Property 5: Delta Patch Size Bound**
+    - **Validates: Requirements 3.1, 3.4**
 
-  - [x] 9.2 Implement DOM manipulation host functions
-    - Implement host_append, host_remove, host_set_text, host_set_attr, host_toggle_class
-    - Maintain node ID to DOM element mapping
-    - _Requirements: 8.2_
+- [ ] 6. Implement Storage Statistics
+  - [ ] 6.1 Implement IndexedDB size calculation
+    - Query IndexedDB for all databases
+    - Sum sizes of all object stores
+    - Return size in bytes
+    - _Requirements: 6.1_
+  - [ ] 6.2 Implement Cache API size calculation
+    - Query Cache API for all caches
+    - Sum sizes of all cached responses
+    - Return size in bytes
+    - _Requirements: 6.2_
+  - [ ] 6.3 Implement entry counting
+    - Count entries across IndexedDB and Cache API
+    - Return total count
+    - _Requirements: 6.3_
+  - [ ] 6.4 Write unit tests for storage stats
+    - Test with mock storage
+    - Verify accuracy within 5% tolerance
+    - _Requirements: 6.4_
 
-  - [x] 9.3 Implement event handling host functions
-    - Implement host_listen to register DOM event listeners
-    - Dispatch events to WASM handlers via handler ID
-    - _Requirements: 8.3_
-
-  - [x] 9.4 Implement HTIP stream parser in client
-    - Parse HTIP header and validate magic/version
-    - Process template definitions and instructions
-    - _Requirements: 8.2_
-
-  - [x] 9.5 Implement dirty bit tracking for incremental updates
-    - Track which nodes depend on which state
-    - Update only affected nodes on state change
-    - _Requirements: 8.4_
-
-  - [x] 9.6 Create JavaScript loader/bootstrap script
-    - Create client/js/dx-loader.js for WASM initialization
-    - Handle fetch, compile, instantiate with host imports
-    - _Requirements: 8.5_
-
-  - [x] 9.7 Write property test for HTIP rendering
-    - **Property 9: Client HTIP Rendering Correctness**
-    - Generate valid HTIP streams, verify DOM matches expected structure
-    - **Validates: Requirements 8.2, 8.6**
-
-  - [x] 9.8 Write property test for event dispatch
-    - **Property 10: Client Event Dispatch**
-    - Register handlers, fire events, verify handler called exactly once
-    - **Validates: Requirements 8.3**
-
-  - [x] 9.9 Write property test for incremental updates
-    - **Property 11: Client Incremental Updates**
-    - Change state, verify only dependent nodes updated
-    - **Validates: Requirements 8.4**
-
-- [x] 10. Checkpoint - Verify client runtime
+- [ ] 7. Checkpoint - Feature Implementation Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 11. Eliminate unsafe unwrap calls
-  - [x] 11.1 Audit and fix unwraps in core crate
-    - Replace .unwrap() with ? or .ok_or() in non-test code
-    - Use .expect("reason") only for true invariants
-    - _Requirements: 7.1, 7.2, 7.4, 7.5_
+- [ ] 8. Parser Property Tests
+  - [ ] 8.1 Write property test for parser round-trip
+    - **Property 1: Parser Round-Trip Consistency**
+    - Generate valid TSX, parse, print, parse, compare
+    - **Validates: Requirements 1.5**
+  - [ ] 8.2 Write property test for error location accuracy
+    - **Property 2: Parser Error Location Accuracy**
+    - Generate invalid TSX, verify error locations in bounds
+    - **Validates: Requirements 1.3**
+  - [ ] 8.3 Write property test for banned keyword detection
+    - **Property 3: Parser Banned Keyword Detection**
+    - Generate TSX with banned keywords, verify rejection
+    - **Validates: Requirements 1.4**
 
-  - [x] 11.2 Audit and fix unwraps in binary crate
-    - Replace .unwrap() with proper error handling
-    - _Requirements: 7.1, 7.2, 7.4_
+- [ ] 9. Server Integration Tests
+  - [ ] 9.1 Add health check endpoint test
+    - Start test server
+    - GET /health
+    - Verify 200 OK response
+    - _Requirements: 7.1_
+  - [ ] 9.2 Add binary streaming test
+    - Load test artifacts
+    - GET /stream/:app_id
+    - Verify binary response with correct content-type
+    - _Requirements: 7.2_
+  - [ ] 9.3 Add SSR bot detection test
+    - GET / with bot user-agent
+    - Verify HTML response with rendered content
+    - _Requirements: 7.3_
+  - [ ] 9.4 Add delta patch serving test
+    - Request with If-None-Match header
+    - Verify delta patch response
+    - _Requirements: 7.4_
+  - [ ] 9.5 Add error handling tests
+    - Request non-existent resource
+    - Verify 404 response
+    - _Requirements: 7.5_
 
-  - [x] 11.3 Audit and fix unwraps in server crate
-    - Replace .unwrap() with ? or .expect() for invariants
-    - Handle mutex lock failures with try_lock or error propagation
-    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
-
-  - [x] 11.4 Audit and fix unwraps in reactor crate
-    - Replace .unwrap() with proper error handling
-    - _Requirements: 7.1, 7.2, 7.4_
-
-- [x] 12. Complete A11y AST analysis
-  - [x] 12.1 Refactor A11y analyzer to use parsed AST
-    - Replace string pattern matching with AST traversal
-    - Accept ParsedModule as input instead of raw source
-    - _Requirements: 11.1_
-
-  - [x] 12.2 Implement missing alt attribute detection
-    - Traverse JSX elements, find img without alt
-    - Report file, line, column, suggested fix
-    - _Requirements: 11.2, 11.6_
-
-  - [x] 12.3 Implement missing label detection
-    - Find form inputs without associated labels
-    - Check for aria-label, aria-labelledby, or label element
-    - _Requirements: 11.3, 11.6_
-
-  - [x] 12.4 Implement invalid ARIA detection
-    - Validate ARIA attributes against WAI-ARIA spec
-    - Detect invalid roles, states, and properties
-    - _Requirements: 11.4, 11.6_
-
-  - [x] 12.5 Implement heading level skip detection
-    - Track heading levels in document order
-    - Report skips (e.g., h1 to h3)
-    - _Requirements: 11.5, 11.6_
-
-  - [x] 12.6 Write property test for A11y rule detection
-    - **Property 12: A11y Rule Detection**
-    - Generate JSX with known violations, verify all detected
-    - **Validates: Requirements 11.2, 11.3, 11.4, 11.5**
-
-  - [x] 12.7 Write property test for error report completeness
-    - **Property 13: A11y Error Report Completeness**
-    - Verify reports contain file, line, column, rule, fix
-    - **Validates: Requirements 11.6**
-
-- [x] 13. Checkpoint - Verify unwrap elimination and A11y
+- [ ] 10. Checkpoint - Test Coverage Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 14. Add benchmark suite
-  - [x] 14.1 Set up criterion benchmark infrastructure
-    - Add criterion to workspace dev-dependencies
-    - Create benches/ directory structure
-    - _Requirements: 9.6_
-
-  - [x] 14.2 Implement HTIP serialization benchmarks
-    - Benchmark template serialization throughput (bytes/second)
-    - _Requirements: 9.1_
-
-  - [x] 14.3 Implement HTIP deserialization benchmarks
-    - Benchmark template deserialization throughput (bytes/second)
-    - _Requirements: 9.2_
-
-  - [x] 14.4 Implement SSR inflation benchmarks
-    - Benchmark server-side rendering (pages/second)
+- [ ] 11. API Documentation
+  - [ ] 11.1 Add rustdoc to core crate public API
+    - Document all public types in core/src/lib.rs
+    - Add examples to key functions
+    - _Requirements: 9.1, 9.2_
+  - [ ] 11.2 Add rustdoc to binary crate public API
+    - Document HtipWriter, HtipStream, delta functions
+    - Add usage examples
+    - _Requirements: 9.1, 9.2_
+  - [ ] 11.3 Add rustdoc to server crate public API
+    - Document ServerState, build_router, serve
+    - Add configuration examples
+    - _Requirements: 9.1, 9.2_
+  - [ ] 11.4 Add architecture diagrams to docs/
+    - Create docs/architecture.md with Mermaid diagrams
+    - Document data flow through pipeline
     - _Requirements: 9.3_
-
-  - [x] 14.5 Implement parser benchmarks
-    - Benchmark TSX parsing throughput (lines/second)
+  - [ ] 11.5 Verify documentation builds without warnings
+    - Run cargo doc with RUSTDOCFLAGS=-Dwarnings
+    - Fix any documentation warnings
     - _Requirements: 9.4_
 
-  - [x] 14.6 Implement delta patch benchmarks
-    - Benchmark patch generation and application time
-    - _Requirements: 9.5_
+- [ ] 12. Example Applications
+  - [ ] 12.1 Complete todo-app example
+    - Ensure all components compile
+    - Add missing component files (TodoList, TodoItem, AddTodo, Filter)
+    - Verify example runs with dx dev
+    - _Requirements: 10.1, 10.5_
+  - [ ] 12.2 Complete dashboard example
+    - Add data fetching demonstration
+    - Add chart/visualization component
+    - Document API integration patterns
+    - _Requirements: 10.2, 10.4_
+  - [ ] 12.3 Complete blog example
+    - Add SSR demonstration
+    - Add routing between pages
+    - Document SEO patterns
+    - _Requirements: 10.3, 10.4_
 
-  - [x] 14.7 Create benchmark CI workflow
-    - Create .github/workflows/bench.yml
-    - Compare against baseline, detect regressions
-    - _Requirements: 9.7_
+- [ ] 13. Error Message Improvements
+  - [ ] 13.1 Improve parser error messages
+    - Include file path in all errors
+    - Include line and column numbers
+    - Add suggestion for common mistakes
+    - _Requirements: 11.1, 11.2_
+  - [ ] 13.2 Improve compilation error messages
+    - Add context about what was being compiled
+    - Suggest fixes for common issues
+    - _Requirements: 11.2_
+  - [ ] 13.3 Improve runtime error messages
+    - Include component name in errors
+    - Include stack trace when available
+    - _Requirements: 11.3_
 
-- [x] 15. Implement proper versioning
-  - [x] 15.1 Update all crate versions to 0.1.0
-    - Ensure consistent versioning across workspace
-    - _Requirements: 10.1_
-
-  - [x] 15.2 Create CHANGELOG.md with proper format
-    - Add sections: Added, Changed, Deprecated, Removed, Fixed, Security
-    - Include release dates
-    - _Requirements: 10.2, 10.3_
-
-  - [x] 15.3 Document version bump process
-    - Document when to bump MAJOR, MINOR, PATCH
-    - _Requirements: 10.4, 10.5_
-
-- [x] 16. Add integration tests
-  - [x] 16.1 Create integration test infrastructure
-    - Set up tests/integration/ directory
-    - Create test fixtures for sample TSX applications
-    - _Requirements: 12.5_
-
-  - [x] 16.2 Implement Hello World integration test
-    - Compile minimal TSX through full pipeline
-    - Verify HTIP binary is valid
-    - _Requirements: 12.1, 12.2_
-
-  - [x] 16.3 Implement Counter App integration test
-    - Test state management and event handling
-    - Verify SSR output matches expected HTML
-    - _Requirements: 12.1, 12.3_
-
-  - [x] 16.4 Implement Form Validation integration test
-    - Test form inputs with validation
-    - _Requirements: 12.1, 12.3_
-
-  - [x] 16.5 Implement Routing integration test
-    - Test multi-page navigation
-    - _Requirements: 12.1, 12.3_
-
-  - [x] 16.6 Implement SSR Hydration integration test
-    - Test server render to client hydration
-    - Verify WASM client can render HTIP stream
-    - _Requirements: 12.1, 12.4, 12.6_
-
-- [x] 17. Checkpoint - Verify benchmarks and integration tests
+- [ ] 14. Checkpoint - Documentation Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 18. Create documentation and examples
-  - [x] 18.1 Create getting-started guide
-    - Write installation instructions
-    - Include basic usage examples
-    - _Requirements: 13.1_
-
-  - [x] 18.2 Generate API documentation
-    - Add doc comments to all public types and functions
-    - Ensure cargo doc builds without warnings
-    - _Requirements: 13.2, 13.5_
-
-  - [x] 18.3 Create example: Todo App
-    - Demonstrate forms and state management
-    - _Requirements: 13.3, 13.4_
-
-  - [x] 18.4 Create example: Blog with Routing
-    - Demonstrate routing and SSR
-    - _Requirements: 13.3, 13.4_
-
-  - [x] 18.5 Create example: Dashboard with Auth
-    - Demonstrate authentication and guards
-    - _Requirements: 13.3, 13.4_
-
-  - [x] 18.6 Create CONTRIBUTING.md
-    - Document development setup
-    - Include testing and PR guidelines
-    - _Requirements: 13.6_
-
-- [x] 19. Security audit preparation
-  - [x] 19.1 Document all unsafe code usage
-    - Add safety comments to all unsafe blocks
-    - Document invariants that must be upheld
-    - _Requirements: 14.1, 14.4_
-
-  - [x] 19.2 Add cargo audit to CI
-    - Add cargo-audit check to CI workflow
+- [ ] 15. Security Hardening
+  - [ ] 15.1 Audit unsafe code usage
+    - Review all unsafe blocks in codebase
+    - Verify safety invariants are documented
+    - _Requirements: 14.1_
+  - [ ] 15.2 Verify cargo audit passes
+    - Run cargo audit
+    - Address any vulnerabilities
     - _Requirements: 14.2_
-
-  - [x] 19.3 Add forbid(unsafe_code) to safe crates
+  - [ ] 15.3 Add forbid(unsafe_code) to safe crates
     - Add #![forbid(unsafe_code)] to crates that don't need unsafe
+    - Verify compilation still succeeds
     - _Requirements: 14.3_
+  - [ ] 15.4 Update security documentation
+    - Review docs/SECURITY.md
+    - Ensure threat model is current
+    - Document any new unsafe code
+    - _Requirements: 14.4, 14.5_
 
-  - [x] 19.4 Create security documentation
-    - Document threat model and security assumptions
-    - _Requirements: 14.5_
+- [ ] 16. CI/CD Verification
+  - [ ] 16.1 Verify cross-platform tests
+    - Confirm CI runs on Linux, macOS, Windows
+    - Fix any platform-specific failures
+    - _Requirements: 15.1_
+  - [ ] 16.2 Verify lint checks
+    - Confirm clippy runs with warnings as errors
+    - Confirm cargo fmt check runs
+    - _Requirements: 15.2, 15.3_
+  - [ ] 16.3 Verify documentation check
+    - Confirm cargo doc runs with warnings as errors
+    - _Requirements: 15.4_
+  - [ ] 16.4 Verify security audit
+    - Confirm cargo audit runs in CI
+    - _Requirements: 15.5_
+  - [ ] 16.5 Verify release workflow
+    - Review release workflow configuration
+    - Ensure crates.io publish is configured
+    - _Requirements: 15.6_
 
-- [x] 20. Final checkpoint - Production readiness verification
+- [ ] 17. Final Checkpoint - Production Ready
   - Ensure all tests pass, ask the user if questions arise.
-  - Verify CI pipeline passes on all platforms
-  - Verify all property tests pass with 100+ iterations
+  - Run full CI pipeline locally
+  - Verify all TODOs are resolved
+  - Update CHANGELOG.md with changes
 
 ## Notes
 
-- All tasks including property-based tests are required for comprehensive coverage
+- All tasks are required for production readiness
 - Each task references specific requirements for traceability
 - Checkpoints ensure incremental validation
-- Property tests validate universal correctness properties from the design document
+- Property tests validate universal correctness properties
 - Unit tests validate specific examples and edge cases

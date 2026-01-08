@@ -2,12 +2,14 @@
 
 use crate::opcodes::Opcode;
 use crate::{InterpreterError, InterpreterResult};
+use dashmap::DashMap;
 use dx_py_core::pydict::PyKey;
 use dx_py_core::pyframe::PyFrame;
 use dx_py_core::pyfunction::{ParameterKind, PyBuiltinFunction, PyFunction};
-use dx_py_core::pylist::PyValue;
+use dx_py_core::pylist::{PyModule, PyValue};
 use dx_py_core::PyDict;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Result of dispatching an opcode
@@ -30,6 +32,10 @@ pub struct Dispatcher {
     globals: Arc<PyDict>,
     /// Builtin functions
     builtins: HashMap<String, Arc<PyBuiltinFunction>>,
+    /// Module cache (sys.modules equivalent)
+    modules: Arc<DashMap<String, Arc<PyModule>>>,
+    /// Module search paths (sys.path equivalent)
+    sys_path: Arc<Vec<PathBuf>>,
 }
 
 impl Dispatcher {
@@ -41,6 +47,8 @@ impl Dispatcher {
             names,
             globals: Arc::new(PyDict::new()),
             builtins: HashMap::new(),
+            modules: Arc::new(DashMap::new()),
+            sys_path: Arc::new(Vec::new()),
         }
     }
 
@@ -58,6 +66,29 @@ impl Dispatcher {
             names,
             globals,
             builtins,
+            modules: Arc::new(DashMap::new()),
+            sys_path: Arc::new(Vec::new()),
+        }
+    }
+
+    /// Create a new dispatcher with globals, builtins, and module cache
+    pub fn with_modules(
+        code: Vec<u8>,
+        constants: Vec<PyValue>,
+        names: Vec<String>,
+        globals: Arc<PyDict>,
+        builtins: HashMap<String, Arc<PyBuiltinFunction>>,
+        modules: Arc<DashMap<String, Arc<PyModule>>>,
+        sys_path: Arc<Vec<PathBuf>>,
+    ) -> Self {
+        Self {
+            code,
+            constants,
+            names,
+            globals,
+            builtins,
+            modules,
+            sys_path,
         }
     }
 
@@ -259,7 +290,7 @@ impl Dispatcher {
                                 module.name, name
                             )))?
                     }
-                    PyValue::Dict(dict) => {
+                    PyValue::Dict(_dict) => {
                         // For dict, we support attribute-style access to common methods
                         match name.as_str() {
                             "keys" | "values" | "items" | "get" | "pop" | "update" | "clear" => {
@@ -277,7 +308,7 @@ impl Dispatcher {
                             }
                         }
                     }
-                    PyValue::List(list) => {
+                    PyValue::List(_list) => {
                         // For list, support common methods
                         match name.as_str() {
                             "append" | "extend" | "insert" | "remove" | "pop" | "clear" | 
@@ -295,7 +326,7 @@ impl Dispatcher {
                             }
                         }
                     }
-                    PyValue::Str(s) => {
+                    PyValue::Str(_s) => {
                         // For str, support common methods
                         match name.as_str() {
                             "upper" | "lower" | "strip" | "split" | "join" | "replace" |
@@ -511,7 +542,7 @@ impl Dispatcher {
                 let name = self.names.get(idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", idx))
                 })?;
-                self.globals.delitem(&PyKey::Str(Arc::from(name.as_str())));
+                let _ = self.globals.delitem(&PyKey::Str(Arc::from(name.as_str())));
             }
             Opcode::DeleteAttr | Opcode::DeleteSubscr => {
                 // TODO: Implement delete operations
@@ -1547,6 +1578,112 @@ impl Dispatcher {
                 frame.push(PyValue::Bool(false));
             }
 
+            // Import operations
+            Opcode::ImportName => {
+                let name_idx = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("IMPORT_NAME requires argument".into())
+                })?;
+                
+                let module_name = self.names.get(name_idx).ok_or_else(|| {
+                    InterpreterError::NameError(format!("name index {} out of range", name_idx))
+                })?;
+                
+                // Pop fromlist and level from stack (pushed by compiler)
+                let _fromlist = frame.pop();
+                let _level = frame.pop();
+                
+                // Import the module using the module system
+                let module = self.import_module(module_name)?;
+                frame.push(PyValue::Module(module));
+            }
+            Opcode::ImportFrom => {
+                let name_idx = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("IMPORT_FROM requires argument".into())
+                })?;
+                
+                let attr_name = self.names.get(name_idx).ok_or_else(|| {
+                    InterpreterError::NameError(format!("name index {} out of range", name_idx))
+                })?;
+                
+                // Module is on top of stack (don't pop it - IMPORT_FROM leaves module on stack)
+                let module = frame.peek().clone();
+                
+                if let PyValue::Module(m) = module {
+                    // Get attribute from module's dict
+                    let value = m.dict.get(attr_name)
+                        .map(|v| v.value().clone())
+                        .ok_or_else(|| InterpreterError::ImportError(
+                            format!("cannot import name '{}' from '{}'", attr_name, m.name)
+                        ))?;
+                    frame.push(value);
+                } else {
+                    return Err(InterpreterError::TypeError(
+                        format!("expected module, got {}", module.type_name())
+                    ));
+                }
+            }
+            Opcode::ImportStar => {
+                // Import all public names from module
+                let module = frame.pop();
+                
+                if let PyValue::Module(m) = module {
+                    // Get __all__ if defined, otherwise get all public names
+                    let names_to_import: Vec<String> = if let Some(all) = m.dict.get("__all__") {
+                        match all.value() {
+                            PyValue::List(list) => {
+                                list.to_vec().iter()
+                                    .filter_map(|v| {
+                                        if let PyValue::Str(s) = v {
+                                            Some(s.to_string())
+                                        } else {
+                                            None
+                                        }
+                                    })
+                                    .collect()
+                            }
+                            PyValue::Tuple(tuple) => {
+                                tuple.to_vec().iter()
+                                    .filter_map(|v| {
+                                        if let PyValue::Str(s) = v {
+                                            Some(s.to_string())
+                                        } else {
+                                            None
+                                        }
+                                    })
+                                    .collect()
+                            }
+                            _ => {
+                                // __all__ is not a list/tuple, import all public names
+                                m.dict.iter()
+                                    .map(|r| r.key().clone())
+                                    .filter(|name| !name.starts_with('_'))
+                                    .collect()
+                            }
+                        }
+                    } else {
+                        // No __all__, import all public names (not starting with _)
+                        m.dict.iter()
+                            .map(|r| r.key().clone())
+                            .filter(|name| !name.starts_with('_'))
+                            .collect()
+                    };
+                    
+                    // Import each name into globals
+                    for name in names_to_import {
+                        if let Some(value) = m.dict.get(&name) {
+                            self.globals.setitem(
+                                PyKey::Str(Arc::from(name.as_str())),
+                                value.value().clone()
+                            );
+                        }
+                    }
+                } else {
+                    return Err(InterpreterError::TypeError(
+                        format!("expected module, got {}", module.type_name())
+                    ));
+                }
+            }
+
             // Special opcodes
             Opcode::Resume => {
                 // Resume is used for generators/coroutines - just continue
@@ -2093,7 +2230,7 @@ impl Dispatcher {
         let mut args_iter = args.iter();
         let mut varargs: Vec<PyValue> = Vec::new();
         let mut kwdict: HashMap<String, PyValue> = HashMap::new();
-        let mut positional_count = 0;
+        let mut _positional_count = 0;
 
         // Process parameters
         for (i, param) in func.params.iter().enumerate() {
@@ -2102,7 +2239,7 @@ impl Dispatcher {
                     // Try to get from positional args first
                     if let Some(value) = args_iter.next() {
                         locals[i] = value.clone();
-                        positional_count += 1;
+                        _positional_count += 1;
                     } else if let Some(kw) = kwargs {
                         // Try keyword argument
                         if let Some(value) = kw.get(&param.name) {
@@ -2228,5 +2365,308 @@ impl Dispatcher {
 
         // Return the instance
         Ok(PyValue::Instance(instance))
+    }
+
+    /// Import a module by name
+    /// 
+    /// This implements the module import system with caching.
+    /// Modules are cached in self.modules (equivalent to sys.modules).
+    fn import_module(&self, name: &str) -> InterpreterResult<Arc<PyModule>> {
+        // Check if module is already cached
+        if let Some(module) = self.modules.get(name) {
+            return Ok(Arc::clone(&module));
+        }
+
+        // List of built-in modules that we support
+        let builtin_modules = [
+            "sys", "builtins", "os", "io", "json", "re", "math",
+            "collections", "itertools", "functools", "typing",
+            "pathlib", "datetime", "time", "random", "string",
+        ];
+
+        // Check if it's a built-in module
+        if builtin_modules.contains(&name) {
+            let module = self.create_builtin_module(name)?;
+            let module_arc = Arc::new(module);
+            self.modules.insert(name.to_string(), Arc::clone(&module_arc));
+            return Ok(module_arc);
+        }
+
+        // Try to find the module in sys.path
+        for path in self.sys_path.iter() {
+            // Check for package (directory with __init__.py)
+            let package_dir = path.join(name);
+            let init_py = package_dir.join("__init__.py");
+            if init_py.exists() {
+                let module = self.load_source_module(name, &init_py, true)?;
+                let module_arc = Arc::new(module);
+                self.modules.insert(name.to_string(), Arc::clone(&module_arc));
+                return Ok(module_arc);
+            }
+
+            // Check for source file
+            let py_file = path.join(format!("{}.py", name));
+            if py_file.exists() {
+                let module = self.load_source_module(name, &py_file, false)?;
+                let module_arc = Arc::new(module);
+                self.modules.insert(name.to_string(), Arc::clone(&module_arc));
+                return Ok(module_arc);
+            }
+
+            // Check for DPM binary module
+            let dpm_file = path.join(format!("{}.dpm", name));
+            if dpm_file.exists() {
+                // DPM loading not yet implemented
+                continue;
+            }
+        }
+
+        Err(InterpreterError::ImportError(format!("No module named '{}'", name)))
+    }
+
+    /// Create a built-in module with standard attributes
+    fn create_builtin_module(&self, name: &str) -> InterpreterResult<PyModule> {
+        let mut module = PyModule::new(name);
+        
+        // Set standard module attributes
+        module.dict.insert("__name__".to_string(), PyValue::Str(Arc::from(name)));
+        module.dict.insert("__doc__".to_string(), PyValue::None);
+        module.dict.insert("__package__".to_string(), PyValue::Str(Arc::from("")));
+        module.dict.insert("__loader__".to_string(), PyValue::Str(Arc::from("<built-in>")));
+        module.dict.insert("__spec__".to_string(), PyValue::None);
+        
+        // Add module-specific attributes based on the module name
+        match name {
+            "sys" => {
+                // Add sys module attributes
+                module.dict.insert("version".to_string(), 
+                    PyValue::Str(Arc::from("3.12.0 (dx-py)")));
+                module.dict.insert("platform".to_string(), 
+                    PyValue::Str(Arc::from(std::env::consts::OS)));
+                module.dict.insert("executable".to_string(), 
+                    PyValue::Str(Arc::from(std::env::current_exe()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default())));
+                // sys.path as a list
+                let path_list: Vec<PyValue> = self.sys_path.iter()
+                    .map(|p| PyValue::Str(Arc::from(p.to_string_lossy().as_ref())))
+                    .collect();
+                module.dict.insert("path".to_string(), 
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(path_list))));
+                // sys.modules reference (simplified)
+                module.dict.insert("modules".to_string(), PyValue::Dict(Arc::new(PyDict::new())));
+            }
+            "os" => {
+                // Add os module attributes
+                module.dict.insert("name".to_string(), 
+                    PyValue::Str(Arc::from(if cfg!(windows) { "nt" } else { "posix" })));
+                module.dict.insert("sep".to_string(), 
+                    PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())));
+                module.dict.insert("linesep".to_string(), 
+                    PyValue::Str(Arc::from(if cfg!(windows) { "\r\n" } else { "\n" })));
+                // Add getcwd as a builtin function if available
+                if let Some(cwd) = self.builtins.get("os.getcwd") {
+                    module.dict.insert("getcwd".to_string(), PyValue::Builtin(Arc::clone(cwd)));
+                }
+            }
+            "math" => {
+                // Add math constants
+                module.dict.insert("pi".to_string(), PyValue::Float(std::f64::consts::PI));
+                module.dict.insert("e".to_string(), PyValue::Float(std::f64::consts::E));
+                module.dict.insert("tau".to_string(), PyValue::Float(std::f64::consts::TAU));
+                module.dict.insert("inf".to_string(), PyValue::Float(f64::INFINITY));
+                module.dict.insert("nan".to_string(), PyValue::Float(f64::NAN));
+            }
+            "json" => {
+                // JSON module - functions would be added as builtins
+                // For now, just mark it as available
+            }
+            "collections" => {
+                // Collections module
+            }
+            "typing" => {
+                // Typing module - mostly used for type hints
+            }
+            "pathlib" => {
+                // Pathlib module
+            }
+            _ => {
+                // Other built-in modules get basic attributes only
+            }
+        }
+        
+        module.mark_initialized();
+        Ok(module)
+    }
+
+    /// Load a Python source module from a file
+    fn load_source_module(&self, name: &str, path: &std::path::Path, is_package: bool) -> InterpreterResult<PyModule> {
+        // Read the source file
+        let source = std::fs::read_to_string(path)
+            .map_err(|e| InterpreterError::ImportError(format!("Cannot read '{}': {}", path.display(), e)))?;
+        
+        let mut module = PyModule::new(name)
+            .with_file(path.to_path_buf());
+        
+        // Set package attribute
+        if is_package {
+            module = module.with_package(name);
+            // Set __path__ for packages
+            if let Some(parent) = path.parent() {
+                module.dict.insert("__path__".to_string(), 
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(vec![
+                        PyValue::Str(Arc::from(parent.to_string_lossy().as_ref()))
+                    ]))));
+            }
+        }
+        
+        // Extract module docstring
+        if let Some(doc) = Self::extract_docstring(&source) {
+            module = module.with_doc(doc);
+        }
+        
+        // Extract __all__ if defined
+        if let Some(all_list) = Self::extract_all(&source) {
+            let all_values: Vec<PyValue> = all_list.into_iter()
+                .map(|s| PyValue::Str(Arc::from(s)))
+                .collect();
+            module.dict.insert("__all__".to_string(), 
+                PyValue::List(Arc::new(dx_py_core::PyList::from_values(all_values))));
+        }
+        
+        // Extract simple definitions from source
+        Self::extract_definitions(&source, &module);
+        
+        module.mark_initialized();
+        Ok(module)
+    }
+
+    /// Extract module docstring from source
+    fn extract_docstring(source: &str) -> Option<String> {
+        let trimmed = source.trim_start();
+        
+        // Check for triple-quoted string at start
+        if let Some(rest) = trimmed.strip_prefix("\"\"\"") {
+            if let Some(end) = rest.find("\"\"\"") {
+                return Some(rest[..end].trim().to_string());
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("'''") {
+            if let Some(end) = rest.find("'''") {
+                return Some(rest[..end].trim().to_string());
+            }
+        }
+        
+        None
+    }
+
+    /// Extract __all__ list from source
+    fn extract_all(source: &str) -> Option<Vec<String>> {
+        for line in source.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("__all__") {
+                if let Some(eq_pos) = trimmed.find('=') {
+                    let value = trimmed[eq_pos + 1..].trim();
+                    if value.starts_with('[') && value.ends_with(']') {
+                        let inner = &value[1..value.len() - 1];
+                        let names: Vec<String> = inner
+                            .split(',')
+                            .filter_map(|s| {
+                                let s = s.trim();
+                                if (s.starts_with('\'') && s.ends_with('\''))
+                                    || (s.starts_with('"') && s.ends_with('"'))
+                                {
+                                    Some(s[1..s.len() - 1].to_string())
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
+                        if !names.is_empty() {
+                            return Some(names);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Extract simple definitions from source (functions, classes, constants)
+    fn extract_definitions(source: &str, module: &PyModule) {
+        for line in source.lines() {
+            let trimmed = line.trim();
+            
+            // Function definition at module level (no leading whitespace)
+            if line.starts_with("def ") {
+                if let Some(name) = trimmed.strip_prefix("def ") {
+                    let name = name.split('(').next().unwrap_or("").trim();
+                    if !name.is_empty() {
+                        module.set_attr(name, PyValue::Str(Arc::from(format!("<function {}>", name))));
+                    }
+                }
+            }
+            // Class definition at module level
+            else if line.starts_with("class ") {
+                if let Some(name) = trimmed.strip_prefix("class ") {
+                    let name = name.split(['(', ':']).next().unwrap_or("").trim();
+                    if !name.is_empty() {
+                        module.set_attr(name, PyValue::Str(Arc::from(format!("<class {}>", name))));
+                    }
+                }
+            }
+            // Module-level assignment (simple cases)
+            else if !line.starts_with(' ') && !line.starts_with('\t') && !line.starts_with('#') {
+                if let Some(eq_pos) = line.find('=') {
+                    let before_eq = &line[..eq_pos];
+                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^']) {
+                        let name = before_eq.trim();
+                        if !name.is_empty()
+                            && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+                            && !name.starts_with(char::is_numeric)
+                        {
+                            let value = line[eq_pos + 1..].trim();
+                            if let Some(v) = Self::parse_simple_value(value) {
+                                module.set_attr(name, v);
+                            } else {
+                                module.set_attr(name, PyValue::Str(Arc::from(value)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Parse simple Python values
+    fn parse_simple_value(value: &str) -> Option<PyValue> {
+        let value = value.trim();
+        
+        if value == "None" {
+            return Some(PyValue::None);
+        }
+        if value == "True" {
+            return Some(PyValue::Bool(true));
+        }
+        if value == "False" {
+            return Some(PyValue::Bool(false));
+        }
+        if let Ok(i) = value.parse::<i64>() {
+            return Some(PyValue::Int(i));
+        }
+        if let Ok(f) = value.parse::<f64>() {
+            return Some(PyValue::Float(f));
+        }
+        if (value.starts_with('\'') && value.ends_with('\''))
+            || (value.starts_with('"') && value.ends_with('"'))
+        {
+            return Some(PyValue::Str(Arc::from(&value[1..value.len() - 1])));
+        }
+        if (value.starts_with("'''") && value.ends_with("'''"))
+            || (value.starts_with("\"\"\"") && value.ends_with("\"\"\""))
+        {
+            return Some(PyValue::Str(Arc::from(&value[3..value.len() - 3])));
+        }
+        
+        None
     }
 }
