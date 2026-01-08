@@ -2,6 +2,7 @@
 //!
 //! Provides IPC communication with the Forge daemon.
 
+use crate::constants::{DEFAULT_DAEMON_READ_TIMEOUT_SECS, DEFAULT_DAEMON_WRITE_TIMEOUT_SECS, DEFAULT_IPC_PORT};
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
@@ -171,8 +172,8 @@ impl DaemonClient {
             let stream = UnixStream::connect(&socket_path).map_err(|e| {
                 anyhow!("Failed to connect to daemon at {}: {}", socket_path.display(), e)
             })?;
-            stream.set_read_timeout(Some(std::time::Duration::from_secs(30)))?;
-            stream.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
+            stream.set_read_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_READ_TIMEOUT_SECS)))?;
+            stream.set_write_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_WRITE_TIMEOUT_SECS)))?;
             Ok(Self { stream })
         }
 
@@ -181,8 +182,8 @@ impl DaemonClient {
             let port = Self::ipc_port();
             let stream = TcpStream::connect(format!("127.0.0.1:{}", port))
                 .map_err(|e| anyhow!("Failed to connect to daemon on port {}: {}", port, e))?;
-            stream.set_read_timeout(Some(std::time::Duration::from_secs(30)))?;
-            stream.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
+            stream.set_read_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_READ_TIMEOUT_SECS)))?;
+            stream.set_write_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_WRITE_TIMEOUT_SECS)))?;
             Ok(Self { stream })
         }
     }
@@ -331,7 +332,7 @@ impl DaemonClient {
         std::env::var("DX_FORGE_IPC_PORT")
             .ok()
             .and_then(|p| p.parse().ok())
-            .unwrap_or(9877)
+            .unwrap_or(DEFAULT_IPC_PORT)
     }
 
     /// Get PID file path

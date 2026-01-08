@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 mod commands;
 mod config;
+mod constants;
 mod daemon_client;
 mod dx_dir;
 mod output;
@@ -21,9 +22,8 @@ use commands::{
     tools::ToolsCommands, www::WwwCommands,
 };
 
-// Internal crate imports
-use dx_compiler as www;
-use style as dx_style;
+// Internal crate imports - crate names with hyphens become underscores in Rust
+// dx-www-compiler -> dx_www_compiler, dx-style -> dx_style, dx-serializer -> dx_serializer
 
 #[derive(Parser)]
 #[command(name = "dx")]
@@ -201,7 +201,7 @@ async fn main() -> Result<()> {
             verbose,
             skip_optimize,
         } => {
-            www::cmd::build(entry, output, verbose, skip_optimize).await?;
+            dx_compiler::cmd::build(entry, output, verbose, skip_optimize).await?;
             Ok(())
         }
         Commands::Dev {
@@ -209,11 +209,11 @@ async fn main() -> Result<()> {
             port,
             verbose,
         } => {
-            www::cmd::dev(entry, port, verbose).await?;
+            dx_compiler::cmd::dev(entry, port, verbose).await?;
             Ok(())
         }
         Commands::Style { input, output } => {
-            dx_style::compile(input, output).map_err(|e| anyhow::anyhow!("{}", e))?;
+            style::compile(input, output).map_err(|e| anyhow::anyhow!("{}", e))?;
             Ok(())
         }
         Commands::Version => {
@@ -231,6 +231,6 @@ fn print_version() {
     println!();
     println!("  Components:");
     println!("    Forge:      {}", dx_forge::VERSION);
-    println!("    Serializer: {}", serializer::zero::VERSION);
+    println!("    Serializer: {}", env!("CARGO_PKG_VERSION")); // Uses CLI version as serializer is bundled
     println!();
 }

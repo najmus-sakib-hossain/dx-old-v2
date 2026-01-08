@@ -3,6 +3,10 @@
 //! Loads configuration from the `dx` file (no extension) or `dx.toml`.
 //! Supports unified configuration for driven, generator, and dcp.
 
+use crate::constants::{
+    DEFAULT_DCP_PORT, DEFAULT_DRIVEN_DEBOUNCE_MS, DEFAULT_FORGE_DEBOUNCE_MS, DEFAULT_LSP_PORT,
+    DEFAULT_MAX_CONCURRENT_TOOLS, DEFAULT_MAX_CONNECTIONS, DEFAULT_MCP_PORT,
+};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -300,7 +304,7 @@ fn default_true() -> bool {
     true
 }
 fn default_debounce() -> u64 {
-    500
+    DEFAULT_DRIVEN_DEBOUNCE_MS
 }
 fn default_source_of_truth() -> String {
     ".driven/rules.drv".to_string()
@@ -327,13 +331,13 @@ fn default_host() -> String {
     "127.0.0.1".to_string()
 }
 fn default_dcp_port() -> u16 {
-    9000
+    DEFAULT_DCP_PORT
 }
 fn default_mcp_port() -> u16 {
-    9001
+    DEFAULT_MCP_PORT
 }
 fn default_max_connections() -> usize {
-    100
+    DEFAULT_MAX_CONNECTIONS
 }
 fn default_private_key_path() -> String {
     ".dcp/keys/private.key".to_string()
@@ -500,7 +504,7 @@ impl Default for ForgeConfig {
     fn default() -> Self {
         Self {
             socket_path: None,
-            lsp_port: 9876,
+            lsp_port: DEFAULT_LSP_PORT,
             auto_start: false,
             watch_patterns: vec![
                 "**/*.ts".to_string(),
@@ -519,8 +523,8 @@ impl Default for ForgeConfig {
                 "**/dist/**".to_string(),
                 "**/.git/**".to_string(),
             ],
-            debounce_ms: 100,
-            max_concurrent_tools: 4,
+            debounce_ms: DEFAULT_FORGE_DEBOUNCE_MS,
+            max_concurrent_tools: DEFAULT_MAX_CONCURRENT_TOOLS,
         }
     }
 }

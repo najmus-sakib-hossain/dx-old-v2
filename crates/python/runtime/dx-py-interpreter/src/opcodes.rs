@@ -171,6 +171,12 @@ pub enum Opcode {
     PopJumpIfNone = 0x62,
     /// Pop jump if not none
     PopJumpIfNotNone = 0x63,
+    /// Import name
+    ImportName = 0x5C,
+    /// Import from
+    ImportFrom = 0x5D,
+    /// Import star
+    ImportStar = 0x5E,
 
     // Function calls (0x70-0x7F)
     /// Call function
@@ -355,6 +361,9 @@ impl Opcode {
             0x61 => Some(Opcode::PopJumpIfFalse),
             0x62 => Some(Opcode::PopJumpIfNone),
             0x63 => Some(Opcode::PopJumpIfNotNone),
+            0x5C => Some(Opcode::ImportName),
+            0x5D => Some(Opcode::ImportFrom),
+            0x5E => Some(Opcode::ImportStar),
 
             // Function calls (0x70-0x7F)
             0x70 => Some(Opcode::Call),

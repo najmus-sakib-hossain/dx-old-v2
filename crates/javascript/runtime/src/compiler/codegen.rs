@@ -2202,6 +2202,7 @@ thread_local! {
 
 /// Call a closure with up to 8 arguments
 /// This is the main entry point for calling JavaScript functions
+/// Requirements: 5.1 - WHEN an async function is called, THE DX_Runtime SHALL return a Promise immediately
 extern "C" fn builtin_call_function(
     closure_id: f64,
     arg_count: f64,
@@ -2221,8 +2222,19 @@ extern "C" fn builtin_call_function(
         return call_bigint_method(method_id, arg0);
     }
     
-    let heap = get_runtime_heap_lock().lock().unwrap();
     let id = closure_id as u64;
+    
+    // Check if this is an async function call
+    // Requirements: 5.1 - async function returns Promise immediately
+    {
+        let heap = get_runtime_heap_lock().lock().unwrap();
+        if heap.get_async_function(id).is_some() {
+            drop(heap); // Release lock before calling
+            return call_async_function_wrapper(id, arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+        }
+    }
+    
+    let heap = get_runtime_heap_lock().lock().unwrap();
 
     // Get the closure data
     let closure = match heap.get_closure(id) {
@@ -2494,6 +2506,196 @@ extern "C" fn builtin_promise_get_value(promise_id: f64) -> f64 {
     }
 }
 
+/// Call an async function wrapper - executes the function body and returns the promise
+/// Requirements: 5.1 - WHEN an async function is called, THE DX_Runtime SHALL return a Promise immediately
+/// Requirements: 5.4 - WHEN an async function throws, THE DX_Runtime SHALL reject the returned Promise
+/// Requirements: 5.5 - WHEN an async function returns a value, THE DX_Runtime SHALL resolve the returned Promise
+fn call_async_function_wrapper(
+    async_fn_id: u64,
+    arg_count: f64,
+    arg0: f64,
+    arg1: f64,
+    arg2: f64,
+    arg3: f64,
+    arg4: f64,
+    arg5: f64,
+    arg6: f64,
+    arg7: f64,
+) -> f64 {
+    // Get the async function data
+    let (function_id, result_promise_id, captured_vars) = {
+        let mut heap = get_runtime_heap_lock().lock().unwrap();
+        let async_fn = match heap.get_async_function_mut(async_fn_id) {
+            Some(af) => af,
+            None => return f64::NAN,
+        };
+        
+        // Mark as started
+        async_fn.started = true;
+        
+        (async_fn.function_id, async_fn.result_promise_id, async_fn.captured_vars.clone())
+    };
+    
+    // Get the compiled function pointer for the async function body
+    let func_ptr = match get_compiled_function(function_id) {
+        Some(ptr) => ptr,
+        None => {
+            // Reject the promise if function not found
+            let mut heap = get_runtime_heap_lock().lock().unwrap();
+            if let Some(promise) = heap.get_promise_mut(result_promise_id) {
+                promise.state = PromiseState::Rejected;
+                promise.value = f64::NAN; // Error value
+            }
+            return result_promise_id as f64;
+        }
+    };
+    
+    // Create a temporary closure for the async function to enable captured variable access
+    let temp_closure_id = {
+        let mut heap = get_runtime_heap_lock().lock().unwrap();
+        heap.allocate_closure(function_id, captured_vars, false)
+    };
+    
+    // Set the current closure for captured variable access
+    CURRENT_CLOSURE.with(|c| {
+        *c.borrow_mut() = temp_closure_id;
+    });
+    
+    // Execute the async function body
+    // The function body will create a promise, execute, and return the promise
+    // For now, we execute synchronously and handle the result
+    let argc = arg_count as usize;
+    let result = unsafe {
+        match argc {
+            0 => {
+                let func: extern "C" fn() -> f64 = std::mem::transmute(func_ptr);
+                func()
+            }
+            1 => {
+                let func: extern "C" fn(f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0)
+            }
+            2 => {
+                let func: extern "C" fn(f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1)
+            }
+            3 => {
+                let func: extern "C" fn(f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2)
+            }
+            4 => {
+                let func: extern "C" fn(f64, f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3)
+            }
+            5 => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64) -> f64 =
+                    std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4)
+            }
+            6 => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64, f64) -> f64 =
+                    std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4, arg5)
+            }
+            7 => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64, f64, f64) -> f64 =
+                    std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
+            }
+            _ => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64, f64, f64, f64) -> f64 =
+                    std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)
+            }
+        }
+    };
+    
+    // Clear the current closure
+    CURRENT_CLOSURE.with(|c| {
+        *c.borrow_mut() = 0;
+    });
+    
+    // Check if an exception was thrown
+    let exception = CURRENT_EXCEPTION.with(|e| *e.borrow());
+    if !exception.is_nan() {
+        // Reject the promise with the exception
+        let mut heap = get_runtime_heap_lock().lock().unwrap();
+        if let Some(promise) = heap.get_promise_mut(result_promise_id) {
+            if promise.state == PromiseState::Pending {
+                promise.state = PromiseState::Rejected;
+                promise.value = exception;
+                // Trigger catch callbacks
+                let callbacks = promise.catch_callbacks.clone();
+                drop(heap);
+                trigger_promise_catch_callbacks(result_promise_id, exception, callbacks);
+            }
+        }
+        // Clear the exception
+        CURRENT_EXCEPTION.with(|e| {
+            *e.borrow_mut() = f64::NAN;
+        });
+    } else {
+        // The async function body returns a promise that it created internally
+        // We need to resolve our result promise with the returned value
+        // For simple async functions without await, the result is the return value
+        
+        // Check if result is a promise (the internal promise created by the async function)
+        let is_internal_promise = {
+            let heap = get_runtime_heap_lock().lock().unwrap();
+            heap.get_promise(result as u64).is_some()
+        };
+        
+        if is_internal_promise {
+            // The async function returned its internal promise
+            // We need to chain our result promise to it
+            let mut heap = get_runtime_heap_lock().lock().unwrap();
+            if let Some(internal_promise) = heap.get_promise(result as u64) {
+                match internal_promise.state {
+                    PromiseState::Fulfilled => {
+                        let value = internal_promise.value;
+                        if let Some(result_promise) = heap.get_promise_mut(result_promise_id) {
+                            if result_promise.state == PromiseState::Pending {
+                                result_promise.state = PromiseState::Fulfilled;
+                                result_promise.value = value;
+                            }
+                        }
+                    }
+                    PromiseState::Rejected => {
+                        let reason = internal_promise.value;
+                        if let Some(result_promise) = heap.get_promise_mut(result_promise_id) {
+                            if result_promise.state == PromiseState::Pending {
+                                result_promise.state = PromiseState::Rejected;
+                                result_promise.value = reason;
+                            }
+                        }
+                    }
+                    PromiseState::Pending => {
+                        // The internal promise is still pending (has await)
+                        // We'll need to chain the result promise to it
+                        // For now, just return the result promise ID
+                    }
+                }
+            }
+        } else {
+            // The result is a direct value, resolve the promise with it
+            let mut heap = get_runtime_heap_lock().lock().unwrap();
+            if let Some(promise) = heap.get_promise_mut(result_promise_id) {
+                if promise.state == PromiseState::Pending {
+                    promise.state = PromiseState::Fulfilled;
+                    promise.value = result;
+                    // Trigger then callbacks
+                    let callbacks = promise.then_callbacks.clone();
+                    drop(heap);
+                    trigger_promise_callbacks(result_promise_id, result, true, callbacks);
+                }
+            }
+        }
+    }
+    
+    // Return the result promise ID immediately
+    result_promise_id as f64
+}
+
 // Async function runtime
 /// Create an async function wrapper that returns a Promise when called
 /// Requirements: 5.1 - WHEN an async function is called, THE DX_Runtime SHALL return a Promise immediately
@@ -2586,7 +2788,7 @@ extern "C" fn builtin_async_reject(async_fn_id: f64, reason: f64) -> f64 {
 }
 
 /// Helper function to trigger then callbacks when a promise is fulfilled
-fn trigger_promise_callbacks(promise_id: u64, value: f64, is_fulfilled: bool, callbacks: Vec<(Option<u64>, u64)>) {
+fn trigger_promise_callbacks(_promise_id: u64, value: f64, is_fulfilled: bool, callbacks: Vec<(Option<u64>, u64)>) {
     for (callback_id, result_promise_id) in callbacks {
         if let Some(cb_id) = callback_id {
             // Call the callback closure with the value
@@ -2619,7 +2821,7 @@ fn trigger_promise_callbacks(promise_id: u64, value: f64, is_fulfilled: bool, ca
 }
 
 /// Helper function to trigger catch callbacks when a promise is rejected
-fn trigger_promise_catch_callbacks(promise_id: u64, reason: f64, callbacks: Vec<(Option<u64>, u64)>) {
+fn trigger_promise_catch_callbacks(_promise_id: u64, reason: f64, callbacks: Vec<(Option<u64>, u64)>) {
     for (callback_id, result_promise_id) in callbacks {
         if let Some(cb_id) = callback_id {
             // Call the callback closure with the reason
@@ -2654,7 +2856,7 @@ fn call_closure_with_value(closure_id: u64, value: f64) -> f64 {
         drop(heap); // Release lock before calling function
         
         // Get the function pointer and call it
-        if let Some(func_ptr) = get_function_pointer(function_id) {
+        if let Some(func_ptr) = get_compiled_function(function_id) {
             // Call the function with the value as argument
             let func: extern "C" fn(f64) -> f64 = unsafe { std::mem::transmute(func_ptr) };
             func(value)
@@ -2683,7 +2885,10 @@ extern "C" fn builtin_await(promise_id: f64) -> f64 {
                 // Promise is rejected - throw the rejection reason
                 let reason = promise.value;
                 drop(heap);
-                throw_exception(reason);
+                // Set the exception state
+                CURRENT_EXCEPTION.with(|exc| {
+                    *exc.borrow_mut() = reason;
+                });
                 f64::NAN
             }
             PromiseState::Pending => {
@@ -2786,44 +2991,57 @@ extern "C" fn builtin_promise_all_runtime(array_id: f64) -> f64 {
         arr.clone()
     } else {
         // Not an array - return rejected promise
+        let error_msg = heap.allocate_string("Promise.all requires an array".to_string());
         let result_id = heap.allocate_promise();
         if let Some(promise) = heap.get_promise_mut(result_id) {
             promise.state = PromiseState::Rejected;
-            // Create error message
-            let error_msg = heap.allocate_string("Promise.all requires an array".to_string());
             promise.value = encode_string_id(error_msg);
         }
         return result_id as f64;
     };
     
     let mut results = Vec::with_capacity(promises.len());
+    let mut has_rejection = false;
+    let mut rejection_value = f64::NAN;
+    let mut has_pending = false;
     
-    for promise_id in promises {
-        let pid = promise_id as u64;
+    for promise_id in &promises {
+        let pid = *promise_id as u64;
         if let Some(promise) = heap.get_promise(pid) {
             match promise.state {
                 PromiseState::Fulfilled => {
                     results.push(promise.value);
                 }
                 PromiseState::Rejected => {
-                    // First rejection - return rejected promise
-                    let result_id = heap.allocate_promise();
-                    if let Some(result_promise) = heap.get_promise_mut(result_id) {
-                        result_promise.state = PromiseState::Rejected;
-                        result_promise.value = promise.value;
-                    }
-                    return result_id as f64;
+                    has_rejection = true;
+                    rejection_value = promise.value;
+                    break;
                 }
                 PromiseState::Pending => {
-                    // Has pending promises - return pending promise
-                    let result_id = heap.allocate_promise();
-                    return result_id as f64;
+                    has_pending = true;
+                    break;
                 }
             }
         } else {
             // Not a promise - treat as resolved value
-            results.push(promise_id);
+            results.push(*promise_id);
         }
+    }
+    
+    if has_rejection {
+        // First rejection - return rejected promise
+        let result_id = heap.allocate_promise();
+        if let Some(result_promise) = heap.get_promise_mut(result_id) {
+            result_promise.state = PromiseState::Rejected;
+            result_promise.value = rejection_value;
+        }
+        return result_id as f64;
+    }
+    
+    if has_pending {
+        // Has pending promises - return pending promise
+        let result_id = heap.allocate_promise();
+        return result_id as f64;
     }
     
     // All promises fulfilled - create result array and promise
@@ -2848,36 +3066,30 @@ extern "C" fn builtin_promise_race_runtime(array_id: f64) -> f64 {
         arr.clone()
     } else {
         // Not an array - return rejected promise
+        let error_msg = heap.allocate_string("Promise.race requires an array".to_string());
         let result_id = heap.allocate_promise();
         if let Some(promise) = heap.get_promise_mut(result_id) {
             promise.state = PromiseState::Rejected;
-            let error_msg = heap.allocate_string("Promise.race requires an array".to_string());
             promise.value = encode_string_id(error_msg);
         }
         return result_id as f64;
     };
     
-    for promise_id in promises {
-        let pid = promise_id as u64;
+    // Find the first settled promise
+    let mut first_settled: Option<(PromiseState, f64)> = None;
+    let mut first_non_promise: Option<f64> = None;
+    
+    for promise_id in &promises {
+        let pid = *promise_id as u64;
         if let Some(promise) = heap.get_promise(pid) {
             match promise.state {
                 PromiseState::Fulfilled => {
-                    // First fulfilled - return fulfilled promise
-                    let result_id = heap.allocate_promise();
-                    if let Some(result_promise) = heap.get_promise_mut(result_id) {
-                        result_promise.state = PromiseState::Fulfilled;
-                        result_promise.value = promise.value;
-                    }
-                    return result_id as f64;
+                    first_settled = Some((PromiseState::Fulfilled, promise.value));
+                    break;
                 }
                 PromiseState::Rejected => {
-                    // First rejected - return rejected promise
-                    let result_id = heap.allocate_promise();
-                    if let Some(result_promise) = heap.get_promise_mut(result_id) {
-                        result_promise.state = PromiseState::Rejected;
-                        result_promise.value = promise.value;
-                    }
-                    return result_id as f64;
+                    first_settled = Some((PromiseState::Rejected, promise.value));
+                    break;
                 }
                 PromiseState::Pending => {
                     // Continue checking other promises
@@ -2886,13 +3098,27 @@ extern "C" fn builtin_promise_race_runtime(array_id: f64) -> f64 {
             }
         } else {
             // Not a promise - treat as immediately resolved
-            let result_id = heap.allocate_promise();
-            if let Some(result_promise) = heap.get_promise_mut(result_id) {
-                result_promise.state = PromiseState::Fulfilled;
-                result_promise.value = promise_id;
-            }
-            return result_id as f64;
+            first_non_promise = Some(*promise_id);
+            break;
         }
+    }
+    
+    if let Some((state, value)) = first_settled {
+        let result_id = heap.allocate_promise();
+        if let Some(result_promise) = heap.get_promise_mut(result_id) {
+            result_promise.state = state;
+            result_promise.value = value;
+        }
+        return result_id as f64;
+    }
+    
+    if let Some(value) = first_non_promise {
+        let result_id = heap.allocate_promise();
+        if let Some(result_promise) = heap.get_promise_mut(result_id) {
+            result_promise.state = PromiseState::Fulfilled;
+            result_promise.value = value;
+        }
+        return result_id as f64;
     }
     
     // All promises pending - return pending promise

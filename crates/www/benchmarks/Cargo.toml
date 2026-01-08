@@ -21,6 +21,9 @@ ed25519-dalek = { workspace = true }
 # Hashing
 blake3 = { workspace = true }
 
+# Criterion for benchmarks
+criterion = { workspace = true }
+
 [dev-dependencies]
 criterion = { workspace = true }
 

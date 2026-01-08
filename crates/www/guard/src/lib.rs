@@ -8,6 +8,8 @@
 //! - Auto-repair of unauthorized changes
 //! - Tamper detection
 
+#![forbid(unsafe_code)]
+
 /// Mutation types to monitor
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MutationType {

@@ -6,35 +6,35 @@ This implementation plan transforms the dx-cli crate from its current state with
 
 ## Tasks
 
-- [-] 1. Fix Compilation Errors
-  - [-] 1.1 Add proptest to workspace dependencies
+- [x] 1. Fix Compilation Errors
+  - [x] 1.1 Add proptest to workspace dependencies
     - Add `proptest = "1.4"` to workspace.dependencies in root Cargo.toml
     - This is blocking compilation of the entire workspace
     - _Requirements: 1.4_
 
-  - [ ] 1.2 Fix imports in main.rs
+  - [x] 1.2 Fix imports in main.rs
     - Change `use dx_compiler as www;` to `use dx_www_compiler as www;`
     - Change `use style as dx_style;` to `use dx_style;`
     - _Requirements: 1.1, 1.2_
 
-  - [ ] 1.3 Fix print_version() function
+  - [x] 1.3 Fix print_version() function
     - Fix `serializer::zero::VERSION` reference to `dx_serializer::VERSION`
     - _Requirements: 1.3, 10.4_
 
-  - [ ] 1.4 Verify compilation succeeds
+  - [x] 1.4 Verify compilation succeeds
     - Run `cargo build -p dx-cli`
     - Ensure zero compilation errors
     - _Requirements: 1.4_
 
-- [ ] 2. Create Constants Module
-  - [ ] 2.1 Create src/constants.rs with all magic numbers
+- [x] 2. Create Constants Module
+  - [x] 2.1 Create src/constants.rs with all magic numbers
     - Define DEFAULT_LSP_PORT, DEFAULT_IPC_PORT, DEFAULT_DCP_PORT
     - Define DEFAULT_DEBOUNCE_MS, DEFAULT_MAX_ERRORS, DEFAULT_SEARCH_LIMIT
     - Define DEFAULT_DAEMON_TIMEOUT_SECS, DEFAULT_TOOL_TIMEOUT_MS
     - Define DAEMON_PROTOCOL_VERSION
     - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
-  - [ ] 2.2 Update all files to use constants
+  - [x] 2.2 Update all files to use constants
     - Replace hardcoded port 9877 in daemon_client.rs with DEFAULT_IPC_PORT
     - Replace hardcoded port 9876 in config.rs with DEFAULT_LSP_PORT
     - Replace hardcoded timeout 30 secs in daemon_client.rs
@@ -46,7 +46,7 @@ This implementation plan transforms the dx-cli crate from its current state with
     - ✓ SuccessResponse and ErrorResponse structs exist with builder methods
     - _Requirements: 3.1, 3.4, 3.5_
 
-  - [ ] 3.2 Add version field to response structs
+  - [-] 3.2 Add version field to response structs
     - Add version field to SuccessResponse
     - Add version field to ErrorResponse (include CLI version by default)
     - _Requirements: 10.3_

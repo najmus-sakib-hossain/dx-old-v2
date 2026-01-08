@@ -105,7 +105,7 @@ This implementation plan wires together the existing DX-Py components into a ful
     - **Property 3: Class Instantiation and Method Resolution**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6**
 
-- [-] 9. Implement LOAD_ATTR and STORE_ATTR for instances
+- [x] 9. Implement LOAD_ATTR and STORE_ATTR for instances
   - [x] 9.1 Enhance LOAD_ATTR handler
     - Check if object is PyInstance
     - Use instance.getattr() for lookup
@@ -119,14 +119,14 @@ This implementation plan wires together the existing DX-Py components into a ful
     - Optimize method calls without bound method creation
     - _Requirements: 3.6_
 
-- [ ] 10. Checkpoint - Verify classes work
+- [x] 10. Checkpoint - Verify classes work
   - Test: `class Counter: def __init__(self): self.n = 0`
   - Test: `class Dog: def bark(self): return "woof"`
   - Test: Inheritance with method override
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Implement module import system
-  - [ ] 11.1 Add IMPORT_NAME handler
+- [-] 11. Implement module import system
+  - [-] 11.1 Add IMPORT_NAME handler
     - Look up module name from names table
     - Use import system to locate and load module
     - Push module onto stack

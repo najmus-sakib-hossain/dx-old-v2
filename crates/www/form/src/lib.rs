@@ -17,6 +17,7 @@
 //! ```
 
 #![cfg_attr(not(feature = "std"), no_std)]
+#![forbid(unsafe_code)]
 
 use bitflags::bitflags;
 use once_cell::sync::Lazy;

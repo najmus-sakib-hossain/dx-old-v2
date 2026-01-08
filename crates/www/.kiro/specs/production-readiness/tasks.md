@@ -265,130 +265,130 @@ This implementation plan transforms dx-www from a prototype into a production-re
 - [x] 13. Checkpoint - Verify unwrap elimination and A11y
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 14. Add benchmark suite
-  - [-] 14.1 Set up criterion benchmark infrastructure
+- [x] 14. Add benchmark suite
+  - [x] 14.1 Set up criterion benchmark infrastructure
     - Add criterion to workspace dev-dependencies
     - Create benches/ directory structure
     - _Requirements: 9.6_
 
-  - [ ] 14.2 Implement HTIP serialization benchmarks
+  - [x] 14.2 Implement HTIP serialization benchmarks
     - Benchmark template serialization throughput (bytes/second)
     - _Requirements: 9.1_
 
-  - [ ] 14.3 Implement HTIP deserialization benchmarks
+  - [x] 14.3 Implement HTIP deserialization benchmarks
     - Benchmark template deserialization throughput (bytes/second)
     - _Requirements: 9.2_
 
-  - [ ] 14.4 Implement SSR inflation benchmarks
+  - [x] 14.4 Implement SSR inflation benchmarks
     - Benchmark server-side rendering (pages/second)
     - _Requirements: 9.3_
 
-  - [ ] 14.5 Implement parser benchmarks
+  - [x] 14.5 Implement parser benchmarks
     - Benchmark TSX parsing throughput (lines/second)
     - _Requirements: 9.4_
 
-  - [ ] 14.6 Implement delta patch benchmarks
+  - [x] 14.6 Implement delta patch benchmarks
     - Benchmark patch generation and application time
     - _Requirements: 9.5_
 
-  - [ ] 14.7 Create benchmark CI workflow
+  - [x] 14.7 Create benchmark CI workflow
     - Create .github/workflows/bench.yml
     - Compare against baseline, detect regressions
     - _Requirements: 9.7_
 
-- [ ] 15. Implement proper versioning
-  - [ ] 15.1 Update all crate versions to 0.1.0
+- [x] 15. Implement proper versioning
+  - [x] 15.1 Update all crate versions to 0.1.0
     - Ensure consistent versioning across workspace
     - _Requirements: 10.1_
 
-  - [ ] 15.2 Create CHANGELOG.md with proper format
+  - [x] 15.2 Create CHANGELOG.md with proper format
     - Add sections: Added, Changed, Deprecated, Removed, Fixed, Security
     - Include release dates
     - _Requirements: 10.2, 10.3_
 
-  - [ ] 15.3 Document version bump process
+  - [x] 15.3 Document version bump process
     - Document when to bump MAJOR, MINOR, PATCH
     - _Requirements: 10.4, 10.5_
 
-- [ ] 16. Add integration tests
-  - [ ] 16.1 Create integration test infrastructure
+- [x] 16. Add integration tests
+  - [x] 16.1 Create integration test infrastructure
     - Set up tests/integration/ directory
     - Create test fixtures for sample TSX applications
     - _Requirements: 12.5_
 
-  - [ ] 16.2 Implement Hello World integration test
+  - [x] 16.2 Implement Hello World integration test
     - Compile minimal TSX through full pipeline
     - Verify HTIP binary is valid
     - _Requirements: 12.1, 12.2_
 
-  - [ ] 16.3 Implement Counter App integration test
+  - [x] 16.3 Implement Counter App integration test
     - Test state management and event handling
     - Verify SSR output matches expected HTML
     - _Requirements: 12.1, 12.3_
 
-  - [ ] 16.4 Implement Form Validation integration test
+  - [x] 16.4 Implement Form Validation integration test
     - Test form inputs with validation
     - _Requirements: 12.1, 12.3_
 
-  - [ ] 16.5 Implement Routing integration test
+  - [x] 16.5 Implement Routing integration test
     - Test multi-page navigation
     - _Requirements: 12.1, 12.3_
 
-  - [ ] 16.6 Implement SSR Hydration integration test
+  - [x] 16.6 Implement SSR Hydration integration test
     - Test server render to client hydration
     - Verify WASM client can render HTIP stream
     - _Requirements: 12.1, 12.4, 12.6_
 
-- [ ] 17. Checkpoint - Verify benchmarks and integration tests
+- [x] 17. Checkpoint - Verify benchmarks and integration tests
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 18. Create documentation and examples
-  - [ ] 18.1 Create getting-started guide
+- [x] 18. Create documentation and examples
+  - [x] 18.1 Create getting-started guide
     - Write installation instructions
     - Include basic usage examples
     - _Requirements: 13.1_
 
-  - [ ] 18.2 Generate API documentation
+  - [x] 18.2 Generate API documentation
     - Add doc comments to all public types and functions
     - Ensure cargo doc builds without warnings
     - _Requirements: 13.2, 13.5_
 
-  - [ ] 18.3 Create example: Todo App
+  - [x] 18.3 Create example: Todo App
     - Demonstrate forms and state management
     - _Requirements: 13.3, 13.4_
 
-  - [ ] 18.4 Create example: Blog with Routing
+  - [x] 18.4 Create example: Blog with Routing
     - Demonstrate routing and SSR
     - _Requirements: 13.3, 13.4_
 
-  - [ ] 18.5 Create example: Dashboard with Auth
+  - [x] 18.5 Create example: Dashboard with Auth
     - Demonstrate authentication and guards
     - _Requirements: 13.3, 13.4_
 
-  - [ ] 18.6 Create CONTRIBUTING.md
+  - [x] 18.6 Create CONTRIBUTING.md
     - Document development setup
     - Include testing and PR guidelines
     - _Requirements: 13.6_
 
-- [ ] 19. Security audit preparation
-  - [ ] 19.1 Document all unsafe code usage
+- [x] 19. Security audit preparation
+  - [x] 19.1 Document all unsafe code usage
     - Add safety comments to all unsafe blocks
     - Document invariants that must be upheld
     - _Requirements: 14.1, 14.4_
 
-  - [ ] 19.2 Add cargo audit to CI
+  - [x] 19.2 Add cargo audit to CI
     - Add cargo-audit check to CI workflow
     - _Requirements: 14.2_
 
-  - [ ] 19.3 Add forbid(unsafe_code) to safe crates
+  - [x] 19.3 Add forbid(unsafe_code) to safe crates
     - Add #![forbid(unsafe_code)] to crates that don't need unsafe
     - _Requirements: 14.3_
 
-  - [ ] 19.4 Create security documentation
+  - [x] 19.4 Create security documentation
     - Document threat model and security assumptions
     - _Requirements: 14.5_
 
-- [ ] 20. Final checkpoint - Production readiness verification
+- [x] 20. Final checkpoint - Production readiness verification
   - Ensure all tests pass, ask the user if questions arise.
   - Verify CI pipeline passes on all platforms
   - Verify all property tests pass with 100+ iterations

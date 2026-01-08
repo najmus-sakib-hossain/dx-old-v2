@@ -8,6 +8,8 @@
 //! - State inspection
 //! - Performance profiling
 
+#![forbid(unsafe_code)]
+
 use serde::{Deserialize, Serialize};
 
 /// Debug message

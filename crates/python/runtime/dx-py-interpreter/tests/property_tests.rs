@@ -2538,15 +2538,16 @@ mod checkpoint_class_tests {
         let instance = Arc::new(PyInstance::new(Arc::clone(&point_class)));
         
         // Bytecode to test STORE_ATTR and LOAD_ATTR:
-        // LOAD_CONST 0 (instance)
+        // STORE_ATTR expects stack: [value, obj] (TOS=obj, TOS1=value)
         // LOAD_CONST 1 (value 42)
+        // LOAD_CONST 0 (instance)
         // STORE_ATTR 0 ("x")
         // LOAD_CONST 0 (instance)
         // LOAD_ATTR 0 ("x")
         // RETURN
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,   // Load instance
             Opcode::LoadConst as u8, 1, 0,   // Load value 42
+            Opcode::LoadConst as u8, 0, 0,   // Load instance
             Opcode::StoreAttr as u8, 0, 0,   // Store as "x"
             Opcode::LoadConst as u8, 0, 0,   // Load instance again
             Opcode::LoadAttr as u8, 0, 0,    // Load "x"

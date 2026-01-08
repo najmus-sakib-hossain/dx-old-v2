@@ -8,6 +8,8 @@
 //! - Auto-fix suggestions
 //! - Zero runtime overhead
 
+#![forbid(unsafe_code)]
+
 use std::fmt;
 
 /// Accessibility severity levels

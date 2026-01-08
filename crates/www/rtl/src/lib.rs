@@ -8,6 +8,8 @@
 //! - CSS property flipping
 //! - Bidirectional text support
 
+#![forbid(unsafe_code)]
+
 use unic_langid::LanguageIdentifier;
 
 /// RTL languages (ISO 639-1 codes)

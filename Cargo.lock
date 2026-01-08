@@ -2706,6 +2706,7 @@ version = "0.1.0"
 dependencies = [
  "miette",
  "oxc_parser 0.22.1",
+ "proptest",
 ]
 
 [[package]]
@@ -2959,6 +2960,7 @@ name = "dx-www-packet"
 version = "0.1.0"
 dependencies = [
  "bincode 2.0.1",
+ "proptest",
  "serde",
 ]
 

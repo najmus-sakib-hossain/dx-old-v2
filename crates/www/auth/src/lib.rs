@@ -8,6 +8,8 @@
 //! - Token size: 64 bytes (fixed)
 //! - Bundle: 0 KB (server-side)
 
+#![forbid(unsafe_code)]
+
 use argon2::{
     password_hash::{
         rand_core::OsRng, PasswordHash, PasswordHasher as Argon2PasswordHasher, PasswordVerifier,

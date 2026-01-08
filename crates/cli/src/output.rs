@@ -29,6 +29,9 @@ pub enum OutputFormat {
 pub struct SuccessResponse<T: Serialize> {
     /// Whether the operation succeeded
     pub success: bool,
+    /// CLI version for compatibility tracking
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     /// Total count of results (if applicable)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total: Option<usize>,
@@ -49,6 +52,7 @@ impl<T: Serialize> SuccessResponse<T> {
     pub fn with_results(results: T, total: usize) -> Self {
         Self {
             success: true,
+            version: Some(env!("CARGO_PKG_VERSION").to_string()),
             total: Some(total),
             results: Some(results),
             result: None,
@@ -60,6 +64,7 @@ impl<T: Serialize> SuccessResponse<T> {
     pub fn with_result(result: T) -> Self {
         Self {
             success: true,
+            version: Some(env!("CARGO_PKG_VERSION").to_string()),
             total: None,
             results: None,
             result: Some(result),
@@ -71,6 +76,7 @@ impl<T: Serialize> SuccessResponse<T> {
     pub fn with_message(message: impl Into<String>) -> Self {
         Self {
             success: true,
+            version: Some(env!("CARGO_PKG_VERSION").to_string()),
             total: None,
             results: None,
             result: None,
@@ -85,6 +91,11 @@ impl<T: Serialize> SuccessResponse<T> {
 #[derive(Debug, Clone, Serialize)]
 #[allow(dead_code)]
 pub struct ErrorResponse {
+    /// Always false for error responses
+    pub success: bool,
+    /// CLI version for compatibility tracking
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     /// Error message
     pub error: String,
     /// Error code for programmatic handling
@@ -99,9 +110,11 @@ pub struct ErrorResponse {
 
 #[allow(dead_code)]
 impl ErrorResponse {
-    /// Create a new error response
+    /// Create a new error response with CLI version included by default
     pub fn new(error: impl Into<String>, code: impl Into<String>) -> Self {
         Self {
+            success: false,
+            version: Some(env!("CARGO_PKG_VERSION").to_string()),
             error: error.into(),
             code: code.into(),
             hint: None,
@@ -199,6 +212,7 @@ mod tests {
     fn test_success_response_with_results() {
         let response = SuccessResponse::with_results(vec!["a", "b", "c"], 3);
         assert!(response.success);
+        assert!(response.version.is_some());
         assert_eq!(response.total, Some(3));
         assert!(response.results.is_some());
         assert!(response.result.is_none());
@@ -208,6 +222,7 @@ mod tests {
     fn test_success_response_with_result() {
         let response = SuccessResponse::with_result("single");
         assert!(response.success);
+        assert!(response.version.is_some());
         assert!(response.total.is_none());
         assert!(response.results.is_none());
         assert!(response.result.is_some());
@@ -216,6 +231,8 @@ mod tests {
     #[test]
     fn test_error_response() {
         let error = ErrorResponse::new("Test error", "TEST_CODE").with_hint("Try this instead");
+        assert!(!error.success);
+        assert!(error.version.is_some());
         assert_eq!(error.error, "Test error");
         assert_eq!(error.code, "TEST_CODE");
         assert_eq!(error.hint, Some("Try this instead".to_string()));
@@ -226,6 +243,7 @@ mod tests {
         let response = SuccessResponse::with_results(vec!["test"], 1);
         let json = serde_json::to_string(&response).unwrap();
         assert!(json.contains("\"success\":true"));
+        assert!(json.contains("\"version\":"));
         assert!(json.contains("\"total\":1"));
     }
 
@@ -233,6 +251,8 @@ mod tests {
     fn test_error_json_serialization() {
         let error = ErrorResponse::new("Not found", error_codes::NOT_FOUND);
         let json = serde_json::to_string(&error).unwrap();
+        assert!(json.contains("\"success\":false"));
+        assert!(json.contains("\"version\":"));
         assert!(json.contains("\"error\":\"Not found\""));
         assert!(json.contains("\"code\":\"NOT_FOUND\""));
     }

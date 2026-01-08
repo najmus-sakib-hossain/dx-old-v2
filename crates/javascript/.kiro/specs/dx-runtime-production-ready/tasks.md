@@ -143,18 +143,18 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
     - **Property 16: BigInt/Number Interaction**
     - **Validates: Requirements 4.7**
 
-- [x] 8. Checkpoint - Type Coercion
+- [x] 8. Checkpoint - Type Coercion ✓ ALL TESTS PASSED (37 tests)
   - Ensure all type coercion tests pass
   - Test edge cases (NaN, Infinity, empty string)
   - Ask the user if questions arise
 
-- [ ] 9. Async/Await Implementation
-  - [-] 9.1 Implement async function wrapper
+- [-] 9. Async/Await Implementation
+  - [x] 9.1 Implement async function wrapper
     - Create Promise on async function call
     - Set up state machine for suspension
     - Modify `CreateAsyncFunction` instruction handling
     - _Requirements: 5.1_
-  - [ ] 9.2 Implement await suspension mechanism
+  - [-] 9.2 Implement await suspension mechanism
     - Save execution state on await
     - Register callback for Promise resolution
     - Resume execution when Promise settles
