@@ -2,436 +2,737 @@
 
 ## Overview
 
-This design document outlines the technical approach for making the dx-www codebase production-ready. The work is organized into five major areas:
+This design document outlines the technical approach for making dx-www production-ready. The design focuses on six key areas: authentication hardening, error handling improvements, WASM client testing, security middleware, ecosystem module completion, and comprehensive testing infrastructure.
 
-1. **Implementation Completeness** - Closing all TODOs in critical paths
-2. **Test Coverage** - Property-based and integration tests
-3. **Documentation** - API docs and examples
-4. **Validation & Security** - Binary validation and security hardening
-5. **CI/CD** - Release automation
-
-The design prioritizes correctness properties that can be verified through property-based testing, ensuring the framework behaves correctly across all inputs.
+The implementation follows a layered approach where foundational changes (error handling) are made first, followed by security features, then ecosystem completion, and finally testing and documentation.
 
 ## Architecture
 
-The dx-www framework follows a compilation pipeline architecture:
+The production-ready architecture extends the existing dx-www structure with new middleware layers and improved error handling throughout:
 
 ```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   TSX/JSX   │────▶│   Parser    │────▶│  Splitter   │────▶│   Codegen   │
-│   Source    │     │   (OXC)     │     │             │     │   (HTIP)    │
-└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
-                                                                   │
-                                                                   ▼
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   Browser   │◀────│   WASM      │◀────│   Server    │◀────│   Binary    │
-│   DOM       │     │   Client    │     │   (Axum)    │     │   (.dxb)    │
-└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                        HTTP Request                              │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    Rate Limiter Middleware                       │
+│  - IP-based tracking with sliding window                         │
+│  - Configurable limits per endpoint category                     │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                  Security Headers Middleware                     │
+│  - CSP, HSTS, X-Frame-Options, X-Content-Type-Options           │
+│  - Configurable per environment (dev/prod)                       │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    CSRF Validation Middleware                    │
+│  - Token validation for state-changing requests                  │
+│  - Session-bound token generation                                │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    Auth Middleware (Hardened)                    │
+│  - Ed25519 token verification                                    │
+│  - Argon2id password hashing                                     │
+│  - Token refresh and revocation                                  │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      Route Handlers                              │
+│  - Proper error responses (no demo HTML)                         │
+│  - Structured error types                                        │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ## Components and Interfaces
 
-### 1. Parser Module (`core/src/parser.rs`)
+### 1. Authentication System
 
-The parser transforms TSX/JSX source into a `ParsedModule` AST.
-
-```rust
-pub struct ParsedModule {
-    pub path: PathBuf,
-    pub imports: Vec<ImportDecl>,
-    pub exports: Vec<ExportDecl>,
-    pub components: Vec<Component>,
-    pub hash: String,
-}
-
-pub fn parse_entry(
-    entry: &Path,
-    symbol_table: &SymbolTable,
-    verbose: bool,
-) -> Result<Vec<ParsedModule>>;
-
-pub fn tree_shake(
-    modules: Vec<ParsedModule>,
-    verbose: bool,
-) -> Result<Vec<ParsedModule>>;
-```
-
-**Changes Required:**
-- Ensure all hook patterns are extracted correctly
-- Improve error messages with line/column information
-- Add pretty-printer for round-trip testing
-
-### 2. Splitter Module (`core/src/splitter.rs`)
-
-The splitter separates static templates from dynamic bindings.
+#### Token Structure
 
 ```rust
-pub struct Template {
-    pub id: u32,
-    pub html: String,
-    pub slots: Vec<Slot>,
+/// Production-ready authentication token
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuthToken {
+    /// Unique token identifier for revocation
+    pub jti: String,
+    /// User identifier
+    pub sub: String,
+    /// Issued at timestamp (Unix seconds)
+    pub iat: i64,
+    /// Expiration timestamp (Unix seconds)
+    pub exp: i64,
+    /// Token type (access, refresh)
+    pub typ: TokenType,
+    /// Ed25519 signature
+    pub sig: [u8; 64],
 }
 
-pub struct Binding {
-    pub slot_id: u32,
-    pub component: String,
-    pub expression: String,
-    pub dirty_bit: u8,
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub enum TokenType {
+    Access,
+    Refresh,
 }
 
-pub fn split_components(
-    modules: Vec<ParsedModule>,
-    verbose: bool,
-) -> Result<(Vec<Template>, Vec<Binding>, StateSchema)>;
-```
-
-**Changes Required:**
-- Replace dummy template generation with actual JSX parsing
-- Implement conditional rendering detection
-- Implement list rendering (map) detection
-- Assign proper dirty bits to bindings
-
-### 3. Delta Patch Module (`binary/src/delta.rs`)
-
-The delta module generates and applies binary patches.
-
-```rust
-pub fn generate_delta(base: &[u8], target: &[u8]) -> Result<Vec<u8>>;
-pub fn generate_delta_with_block_size(
-    base: &[u8],
-    target: &[u8],
-    block_size: usize,
-) -> Result<Vec<u8>>;
-pub fn apply_delta(base: &[u8], patch: &[u8]) -> Result<Vec<u8>>;
-```
-
-**Changes Required:**
-- Implement size comparison to return full target when patch is larger
-- Implement patch chunk handling in WASM client
-
-### 4. Morph Module (`morph/src/lib.rs`)
-
-The morph module applies state changes to the DOM via dirty bit tracking.
-
-```rust
-pub enum BindingType {
-    Text = 1,
-    Attribute = 2,
-    ClassToggle = 3,  // TODO: Implement
-    Style = 4,        // TODO: Implement
+/// Token generator with Ed25519 signing
+pub struct TokenGenerator {
+    signing_key: ed25519_dalek::SigningKey,
+    access_ttl: Duration,
+    refresh_ttl: Duration,
 }
 
-pub fn patch<S: ComponentState>(&self, state: &S) -> Vec<RenderOp>;
-```
-
-**Changes Required:**
-- Implement ClassToggle binding type
-- Implement Style binding type
-- Add tests for all binding types
-
-### 5. Binary Validator (`binary/src/deserializer.rs`)
-
-The validator ensures binary streams are valid before processing.
-
-```rust
-pub struct HtipStream<'a> {
-    data: &'a [u8],
-    header: HtipHeader,
-}
-
-impl<'a> HtipStream<'a> {
-    pub fn new(data: &'a [u8], verifying_key: &VerifyingKey) -> Result<Self>;
+impl TokenGenerator {
+    /// Generate a new access token for a user
+    pub fn generate_access(&self, user_id: &str) -> Result<AuthToken, AuthError>;
+    
+    /// Generate a refresh token for token renewal
+    pub fn generate_refresh(&self, user_id: &str) -> Result<AuthToken, AuthError>;
+    
+    /// Verify token signature and expiration
+    pub fn verify(&self, token: &AuthToken) -> Result<(), AuthError>;
 }
 ```
 
-**Changes Required:**
-- Add CRC32 checksum validation
-- Improve error types for specific failure modes
-
-### 6. Storage Stats (`cache/src/storage/mod.rs`)
-
-The storage module provides cache statistics.
+#### Credential Verification
 
 ```rust
-pub struct StorageStats {
-    pub indexeddb_size: u64,
-    pub cache_api_size: u64,
-    pub entry_count: u32,
+/// Password hasher using Argon2id
+pub struct PasswordHasher {
+    config: argon2::Config<'static>,
 }
 
-pub async fn get_storage_stats() -> Result<StorageStats, JsValue>;
+impl PasswordHasher {
+    /// Hash a password for storage
+    pub fn hash(&self, password: &str) -> Result<String, AuthError>;
+    
+    /// Verify a password against stored hash
+    pub fn verify(&self, password: &str, hash: &str) -> Result<bool, AuthError>;
+}
+
+/// User credential store interface
+#[async_trait]
+pub trait CredentialStore: Send + Sync {
+    /// Get password hash for user
+    async fn get_password_hash(&self, email: &str) -> Result<Option<String>, AuthError>;
+    
+    /// Check if token is revoked
+    async fn is_token_revoked(&self, jti: &str) -> Result<bool, AuthError>;
+    
+    /// Revoke a token
+    async fn revoke_token(&self, jti: &str) -> Result<(), AuthError>;
+}
 ```
 
-**Changes Required:**
-- Implement actual IndexedDB size calculation
-- Implement Cache API size calculation
-- Implement entry counting
+### 2. Error Handling System
+
+#### Safe Mutex Wrapper
+
+```rust
+/// A mutex wrapper that handles poisoning gracefully
+pub struct SafeMutex<T> {
+    inner: std::sync::Mutex<T>,
+}
+
+impl<T> SafeMutex<T> {
+    pub fn new(value: T) -> Self {
+        Self { inner: std::sync::Mutex::new(value) }
+    }
+    
+    /// Lock the mutex, recovering from poisoning if necessary
+    pub fn lock(&self) -> Result<SafeMutexGuard<'_, T>, LockError> {
+        match self.inner.lock() {
+            Ok(guard) => Ok(SafeMutexGuard { guard }),
+            Err(poisoned) => {
+                // Log the poisoning event
+                tracing::warn!("Mutex was poisoned, recovering");
+                // Recover by taking the inner value
+                Ok(SafeMutexGuard { guard: poisoned.into_inner() })
+            }
+        }
+    }
+}
+
+/// Error type for lock operations
+#[derive(Debug, thiserror::Error)]
+pub enum LockError {
+    #[error("Lock acquisition failed: {0}")]
+    AcquisitionFailed(String),
+}
+```
+
+#### Structured Error Types
+
+```rust
+/// Production error type with full context
+#[derive(Debug, thiserror::Error)]
+pub enum DxError {
+    #[error("Authentication failed: {message}")]
+    Auth {
+        message: String,
+        code: AuthErrorCode,
+        #[source]
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    },
+    
+    #[error("Database error: {message}")]
+    Database {
+        message: String,
+        query_context: Option<String>,
+        #[source]
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    },
+    
+    #[error("Configuration error: {message}")]
+    Config {
+        message: String,
+        key: String,
+    },
+    
+    #[error("Internal error: {message}")]
+    Internal {
+        message: String,
+        #[source]
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    },
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum AuthErrorCode {
+    InvalidCredentials = 1001,
+    TokenExpired = 1002,
+    TokenInvalid = 1003,
+    TokenRevoked = 1004,
+    RateLimited = 1005,
+    CsrfInvalid = 1006,
+}
+```
+
+### 3. Security Middleware
+
+#### Security Headers Configuration
+
+```rust
+/// Security headers configuration
+#[derive(Debug, Clone)]
+pub struct SecurityConfig {
+    /// Content Security Policy directives
+    pub csp: ContentSecurityPolicy,
+    /// HSTS max-age in seconds
+    pub hsts_max_age: u64,
+    /// Include subdomains in HSTS
+    pub hsts_include_subdomains: bool,
+    /// X-Frame-Options value
+    pub frame_options: FrameOptions,
+    /// Referrer policy
+    pub referrer_policy: ReferrerPolicy,
+    /// Whether to use relaxed settings for development
+    pub development_mode: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct ContentSecurityPolicy {
+    pub default_src: Vec<String>,
+    pub script_src: Vec<String>,
+    pub style_src: Vec<String>,
+    pub img_src: Vec<String>,
+    pub connect_src: Vec<String>,
+    pub frame_ancestors: Vec<String>,
+}
+
+impl SecurityConfig {
+    /// Create production-safe defaults
+    pub fn production() -> Self;
+    
+    /// Create development-friendly defaults
+    pub fn development() -> Self;
+    
+    /// Build the CSP header value
+    pub fn build_csp_header(&self) -> String;
+}
+```
+
+#### Rate Limiter
+
+```rust
+/// Sliding window rate limiter
+pub struct RateLimiter {
+    /// Storage backend for rate limit counters
+    store: Arc<dyn RateLimitStore>,
+    /// Default limits by endpoint category
+    limits: HashMap<EndpointCategory, RateLimit>,
+}
+
+#[derive(Debug, Clone, Copy, Hash, Eq, PartialEq)]
+pub enum EndpointCategory {
+    Auth,
+    Api,
+    Static,
+}
+
+#[derive(Debug, Clone)]
+pub struct RateLimit {
+    /// Maximum requests allowed
+    pub max_requests: u32,
+    /// Time window in seconds
+    pub window_seconds: u64,
+}
+
+#[async_trait]
+pub trait RateLimitStore: Send + Sync {
+    /// Increment counter and return current count
+    async fn increment(&self, key: &str, window: u64) -> Result<u32, RateLimitError>;
+    
+    /// Get time until window resets
+    async fn ttl(&self, key: &str) -> Result<u64, RateLimitError>;
+}
+
+impl RateLimiter {
+    /// Check if request should be rate limited
+    pub async fn check(&self, ip: &str, category: EndpointCategory) -> Result<RateLimitResult, RateLimitError>;
+}
+
+pub enum RateLimitResult {
+    Allowed { remaining: u32 },
+    Limited { retry_after: u64 },
+}
+```
+
+#### CSRF Protection
+
+```rust
+/// CSRF token manager
+pub struct CsrfManager {
+    /// Secret key for token generation
+    secret: [u8; 32],
+    /// Token TTL
+    ttl: Duration,
+}
+
+impl CsrfManager {
+    /// Generate a new CSRF token bound to a session
+    pub fn generate(&self, session_id: &str) -> String;
+    
+    /// Validate a CSRF token
+    pub fn validate(&self, token: &str, session_id: &str) -> Result<(), CsrfError>;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum CsrfError {
+    #[error("CSRF token missing")]
+    Missing,
+    #[error("CSRF token invalid")]
+    Invalid,
+    #[error("CSRF token expired")]
+    Expired,
+}
+```
+
+### 4. WASM Client Test Infrastructure
+
+#### Test Harness
+
+```rust
+/// Mock host functions for WASM testing
+pub struct MockHost {
+    /// Cloned templates
+    pub cloned_templates: Vec<u32>,
+    /// Cached templates
+    pub cached_templates: HashMap<u32, Vec<u8>>,
+    /// DOM operations log
+    pub dom_ops: Vec<DomOp>,
+    /// Event listeners
+    pub listeners: Vec<(u32, u32, u32)>,
+    /// Cached base data for delta patching
+    pub cache: HashMap<u32, Vec<u8>>,
+}
+
+#[derive(Debug, Clone)]
+pub enum DomOp {
+    Append { parent: u32, child: u32 },
+    Remove { node: u32 },
+    SetText { node: u32, text: String },
+    SetAttr { node: u32, key: String, value: String },
+    ToggleClass { node: u32, class: String, enable: bool },
+}
+
+impl MockHost {
+    /// Create HTIP stream for testing
+    pub fn create_htip_stream(&self, ops: &[HtipOp]) -> Vec<u8>;
+    
+    /// Verify expected DOM operations occurred
+    pub fn verify_ops(&self, expected: &[DomOp]) -> bool;
+}
+```
+
+### 5. Query Module Integration
+
+```rust
+/// Production query client with database integration
+pub struct ProductionQueryClient {
+    /// Connection pool
+    pool: sqlx::PgPool,
+    /// Query cache
+    cache: QueryCache<Vec<u8>>,
+    /// Query timeout
+    timeout: Duration,
+}
+
+impl ProductionQueryClient {
+    /// Execute a parameterized query
+    pub async fn query<T: DeserializeOwned>(
+        &self,
+        sql: &str,
+        params: &[&(dyn sqlx::Encode<'_, sqlx::Postgres> + Sync)],
+    ) -> Result<Vec<T>, QueryError>;
+    
+    /// Execute with caching
+    pub async fn query_cached<T: DeserializeOwned + Serialize>(
+        &self,
+        key: QueryKey,
+        sql: &str,
+        params: &[&(dyn sqlx::Encode<'_, sqlx::Postgres> + Sync)],
+        ttl: Duration,
+    ) -> Result<Vec<T>, QueryError>;
+}
+```
+
+### 6. Sync Module Integration
+
+```rust
+/// Production WebSocket manager
+pub struct WebSocketManager {
+    /// Active connections
+    connections: DashMap<ConnectionId, WebSocketConnection>,
+    /// Channel subscriptions
+    channels: ChannelManager,
+    /// Message buffer for reconnection
+    buffer: MessageBuffer,
+    /// Presence tracker
+    presence: PresenceTracker,
+}
+
+impl WebSocketManager {
+    /// Handle new WebSocket connection
+    pub async fn handle_connection(&self, ws: WebSocket, user_id: String) -> Result<(), SyncError>;
+    
+    /// Send message to channel
+    pub async fn publish(&self, channel: ChannelId, message: BinaryMessage) -> Result<(), SyncError>;
+    
+    /// Get presence for channel
+    pub fn get_presence(&self, channel: ChannelId) -> Vec<String>;
+}
+
+/// Message buffer for offline support
+pub struct MessageBuffer {
+    /// Buffered messages per connection
+    buffers: DashMap<ConnectionId, VecDeque<BinaryMessage>>,
+    /// Max buffer size
+    max_size: usize,
+}
+```
 
 ## Data Models
 
-### HTIP Binary Format
+### Authentication Data
 
-```
-┌─────────────────────────────────────────┐
-│  HEADER (77 bytes fixed)                │
-├─────────────────────────────────────────┤
-│  - Magic: b"DXB1" (4 bytes)             │
-│  - Version: 1 (1 byte)                  │
-│  - Signature: Ed25519 (64 bytes)        │
-│  - Template Count: u16                  │
-│  - String Count: u32                    │
-│  - Total Size: u32                      │
-│  - CRC32 Checksum: u32 (NEW)            │
-├─────────────────────────────────────────┤
-│  STRING TABLE (variable)                │
-├─────────────────────────────────────────┤
-│  TEMPLATE DICTIONARY (variable)         │
-├─────────────────────────────────────────┤
-│  OPCODE STREAM (variable)               │
-└─────────────────────────────────────────┘
+```rust
+/// User record for authentication
+pub struct User {
+    pub id: String,
+    pub email: String,
+    pub password_hash: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Token revocation record
+pub struct RevokedToken {
+    pub jti: String,
+    pub revoked_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
+/// Rate limit record
+pub struct RateLimitRecord {
+    pub key: String,
+    pub count: u32,
+    pub window_start: DateTime<Utc>,
+}
 ```
 
-### Delta Patch Format
+### Error Response Format
 
+```rust
+/// Standardized error response
+#[derive(Debug, Serialize)]
+pub struct ErrorResponse {
+    pub error: ErrorDetail,
+    pub request_id: String,
+    pub timestamp: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ErrorDetail {
+    pub code: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<String>,
+}
 ```
-┌─────────────────────────────────────────┐
-│  HEADER                                 │
-├─────────────────────────────────────────┤
-│  - Magic: b"DXDP" (4 bytes)             │
-│  - Version: 1 (1 byte)                  │
-│  - Base Hash: BLAKE3 (32 bytes)         │
-│  - Target Hash: BLAKE3 (32 bytes)       │
-│  - Target Size: u32                     │
-├─────────────────────────────────────────┤
-│  OPERATIONS (variable)                  │
-│  - Copy(offset, length)                 │
-│  - Insert(data)                         │
-└─────────────────────────────────────────┘
-```
+
+
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-### Property 1: Parser Round-Trip Consistency
+Based on the prework analysis, the following properties have been identified after eliminating redundancy:
 
-*For any* valid TSX source, parsing then pretty-printing then parsing again SHALL produce an equivalent AST (same component count, import count, export count, and content hash).
+### Authentication Properties
 
-**Validates: Requirements 1.5**
+**Property 1: Password Hash Round-Trip**
+*For any* valid password string, hashing with Argon2id and then verifying the same password against the hash SHALL return true.
+**Validates: Requirements 1.1**
 
-### Property 2: Parser Error Location Accuracy
+**Property 2: Token Signature Integrity**
+*For any* generated Ed25519 token, the signature SHALL verify successfully with the corresponding public key, and any modification to the token payload SHALL cause verification to fail.
+**Validates: Requirements 1.2, 1.3, 1.5**
 
-*For any* syntactically invalid TSX source, the parser SHALL return an error with line and column coordinates that are within the bounds of the source file.
+**Property 3: Token Expiration Enforcement**
+*For any* token with expiration time T, verification SHALL succeed when current_time < T and SHALL fail when current_time >= T.
+**Validates: Requirements 1.3, 1.4**
 
-**Validates: Requirements 1.3**
+**Property 4: Token Refresh Validity**
+*For any* valid refresh token within its grace period, refreshing SHALL produce a new valid access token with a fresh expiration time.
+**Validates: Requirements 1.6**
 
-### Property 3: Parser Banned Keyword Detection
+**Property 5: Token Revocation Effectiveness**
+*For any* revoked token, subsequent verification attempts SHALL fail regardless of the token's expiration status.
+**Validates: Requirements 1.7**
 
-*For any* TSX source containing a banned keyword (eval, innerHTML, outerHTML, document.write, Function(, dangerouslySetInnerHTML, javascript:, data:text/html), the parser SHALL reject the source with a security error.
+### Error Handling Properties
 
-**Validates: Requirements 1.4**
+**Property 6: Mutex Poisoning Recovery**
+*For any* SafeMutex that has been poisoned by a panicking thread, subsequent lock() calls SHALL return Ok with the recovered value instead of panicking.
+**Validates: Requirements 2.1**
 
-### Property 4: Delta Patch Round-Trip
-
-*For any* base and target byte sequences, generating a delta patch and applying it to the base SHALL produce a byte sequence identical to the target.
-
-**Validates: Requirements 3.2, 3.3**
-
-### Property 5: Delta Patch Size Bound
-
-*For any* base and target byte sequences, the generated delta patch size SHALL be less than or equal to the target size plus a fixed header overhead.
-
-**Validates: Requirements 3.1, 3.4**
-
-### Property 6: Morph Dirty Bit Processing
-
-*For any* dirty bit mask and binding map, the morph module SHALL generate exactly one RenderOp for each binding associated with each set dirty bit.
-
-**Validates: Requirements 4.5**
-
-### Property 7: Morph Binding Type Coverage
-
-*For any* binding type (Text, Attribute, ClassToggle, Style), when the corresponding dirty bit is set, the morph module SHALL generate a RenderOp with the correct opcode.
-
-**Validates: Requirements 4.1, 4.2, 4.3, 4.4**
-
-### Property 8: Binary Validation Magic Bytes
-
-*For any* byte sequence that does not start with b"DXB1", the binary validator SHALL return an InvalidMagic error.
-
-**Validates: Requirements 5.1**
-
-### Property 9: Binary Validation Version
-
-*For any* byte sequence with valid magic but unsupported version, the binary validator SHALL return an UnsupportedVersion error.
-
-**Validates: Requirements 5.2**
-
-### Property 10: Binary Validation Signature
-
-*For any* byte sequence with valid magic and version but invalid Ed25519 signature, the binary validator SHALL return a SignatureVerificationFailed error.
-
-**Validates: Requirements 5.3**
-
-### Property 11: Binary Validation Checksum
-
-*For any* byte sequence with valid magic, version, and signature but invalid CRC32 checksum, the binary validator SHALL return a ChecksumMismatch error.
-
-**Validates: Requirements 5.4**
-
-### Property 12: Splitter No Dummy Templates
-
-*For any* parsed component, the splitter SHALL NOT produce templates containing placeholder strings like "dummy", "TODO", or "placeholder".
-
+**Property 7: Error Isolation**
+*For any* component failure within an ErrorBoundary, other components outside that boundary SHALL continue to operate normally.
 **Validates: Requirements 2.4**
 
-### Property 13: Splitter Conditional Binding Generation
+**Property 8: Structured Error Completeness**
+*For any* DxError instance, it SHALL contain a non-empty error code, a non-empty message, and optionally a source error and recovery suggestion.
+**Validates: Requirements 2.5**
 
-*For any* component containing conditional rendering (&&, ternary), the splitter SHALL generate at least one binding entry with a conditional flag.
+### WASM Client Properties
 
-**Validates: Requirements 2.2**
+**Property 9: Delta Patch Round-Trip**
+*For any* valid base data and delta patch, applying the patch and then generating a new patch from the result to the original SHALL produce an identity patch (or equivalent data).
+**Validates: Requirements 3.2**
 
-### Property 14: Splitter Iteration Binding Generation
+**Property 10: Allocator Non-Overlap**
+*For any* sequence of allocations from the bump allocator, no two allocated regions SHALL overlap in memory.
+**Validates: Requirements 3.3**
 
-*For any* component containing list rendering (.map()), the splitter SHALL generate at least one binding entry with an iteration flag.
+**Property 11: Malformed Stream Resilience**
+*For any* byte sequence (including random/malformed data), processing it as an HTIP stream SHALL either succeed or return an error code without crashing or causing undefined behavior.
+**Validates: Requirements 3.4, 3.5**
 
-**Validates: Requirements 2.3**
+### Security Headers Properties
+
+**Property 12: Security Headers Presence**
+*For any* HTTP response from the server, it SHALL contain all required security headers: Content-Security-Policy, Strict-Transport-Security, X-Frame-Options, X-Content-Type-Options, X-XSS-Protection, and Referrer-Policy.
+**Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6**
+
+### Rate Limiting Properties
+
+**Property 13: Rate Limit Counting Accuracy**
+*For any* sequence of N requests from the same IP within a time window, the rate limiter SHALL report a count of exactly N.
+**Validates: Requirements 5.1**
+
+**Property 14: Rate Limit Enforcement**
+*For any* IP that has made max_requests requests within the window, the next request SHALL receive HTTP 429 with a valid Retry-After header.
+**Validates: Requirements 5.2, 5.3**
+
+**Property 15: Sliding Window Correctness**
+*For any* request made at time T, it SHALL only count against windows that include time T, preventing burst attacks at window boundaries.
+**Validates: Requirements 5.5**
+
+### CSRF Properties
+
+**Property 16: CSRF Token Uniqueness**
+*For any* two CSRF tokens generated for different sessions, they SHALL be cryptographically distinct (collision probability < 2^-128).
+**Validates: Requirements 6.1**
+
+**Property 17: CSRF Validation Strictness**
+*For any* POST/PUT/DELETE request, it SHALL be rejected with HTTP 403 if the CSRF token is missing, invalid, expired, or bound to a different session.
+**Validates: Requirements 6.3, 6.4, 6.5**
+
+**Property 18: CSRF Token Location Flexibility**
+*For any* valid CSRF token, it SHALL be accepted whether provided in a form field or a custom header.
+**Validates: Requirements 6.6**
+
+### Query Module Properties
+
+**Property 19: SQL Injection Prevention**
+*For any* user-provided input containing SQL injection patterns (quotes, semicolons, comments), parameterized queries SHALL escape or reject the input without executing malicious SQL.
+**Validates: Requirements 8.2**
+
+**Property 20: Connection Pool Reuse**
+*For any* sequence of queries, the number of database connections created SHALL be bounded by the pool size, regardless of query count.
+**Validates: Requirements 8.3**
+
+**Property 21: Query Error Structure**
+*For any* failed query, the returned error SHALL contain the error type, a sanitized message (no credentials), and query context (table/operation).
+**Validates: Requirements 8.4**
+
+### Sync Module Properties
+
+**Property 22: Pub/Sub Delivery**
+*For any* message published to a channel, all active subscribers to that channel SHALL receive the message exactly once.
+**Validates: Requirements 9.2**
+
+**Property 23: Message Buffer Replay**
+*For any* messages sent while a client is disconnected, upon reconnection the client SHALL receive all buffered messages in order.
+**Validates: Requirements 9.3**
+
+**Property 24: Presence Accuracy**
+*For any* channel, the presence list SHALL contain exactly the user IDs of currently connected clients subscribed to that channel.
+**Validates: Requirements 9.4**
+
+**Property 25: Acknowledgment Guarantee**
+*For any* message with acknowledgment enabled, the sender SHALL receive an ack if and only if the message was successfully delivered to at least one subscriber.
+**Validates: Requirements 9.5**
+
+### Server Error Handling Properties
+
+**Property 26: Error Response Sanitization**
+*For any* unhandled exception in production mode, the error response SHALL NOT contain stack traces, internal paths, or sensitive configuration details.
+**Validates: Requirements 7.5**
 
 ## Error Handling
 
-### Error Types
+### Error Categories
+
+1. **Authentication Errors** (1xxx codes)
+   - 1001: Invalid credentials
+   - 1002: Token expired
+   - 1003: Token invalid (signature mismatch)
+   - 1004: Token revoked
+   - 1005: Rate limited
+   - 1006: CSRF validation failed
+
+2. **Database Errors** (2xxx codes)
+   - 2001: Connection failed
+   - 2002: Query timeout
+   - 2003: Constraint violation
+   - 2004: Transaction failed
+
+3. **Sync Errors** (3xxx codes)
+   - 3001: Connection lost
+   - 3002: Channel not found
+   - 3003: Message delivery failed
+   - 3004: Buffer overflow
+
+4. **Internal Errors** (5xxx codes)
+   - 5001: Configuration error
+   - 5002: Lock acquisition failed
+   - 5003: Resource exhausted
+
+### Error Recovery Strategies
 
 ```rust
-#[derive(Debug, thiserror::Error)]
-pub enum DxError {
-    // Parser errors
-    #[error("Parse error at {file}:{line}:{column}: {message}")]
-    ParseError {
-        file: PathBuf,
-        line: usize,
-        column: usize,
-        message: String,
-    },
-    
-    #[error("Security violation in {file}: banned keyword '{keyword}' detected")]
-    SecurityViolation {
-        file: PathBuf,
-        keyword: String,
-    },
-    
-    // Binary errors
-    #[error("Invalid magic bytes: expected DXB1")]
-    InvalidMagic,
-    
-    #[error("Unsupported version: {0}")]
-    UnsupportedVersion(u8),
-    
-    #[error("Signature verification failed")]
-    SignatureVerificationFailed,
-    
-    #[error("Checksum mismatch: expected {expected}, got {actual}")]
-    ChecksumMismatch { expected: u32, actual: u32 },
-    
-    // Delta errors
-    #[error("Delta patch corrupted")]
-    DeltaCorrupted,
-    
-    #[error("Base hash mismatch")]
-    BaseHashMismatch,
+/// Error recovery configuration
+pub struct RecoveryConfig {
+    /// Maximum retry attempts
+    pub max_retries: u32,
+    /// Base delay between retries (exponential backoff)
+    pub base_delay: Duration,
+    /// Maximum delay cap
+    pub max_delay: Duration,
+    /// Jitter factor (0.0 - 1.0)
+    pub jitter: f64,
+}
+
+impl Default for RecoveryConfig {
+    fn default() -> Self {
+        Self {
+            max_retries: 3,
+            base_delay: Duration::from_millis(100),
+            max_delay: Duration::from_secs(10),
+            jitter: 0.1,
+        }
+    }
 }
 ```
-
-### Error Recovery Strategy
-
-1. **Parser Errors**: Fail fast with detailed location information
-2. **Binary Validation Errors**: Reject the stream, do not attempt partial processing
-3. **Delta Errors**: Fall back to full binary download
-4. **Runtime Errors**: Isolate to component via error boundaries
 
 ## Testing Strategy
 
-### Unit Tests
+### Dual Testing Approach
 
-Unit tests verify specific examples and edge cases:
+The testing strategy employs both unit tests and property-based tests:
 
-- Parser: Test each hook type extraction
-- Splitter: Test conditional and iteration detection
-- Delta: Test edge cases (empty, identical, completely different)
-- Morph: Test each binding type
-- Validator: Test each validation step
+- **Unit tests**: Verify specific examples, edge cases, and error conditions
+- **Property tests**: Verify universal properties across randomly generated inputs
 
-### Property-Based Tests
+### Property-Based Testing Configuration
 
-Property-based tests verify universal properties using `proptest`:
+- **Framework**: `proptest` crate for Rust
+- **Minimum iterations**: 100 per property test
+- **Tag format**: `Feature: production-readiness, Property {number}: {property_text}`
 
-```rust
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(100))]
-    
-    // Property 1: Parser Round-Trip
-    #[test]
-    fn parser_roundtrip(source in valid_tsx_component()) {
-        let ast1 = parse(&source)?;
-        let printed = pretty_print(&ast1);
-        let ast2 = parse(&printed)?;
-        prop_assert_eq!(ast1.components.len(), ast2.components.len());
-    }
-    
-    // Property 4: Delta Round-Trip
-    #[test]
-    fn delta_roundtrip(base in vec(any::<u8>(), 0..10000), 
-                       target in vec(any::<u8>(), 0..10000)) {
-        let patch = generate_delta(&base, &target)?;
-        let result = apply_delta(&base, &patch)?;
-        prop_assert_eq!(result, target);
-    }
-}
-```
+### Test Categories
 
-### Integration Tests
+1. **Authentication Tests**
+   - Password hashing round-trip (Property 1)
+   - Token generation and verification (Properties 2, 3)
+   - Token refresh flow (Property 4)
+   - Token revocation (Property 5)
 
-Integration tests verify the full pipeline:
+2. **Error Handling Tests**
+   - Mutex poisoning recovery (Property 6)
+   - Error isolation (Property 7)
+   - Error structure validation (Property 8)
 
-1. Compile TSX → HTIP binary
-2. Serve binary via HTTP
-3. Load in headless browser
-4. Verify DOM matches expected output
+3. **WASM Client Tests**
+   - Delta patch round-trip (Property 9)
+   - Allocator correctness (Property 10)
+   - Malformed input handling (Property 11)
 
-### Benchmark Tests
+4. **Security Middleware Tests**
+   - Header presence (Property 12)
+   - Rate limiting (Properties 13, 14, 15)
+   - CSRF validation (Properties 16, 17, 18)
 
-Benchmark tests track performance:
+5. **Query Module Tests**
+   - SQL injection prevention (Property 19)
+   - Connection pooling (Property 20)
+   - Error structure (Property 21)
 
-- Parser throughput (lines/sec, bytes/sec)
-- Delta generation/application speed
-- SSR rendering time
-- WASM initialization time
+6. **Sync Module Tests**
+   - Pub/sub delivery (Property 22)
+   - Message buffering (Property 23)
+   - Presence tracking (Property 24)
+   - Acknowledgments (Property 25)
 
-## Implementation Notes
+7. **Integration Tests**
+   - End-to-end authentication flow
+   - SSR with bot detection
+   - Binary streaming with delta patching
+   - Error response format validation
 
-### Priority Order
+### Coverage Requirements
 
-1. **Critical Path TODOs** (blocks production use)
-   - JSX splitter proper implementation
-   - Morph ClassToggle/Style bindings
-   - CRC32 checksum validation
-
-2. **Test Coverage** (ensures correctness)
-   - Property tests for all properties
-   - Server integration tests
-   - E2E tests
-
-3. **Documentation** (enables adoption)
-   - API rustdoc
-   - Example applications
-
-4. **Polish** (improves experience)
-   - Error messages
-   - Storage stats
-   - Performance tracking
-
-### Dependencies
-
-- `proptest` 1.4 for property-based testing
-- `crc32fast` for CRC32 checksum
-- `axum-test` for server integration tests
-- `headless_chrome` or `playwright` for E2E tests
+- **Critical modules** (auth, error, client): Minimum 80% line coverage
+- **Security modules** (rate limiter, CSRF): Minimum 90% line coverage
+- **Overall workspace**: Minimum 70% line coverage

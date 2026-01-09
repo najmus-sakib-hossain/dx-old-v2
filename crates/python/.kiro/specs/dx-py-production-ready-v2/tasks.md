@@ -190,43 +190,43 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - **Property 16: Class Inheritance**
     - **Validates: Requirements 6.1-6.8**
 
-- [-] 8. Checkpoint - Language Features
+- [x] 8. Checkpoint - Language Features
   - Ensure all tests pass, ask the user if questions arise.
   - Verify comprehensions, exceptions, classes work via manual testing
 
-- [ ] 9. Implement JSON Module
-  - [ ] 9.1 Implement json.dumps() serialization
+- [x] 9. Implement JSON Module
+  - [x] 9.1 Implement json.dumps() serialization
     - Create `runtime/dx-py-core/src/stdlib/json.rs`
     - Implement recursive serialization for all JSON types
     - Handle string escaping properly
     - Return error for non-serializable types
     - _Requirements: 7.5_
 
-  - [ ] 9.2 Implement json.loads() parsing
+  - [x] 9.2 Implement json.loads() parsing
     - Implement JSON parser (recursive descent)
     - Parse null, bool, number, string, array, object
     - Return proper Python types
     - Handle parse errors gracefully
     - _Requirements: 7.6_
 
-  - [ ] 9.3 Register json module in module system
+  - [x] 9.3 Register json module in module system
     - Add json to builtin_modules list in VM
     - Create module with dumps and loads functions
     - Ensure import json works
     - _Requirements: 7.1, 7.4_
 
-  - [ ] 9.4 Write property tests for JSON module
+  - [x] 9.4 Write property tests for JSON module
     - **Property 17: JSON Round-Trip**
     - **Validates: Requirements 7.5, 7.6**
 
-- [ ] 10. Fix Module Import Caching
-  - [ ] 10.1 Ensure module caching works correctly
+- [x] 10. Fix Module Import Caching
+  - [x] 10.1 Ensure module caching works correctly
     - Verify modules dict is checked before loading
     - Ensure same object returned for repeated imports
     - Test with multiple import statements
     - _Requirements: 7.7, 7.8_
 
-  - [ ] 10.2 Write property test for module caching
+  - [x] 10.2 Write property test for module caching
     - **Property 18: Module Import Caching**
     - **Validates: Requirements 7.7**
 

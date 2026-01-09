@@ -2,200 +2,165 @@
 
 ## Introduction
 
-This specification defines the requirements for making the dx-www codebase production-ready. The codebase is a high-performance web framework with a TSX-to-binary compilation pipeline. While the architecture is sound and follows Rust best practices, there are gaps in implementation completeness, test coverage, and documentation that must be addressed before production deployment.
-
-The goal is to close all critical TODOs, achieve comprehensive test coverage, complete API documentation, and ensure all core features are fully implemented.
+This specification defines the requirements for making the dx-www framework production-ready. The framework currently has excellent architectural foundations but contains critical gaps in authentication, error handling, testing, and security that must be addressed before production deployment. This effort will transform dx-www from a pre-alpha framework (v0.1.0) into a production-grade system suitable for real-world applications.
 
 ## Glossary
 
-- **Parser**: The module that parses TSX/JSX source files into an AST using OXC or regex fallback
+- **Auth_Middleware**: The Axum middleware component responsible for authenticating HTTP requests using bearer tokens
+- **Token_Generator**: The component that creates cryptographically signed authentication tokens using Ed25519
+- **Error_Boundary**: A component-level error isolation mechanism that prevents cascading failures
+- **WASM_Client**: The sub-20KB WebAssembly runtime that executes in the browser
 - **HTIP**: Hyper Text Interchange Protocol - the binary format for template streaming
-- **Delta_Patch**: Binary diff format for efficient incremental updates
-- **Tree_Shaker**: Module that eliminates unused code from the compilation output
-- **Morph**: The DOM morphing/diffing layer that applies state changes to the DOM
-- **Reactor**: Cross-platform I/O abstraction layer (io_uring, epoll, kqueue, IOCP)
-- **SSR**: Server-Side Rendering - generating HTML on the server for SEO and initial load
-- **WASM_Client**: The WebAssembly runtime that executes in the browser
-- **Dirty_Bit**: A flag indicating which component state fields have changed
-- **Binding_Map**: Static lookup table mapping dirty bits to DOM update operations
+- **Delta_Patch**: A binary diff mechanism for efficient incremental updates
+- **Mutex_Guard**: A lock guard that provides exclusive access to shared state
+- **Security_Headers**: HTTP response headers that protect against common web vulnerabilities (CSP, HSTS, X-Frame-Options)
+- **Rate_Limiter**: A component that restricts the number of requests from a client within a time window
+- **CSRF_Token**: Cross-Site Request Forgery protection token embedded in forms and validated on submission
 
 ## Requirements
 
-### Requirement 1: Parser Completeness
+### Requirement 1: Production Authentication System
 
-**User Story:** As a developer, I want the parser to correctly handle all valid TSX/JSX syntax, so that my components compile without errors.
-
-#### Acceptance Criteria
-
-1. WHEN parsing valid TSX source, THE Parser SHALL produce a complete AST with all components, imports, and exports extracted
-2. WHEN parsing JSX with nested expressions, THE Parser SHALL correctly identify all dynamic bindings
-3. WHEN parsing fails, THE Parser SHALL return an error with accurate line and column information
-4. WHEN parsing source with banned keywords (eval, innerHTML, etc.), THE Parser SHALL reject the source with a security error
-5. FOR ALL valid TSX sources, parsing then pretty-printing then parsing again SHALL produce an equivalent AST (round-trip property)
-6. THE Parser SHALL support all React hook patterns (useState, useEffect, useMemo, useCallback, useRef)
-
-### Requirement 2: JSX Splitter Implementation
-
-**User Story:** As a developer, I want the JSX splitter to correctly separate templates from bindings, so that the binary output is optimized.
+**User Story:** As a developer, I want a complete authentication system with real credential verification, so that I can secure my application against unauthorized access.
 
 #### Acceptance Criteria
 
-1. WHEN splitting a component, THE Splitter SHALL extract static HTML templates from dynamic expressions
-2. WHEN a component contains conditional rendering, THE Splitter SHALL generate appropriate binding entries
-3. WHEN a component contains list rendering (map), THE Splitter SHALL generate iteration bindings
-4. THE Splitter SHALL NOT produce "dummy templates" - all templates must be derived from actual JSX
-5. FOR ALL components, the generated templates combined with bindings SHALL reproduce the original component behavior
+1. WHEN a user submits login credentials, THE Auth_Middleware SHALL verify the password hash against the stored hash using Argon2id
+2. WHEN credentials are valid, THE Token_Generator SHALL create a signed Ed25519 token with configurable expiration
+3. WHEN a request includes a bearer token, THE Auth_Middleware SHALL verify the token signature and expiration before allowing access
+4. WHEN a token is expired or invalid, THE Auth_Middleware SHALL return HTTP 401 Unauthorized with a descriptive error
+5. IF the token verification fails due to signature mismatch, THEN THE Auth_Middleware SHALL log the attempt and reject the request
+6. THE Auth_Middleware SHALL support token refresh without requiring re-authentication within a configurable grace period
+7. WHEN a user logs out, THE Auth_Middleware SHALL invalidate the token immediately
 
-### Requirement 3: Delta Patching Completeness
+### Requirement 2: Robust Error Handling
 
-**User Story:** As a developer, I want delta patching to work end-to-end, so that incremental updates are efficient.
-
-#### Acceptance Criteria
-
-1. WHEN generating a delta between two binary versions, THE Delta_Generator SHALL produce a minimal patch
-2. WHEN applying a delta patch, THE Delta_Applier SHALL reconstruct the target binary exactly
-3. FOR ALL base and target pairs, generating then applying a delta SHALL produce the exact target (round-trip property)
-4. WHEN the delta would be larger than the target, THE Delta_Generator SHALL return the full target instead
-5. THE WASM_Client SHALL implement patch chunk handling (currently stubbed)
-
-### Requirement 4: Morph Binding Completeness
-
-**User Story:** As a developer, I want all binding types to work, so that my components update correctly.
+**User Story:** As a developer, I want the framework to handle errors gracefully without crashing, so that my application remains stable under adverse conditions.
 
 #### Acceptance Criteria
 
-1. WHEN a Text binding is triggered, THE Morph SHALL update the text content of the target node
-2. WHEN an Attribute binding is triggered, THE Morph SHALL update the attribute value of the target node
-3. WHEN a ClassToggle binding is triggered, THE Morph SHALL add or remove the class from the target node
-4. WHEN a Style binding is triggered, THE Morph SHALL update the style property of the target node
-5. FOR ALL dirty bit patterns, the Morph SHALL process all set bits and generate correct RenderOps
+1. WHEN a Mutex lock is poisoned, THE Error_Boundary SHALL recover gracefully instead of panicking
+2. THE Error_Boundary SHALL replace all `.lock().unwrap()` calls with proper error handling that returns `Result` types
+3. WHEN an unexpected error occurs, THE Error_Boundary SHALL log the error with full context and continue operation
+4. IF a component fails, THEN THE Error_Boundary SHALL isolate the failure and prevent cascading crashes
+5. THE Error_Boundary SHALL provide structured error types with error codes, messages, and recovery suggestions
+6. WHEN Arc::get_mut() fails due to multiple references, THE Error_Boundary SHALL return an error instead of panicking
 
-### Requirement 5: Binary Validation
+### Requirement 3: WASM Client Test Coverage
 
-**User Story:** As a developer, I want binary streams to be validated, so that corrupted data is detected.
-
-#### Acceptance Criteria
-
-1. WHEN loading a binary stream, THE Validator SHALL verify the magic bytes match "DXB1"
-2. WHEN loading a binary stream, THE Validator SHALL verify the version is supported
-3. WHEN loading a binary stream, THE Validator SHALL verify the Ed25519 signature
-4. WHEN loading a binary stream, THE Validator SHALL verify the CRC32 checksum (currently TODO)
-5. IF validation fails, THE Validator SHALL return a specific error indicating the failure reason
-
-### Requirement 6: Storage Statistics
-
-**User Story:** As a developer, I want to monitor cache storage usage, so that I can optimize my application.
+**User Story:** As a developer, I want comprehensive tests for the WASM client, so that I can trust the browser runtime behaves correctly.
 
 #### Acceptance Criteria
 
-1. WHEN requesting storage stats, THE Cache SHALL return the IndexedDB size in bytes
-2. WHEN requesting storage stats, THE Cache SHALL return the Cache API size in bytes
-3. WHEN requesting storage stats, THE Cache SHALL return the total entry count
-4. THE Storage_Stats SHALL be accurate within 5% of actual usage
+1. THE WASM_Client SHALL have unit tests for all HTIP opcode handlers (CLONE, PATCH_TEXT, PATCH_ATTR, CLASS_TOGGLE, REMOVE, EVENT, DELTA_PATCH)
+2. THE WASM_Client SHALL have property-based tests for delta patch application verifying round-trip consistency
+3. THE WASM_Client SHALL have tests for memory allocation and deallocation in the bump allocator
+4. THE WASM_Client SHALL have tests for FFI boundary safety with invalid inputs
+5. WHEN processing malformed HTIP streams, THE WASM_Client SHALL handle errors gracefully without crashing
+6. THE WASM_Client SHALL have integration tests that verify end-to-end rendering from HTIP stream to DOM operations
 
-### Requirement 7: Server Integration Tests
+### Requirement 4: Security Headers Middleware
 
-**User Story:** As a developer, I want the server to be thoroughly tested, so that I can deploy with confidence.
-
-#### Acceptance Criteria
-
-1. THE Server SHALL have integration tests that verify the health check endpoint
-2. THE Server SHALL have integration tests that verify binary streaming
-3. THE Server SHALL have integration tests that verify SSR output for bots
-4. THE Server SHALL have integration tests that verify delta patch serving
-5. WHEN an error occurs, THE Server SHALL return appropriate HTTP status codes
-
-### Requirement 8: End-to-End Tests
-
-**User Story:** As a developer, I want end-to-end tests that verify the full pipeline, so that regressions are caught.
+**User Story:** As a developer, I want automatic security headers on all responses, so that my application is protected against common web vulnerabilities.
 
 #### Acceptance Criteria
 
-1. THE Test_Suite SHALL include tests that compile TSX, serve it, and verify browser rendering
-2. THE Test_Suite SHALL include tests that verify state updates propagate to the DOM
-3. THE Test_Suite SHALL include tests that verify event handlers are correctly wired
-4. THE Test_Suite SHALL include tests that verify SSR hydration works correctly
+1. THE Security_Headers middleware SHALL add Content-Security-Policy header with configurable directives
+2. THE Security_Headers middleware SHALL add Strict-Transport-Security header for HTTPS enforcement
+3. THE Security_Headers middleware SHALL add X-Frame-Options header to prevent clickjacking
+4. THE Security_Headers middleware SHALL add X-Content-Type-Options header to prevent MIME sniffing
+5. THE Security_Headers middleware SHALL add X-XSS-Protection header for legacy browser protection
+6. THE Security_Headers middleware SHALL add Referrer-Policy header with configurable policy
+7. WHEN in development mode, THE Security_Headers middleware SHALL use relaxed CSP to allow hot reloading
 
-### Requirement 9: API Documentation
+### Requirement 5: Rate Limiting
 
-**User Story:** As a developer, I want comprehensive API documentation, so that I can use the framework effectively.
-
-#### Acceptance Criteria
-
-1. THE Documentation SHALL include rustdoc for all public types and functions
-2. THE Documentation SHALL include usage examples for each crate
-3. THE Documentation SHALL include architecture diagrams showing data flow
-4. THE Documentation SHALL build without warnings (RUSTDOCFLAGS=-Dwarnings)
-5. THE Documentation SHALL be published to docs.rs or a custom documentation site
-
-### Requirement 10: Example Applications
-
-**User Story:** As a developer, I want complete example applications, so that I can learn how to use the framework.
+**User Story:** As a developer, I want rate limiting on authentication endpoints, so that my application is protected against brute force attacks.
 
 #### Acceptance Criteria
 
-1. THE Examples SHALL include a complete todo application with all features working
-2. THE Examples SHALL include a dashboard application demonstrating data fetching
-3. THE Examples SHALL include a blog application demonstrating SSR and routing
-4. EACH Example SHALL have a README with setup instructions and feature explanations
-5. EACH Example SHALL compile and run without errors
+1. THE Rate_Limiter SHALL track request counts per IP address with configurable time windows
+2. WHEN a client exceeds the rate limit, THE Rate_Limiter SHALL return HTTP 429 Too Many Requests
+3. THE Rate_Limiter SHALL include Retry-After header indicating when the client can retry
+4. THE Rate_Limiter SHALL support different limits for different endpoint categories (auth, API, static)
+5. THE Rate_Limiter SHALL use a sliding window algorithm to prevent burst attacks at window boundaries
+6. IF the rate limit storage fails, THEN THE Rate_Limiter SHALL fail open with logging rather than blocking all requests
 
-### Requirement 11: Error Messages
+### Requirement 6: CSRF Protection
 
-**User Story:** As a developer, I want clear error messages, so that I can debug issues quickly.
-
-#### Acceptance Criteria
-
-1. WHEN a parse error occurs, THE Error SHALL include the file path, line number, and column number
-2. WHEN a compilation error occurs, THE Error SHALL include a suggestion for how to fix it
-3. WHEN a runtime error occurs, THE Error SHALL include a stack trace when available
-4. THE Error messages SHALL NOT expose internal implementation details to end users
-
-### Requirement 12: Performance Benchmarks
-
-**User Story:** As a developer, I want performance benchmarks, so that I can verify the framework meets its performance claims.
+**User Story:** As a developer, I want CSRF protection on state-changing requests, so that my application is protected against cross-site request forgery attacks.
 
 #### Acceptance Criteria
 
-1. THE Benchmarks SHALL measure parser throughput (lines/second, bytes/second)
-2. THE Benchmarks SHALL measure delta patch generation and application speed
-3. THE Benchmarks SHALL measure SSR rendering time
-4. THE Benchmarks SHALL measure WASM client initialization time
-5. THE Benchmarks SHALL be run in CI and results tracked over time
+1. THE CSRF_Token generator SHALL create cryptographically secure tokens bound to user sessions
+2. WHEN rendering forms, THE Server SHALL automatically include CSRF tokens as hidden fields
+3. WHEN processing POST/PUT/DELETE requests, THE Server SHALL validate the CSRF token before processing
+4. IF the CSRF token is missing or invalid, THEN THE Server SHALL return HTTP 403 Forbidden
+5. THE CSRF_Token SHALL expire after a configurable duration (default 1 hour)
+6. THE Server SHALL support CSRF tokens in both form fields and custom headers for API requests
 
-### Requirement 13: Property-Based Test Coverage
+### Requirement 7: Server Error Handling
 
-**User Story:** As a developer, I want property-based tests for all core modules, so that edge cases are discovered.
-
-#### Acceptance Criteria
-
-1. THE Parser SHALL have property tests for round-trip consistency
-2. THE Delta_Patch SHALL have property tests for round-trip consistency
-3. THE Morph SHALL have property tests for dirty bit operations
-4. THE Binary_Encoder SHALL have property tests for encode/decode round-trip
-5. EACH property test SHALL run at least 100 iterations in CI
-
-### Requirement 14: Security Hardening
-
-**User Story:** As a developer, I want the framework to be secure by default, so that my applications are protected.
+**User Story:** As a developer, I want proper error responses instead of fallback HTML, so that errors are handled professionally.
 
 #### Acceptance Criteria
 
-1. THE Codebase SHALL document all uses of unsafe code with safety invariants
-2. THE Codebase SHALL run cargo audit in CI to detect known vulnerabilities
-3. THE Codebase SHALL use #![forbid(unsafe_code)] in crates that don't require unsafe
-4. WHEN unsafe is required, THE Codebase SHALL isolate it in dedicated modules with clear boundaries
-5. THE Security documentation SHALL list the threat model and security assumptions
+1. WHEN index.html is not found, THE Server SHALL return HTTP 500 with a clear error message instead of demo HTML
+2. THE Server SHALL provide configurable error pages for 404, 500, and other common errors
+3. WHEN a template is not found, THE Server SHALL return HTTP 500 with diagnostic information in development mode
+4. THE Server SHALL log all errors with request context (path, method, headers, timing)
+5. IF an unhandled exception occurs, THEN THE Server SHALL return a generic error page without exposing internal details
+6. THE Server SHALL support custom error handlers that developers can override
 
-### Requirement 15: CI/CD Completeness
+### Requirement 8: Query Module Completion
 
-**User Story:** As a maintainer, I want comprehensive CI/CD, so that releases are reliable.
+**User Story:** As a developer, I want a functional query module with database integration, so that I can fetch and cache data efficiently.
 
 #### Acceptance Criteria
 
-1. THE CI SHALL run all tests on Linux, macOS, and Windows
-2. THE CI SHALL run clippy with all warnings as errors
-3. THE CI SHALL run cargo fmt and fail on formatting issues
-4. THE CI SHALL run cargo doc and fail on documentation warnings
-5. THE CI SHALL run cargo audit and fail on known vulnerabilities
-6. THE CI SHALL publish to crates.io when a version tag is pushed
+1. THE Query module SHALL integrate with the database module for actual query execution
+2. THE Query module SHALL support parameterized queries to prevent SQL injection
+3. THE Query module SHALL implement connection pooling for efficient database access
+4. WHEN a query fails, THE Query module SHALL return structured errors with query context
+5. THE Query module SHALL support query timeouts with configurable duration
+6. THE Query module SHALL implement stale-while-revalidate caching strategy
+
+### Requirement 9: Sync Module Completion
+
+**User Story:** As a developer, I want a functional real-time sync module, so that I can build collaborative applications.
+
+#### Acceptance Criteria
+
+1. THE Sync module SHALL implement WebSocket connection management with automatic reconnection
+2. THE Sync module SHALL support channel-based pub/sub messaging
+3. WHEN a connection is lost, THE Sync module SHALL buffer messages and replay on reconnection
+4. THE Sync module SHALL implement presence tracking for connected users
+5. THE Sync module SHALL support message acknowledgment with delivery guarantees
+6. IF message delivery fails after retries, THEN THE Sync module SHALL notify the application with failure details
+
+### Requirement 10: Integration Test Suite
+
+**User Story:** As a developer, I want comprehensive integration tests, so that I can verify the entire system works correctly.
+
+#### Acceptance Criteria
+
+1. THE Test_Suite SHALL include end-to-end tests for the authentication flow (login, token refresh, logout)
+2. THE Test_Suite SHALL include tests for SSR rendering with bot detection
+3. THE Test_Suite SHALL include tests for binary streaming with delta patching
+4. THE Test_Suite SHALL include tests for error handling (404, 500, auth failures)
+5. THE Test_Suite SHALL include load tests verifying concurrent request handling
+6. THE Test_Suite SHALL include security tests for header presence and CSRF validation
+7. WHEN tests run in CI, THE Test_Suite SHALL generate coverage reports with minimum 80% line coverage for critical modules
+
+### Requirement 11: Deployment Documentation
+
+**User Story:** As a developer, I want deployment documentation, so that I can deploy dx-www applications to production.
+
+#### Acceptance Criteria
+
+1. THE Documentation SHALL include Docker deployment guide with production-optimized Dockerfile
+2. THE Documentation SHALL include systemd service configuration for Linux deployments
+3. THE Documentation SHALL include nginx/reverse proxy configuration examples
+4. THE Documentation SHALL include environment variable reference for all configuration options
+5. THE Documentation SHALL include monitoring setup guide with Prometheus metrics endpoints
+6. THE Documentation SHALL include troubleshooting guide for common production issues

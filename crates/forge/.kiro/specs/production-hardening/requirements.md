@@ -30,17 +30,20 @@ This document specifies the requirements for transforming DX Forge from a protot
 4. IF an import is missing or incorrect, THEN THE Build_System SHALL fail with a clear error message indicating the fix
 5. THE Build_System SHALL resolve all crate name mismatches (forge vs dx-forge)
 
-### Requirement 2: Eliminate Unsafe Panic Points
+### Requirement 2: Eliminate Unsafe Code Patterns
 
-**User Story:** As a production operator, I want the application to handle errors gracefully without panicking, so that the service remains stable under unexpected conditions.
+**User Story:** As a production operator, I want the application to use safe Rust patterns and handle errors gracefully without panicking, so that the service remains stable and memory-safe under all conditions.
 
 #### Acceptance Criteria
 
-1. THE Codebase SHALL contain zero `.unwrap()` calls on `Option` or `Result` types in non-test code
-2. THE Codebase SHALL contain zero `.expect()` calls in non-test code unless the condition is provably always true
-3. WHEN an `Option` is `None` or a `Result` is `Err`, THE System SHALL return a descriptive error or use a safe default
-4. THE Codebase SHALL use `?` operator or explicit `match`/`if let` for all fallible operations
-5. WHEN parsing configuration files, THE Parser SHALL return `Result` with context about what failed
+1. THE Codebase SHALL contain zero `static mut` declarations; use `OnceLock` or `Lazy` instead
+2. THE Codebase SHALL contain zero `#![allow(static_mut_refs)]` attributes
+3. THE Codebase SHALL contain zero `.unwrap()` calls on `Option` or `Result` types in non-test code
+4. THE Codebase SHALL contain zero `.expect()` calls in non-test code unless the condition is provably always true
+5. WHEN an `Option` is `None` or a `Result` is `Err`, THE System SHALL return a descriptive error or use a safe default
+6. THE Codebase SHALL use `?` operator or explicit `match`/`if let` for all fallible operations
+7. WHEN parsing configuration files, THE Parser SHALL return `Result` with context about what failed
+8. THE Codebase SHALL compile with zero unsafe blocks in application code (unsafe allowed only in platform-specific I/O with documented safety invariants)
 
 ### Requirement 3: Remove Dead Code
 
@@ -116,16 +119,20 @@ This document specifies the requirements for transforming DX Forge from a protot
 4. WHEN logging errors, THE Logger SHALL include structured fields (file, line, operation)
 5. THE Error_Category system SHALL be used consistently across all modules
 
-### Requirement 9: Documentation Accuracy
+### Requirement 9: Documentation Accuracy and Honesty
 
-**User Story:** As a developer, I want documentation that accurately reflects the implementation, so that I can use the API correctly.
+**User Story:** As a developer, I want documentation that accurately reflects the implementation, so that I can use the API correctly and trust the project.
 
 #### Acceptance Criteria
 
 1. THE README SHALL accurately describe which features are implemented vs planned
-2. THE API documentation SHALL not claim features that are stubbed
-3. WHEN a function is partially implemented, THE Documentation SHALL note the limitations
-4. THE doc comments SHALL include working examples that compile and run
+2. THE README SHALL NOT claim "production-ready" status until all core features are implemented
+3. THE README SHALL include an implementation status table showing implemented vs stubbed functions per category
+4. THE API documentation SHALL not claim features that are stubbed
+5. WHEN a function is partially implemented, THE Documentation SHALL note the limitations
+6. THE doc comments SHALL include working examples that compile and run
+7. THE README status section SHALL NOT contain false claims (e.g., "132/132 functions implemented" when many are stubs)
+8. THE README SHALL use honest labels like "beta", "experimental", or "alpha" until production-ready
 
 ### Requirement 10: Configuration Validation
 

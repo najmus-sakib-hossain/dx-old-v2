@@ -5095,3 +5095,78 @@ mod exception_production_ready_tests {
         }
     }
 }
+
+
+/// Property tests for module import caching (Property 18)
+/// Feature: dx-py-production-ready-v2, Property 18: Module Import Caching
+/// Validates: Requirements 7.7
+mod production_ready_module_import_caching_tests {
+    use super::*;
+    use dx_py_interpreter::VirtualMachine;
+    use std::sync::Arc;
+
+    /// Generate arbitrary module names from a set of built-in modules
+    fn arb_builtin_module_name() -> impl Strategy<Value = String> {
+        prop_oneof![
+            Just("sys".to_string()),
+            Just("os".to_string()),
+            Just("math".to_string()),
+            Just("builtins".to_string()),
+            Just("io".to_string()),
+            Just("json".to_string()),
+            Just("re".to_string()),
+            Just("collections".to_string()),
+            Just("itertools".to_string()),
+            Just("functools".to_string()),
+            Just("typing".to_string()),
+            Just("pathlib".to_string()),
+            Just("datetime".to_string()),
+            Just("time".to_string()),
+            Just("random".to_string()),
+            Just("string".to_string()),
+        ]
+    }
+
+    /// Generate arbitrary number of import attempts (2-10)
+    fn arb_import_count() -> impl Strategy<Value = usize> {
+        2usize..11usize
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: dx-py-production-ready-v2, Property 18: Module Import Caching
+        /// Validates: Requirements 7.7
+        ///
+        /// For any module m, importing it multiple times should return the same
+        /// module object (identity check).
+        #[test]
+        fn prop_module_import_caching_identity(
+            module_name in arb_builtin_module_name(),
+            import_count in arb_import_count(),
+        ) {
+            let vm = VirtualMachine::new();
+
+            // Import the module multiple times
+            let mut modules: Vec<Arc<dx_py_core::PyModule>> = Vec::with_capacity(import_count);
+
+            for _ in 0..import_count {
+                let result = vm.import_module(&module_name);
+                prop_assert!(result.is_ok(), "Import of '{}' should succeed", module_name);
+                modules.push(result.unwrap());
+            }
+
+            // Verify all imports return the exact same Arc (pointer equality / identity check)
+            let first_module = &modules[0];
+            for (i, module) in modules.iter().enumerate().skip(1) {
+                prop_assert!(
+                    Arc::ptr_eq(first_module, module),
+                    "Import {} of '{}' should return the same module object as import 0 (identity check). \
+                     This validates Requirements 7.7: WHEN a module is imported multiple times, \
+                     THE Runtime SHALL return the cached module object.",
+                    i, module_name
+                );
+            }
+        }
+    }
+}

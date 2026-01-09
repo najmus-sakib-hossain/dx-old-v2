@@ -498,6 +498,12 @@ impl VirtualMachine {
                 module.dict.insert("inf".to_string(), PyValue::Float(f64::INFINITY));
                 module.dict.insert("nan".to_string(), PyValue::Float(f64::NAN));
             }
+            "json" => {
+                // Add json module functions from stdlib
+                for builtin in dx_py_core::stdlib::json_builtins_expanded() {
+                    module.dict.insert(builtin.name.clone(), PyValue::Builtin(Arc::new(builtin)));
+                }
+            }
             _ => {}
         }
 

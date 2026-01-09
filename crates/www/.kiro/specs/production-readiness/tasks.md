@@ -2,265 +2,341 @@
 
 ## Overview
 
-This implementation plan transforms the dx-www codebase from a well-architected v0.1.0 into a production-ready framework. Tasks are organized by priority: critical path TODOs first, then test coverage, then documentation.
+This implementation plan transforms dx-www from a pre-alpha framework into a production-ready system. The work is organized into phases: foundational error handling first, then security features, ecosystem completion, and finally comprehensive testing. Each task builds incrementally on previous work.
 
 ## Tasks
 
-- [x] 1. Implement JSX Splitter Properly
-  - [x] 1.1 Replace dummy template generation with actual JSX parsing
-    - Parse JSX AST to extract static HTML structure
-    - Identify dynamic expression boundaries
-    - Generate Template structs with proper slot markers
-    - _Requirements: 2.1, 2.4_
-  - [x] 1.2 Implement conditional rendering detection
-    - Detect && expressions in JSX
-    - Detect ternary expressions in JSX
-    - Generate conditional binding entries with appropriate flags
-    - _Requirements: 2.2_
-  - [x] 1.3 Implement list rendering detection
-    - Detect .map() calls in JSX expressions
-    - Generate iteration binding entries
-    - Track key expressions for reconciliation
-    - _Requirements: 2.3_
-  - [x] 1.4 Write property test for splitter no dummy templates
-    - **Property 12: Splitter No Dummy Templates**
+- [ ] 1. Foundational Error Handling
+  - [ ] 1.1 Create SafeMutex wrapper in error crate
+    - Implement `SafeMutex<T>` that recovers from poisoning
+    - Add `SafeRwLock<T>` for read-write scenarios
+    - Include logging on poisoning recovery
+    - _Requirements: 2.1, 2.2_
+  - [ ] 1.2 Write property test for mutex poisoning recovery
+    - **Property 6: Mutex Poisoning Recovery**
+    - **Validates: Requirements 2.1**
+  - [ ] 1.3 Create structured error types in error crate
+    - Implement `DxError` enum with all error categories
+    - Add error codes, messages, and recovery suggestions
+    - Implement `From` traits for common error types
+    - _Requirements: 2.5_
+  - [ ] 1.4 Write property test for error structure completeness
+    - **Property 8: Structured Error Completeness**
+    - **Validates: Requirements 2.5**
+  - [ ] 1.5 Replace .lock().unwrap() calls throughout codebase
+    - Update error/src/lib.rs (10+ instances)
+    - Update state/src/lib.rs
+    - Update server/src/handlers.rs
+    - Replace Arc::get_mut().expect() with Result
+    - _Requirements: 2.2, 2.6_
+  - [ ] 1.6 Write property test for error isolation
+    - **Property 7: Error Isolation**
     - **Validates: Requirements 2.4**
-  - [x] 1.5 Write property test for conditional binding generation
-    - **Property 13: Splitter Conditional Binding Generation**
-    - **Validates: Requirements 2.2**
-  - [x] 1.6 Write property test for iteration binding generation
-    - **Property 14: Splitter Iteration Binding Generation**
-    - **Validates: Requirements 2.3**
 
-- [x] 2. Implement Morph Binding Types
-  - [x] 2.1 Implement ClassToggle binding type
-    - Add ClassToggle case to patch() method in morph/src/lib.rs
-    - Generate RenderOp with correct opcode for class toggle
-    - Handle both add and remove class operations
-    - _Requirements: 4.3_
-  - [x] 2.2 Implement Style binding type
-    - Add Style case to patch() method in morph/src/lib.rs
-    - Generate RenderOp with correct opcode for style update
-    - Support arbitrary CSS property names
-    - _Requirements: 4.4_
-  - [x] 2.3 Write property test for morph dirty bit processing
-    - **Property 6: Morph Dirty Bit Processing**
-    - **Validates: Requirements 4.5**
-  - [x] 2.4 Write property test for binding type coverage
-    - **Property 7: Morph Binding Type Coverage**
-    - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
-
-- [x] 3. Implement Binary Validation
-  - [x] 3.1 Add CRC32 checksum to HTIP format
-    - Add crc32fast dependency to binary/Cargo.toml
-    - Compute CRC32 over payload during serialization
-    - Store checksum in header (4 bytes after existing fields)
-    - _Requirements: 5.4_
-  - [x] 3.2 Implement CRC32 validation in deserializer
-    - Read checksum from header
-    - Compute CRC32 over received payload
-    - Return ChecksumMismatch error if mismatch
-    - _Requirements: 5.4, 5.5_
-  - [x] 3.3 Write property test for checksum validation
-    - **Property 11: Binary Validation Checksum**
-    - **Validates: Requirements 5.4**
-  - [x] 3.4 Write property tests for other validation steps
-    - **Property 8: Binary Validation Magic Bytes**
-    - **Property 9: Binary Validation Version**
-    - **Property 10: Binary Validation Signature**
-    - **Validates: Requirements 5.1, 5.2, 5.3**
-
-- [x] 4. Checkpoint - Core Implementation Complete
+- [ ] 2. Checkpoint - Error Handling Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 5. Implement Delta Patch Completeness
-  - [x] 5.1 Add size comparison to delta generator
-    - Compare generated patch size to target size
-    - Return full target if patch would be larger
-    - Add header overhead constant to comparison
-    - _Requirements: 3.4_
-  - [x] 5.2 Implement patch chunk handling in WASM client
-    - Add OP_PATCH opcode handling in client/src/lib.rs
-    - Parse patch header and operations
-    - Apply copy and insert operations to base
-    - _Requirements: 3.5_
-  - [x] 5.3 Write property test for delta round-trip
-    - **Property 4: Delta Patch Round-Trip**
-    - **Validates: Requirements 3.2, 3.3**
-  - [x] 5.4 Write property test for delta size bound
-    - **Property 5: Delta Patch Size Bound**
-    - **Validates: Requirements 3.1, 3.4**
+- [ ] 3. Authentication System Hardening
+  - [ ] 3.1 Implement production TokenGenerator in auth crate
+    - Create `AuthToken` struct with jti, sub, iat, exp, typ, sig fields
+    - Implement Ed25519 signing using existing auth infrastructure
+    - Add configurable TTL for access and refresh tokens
+    - _Requirements: 1.2_
+  - [ ] 3.2 Write property test for token signature integrity
+    - **Property 2: Token Signature Integrity**
+    - **Validates: Requirements 1.2, 1.3, 1.5**
+  - [ ] 3.3 Implement PasswordHasher with Argon2id
+    - Create `PasswordHasher` struct with configurable parameters
+    - Implement hash() and verify() methods
+    - Use secure defaults (Argon2id, memory=64MB, iterations=3)
+    - _Requirements: 1.1_
+  - [ ] 3.4 Write property test for password hash round-trip
+    - **Property 1: Password Hash Round-Trip**
+    - **Validates: Requirements 1.1**
+  - [ ] 3.5 Implement CredentialStore trait and in-memory implementation
+    - Define async trait for credential storage
+    - Implement in-memory store for testing
+    - Add methods for password hash lookup and token revocation
+    - _Requirements: 1.1, 1.7_
+  - [ ] 3.6 Update auth_middleware.rs with real verification
+    - Replace placeholder verify_credentials with PasswordHasher
+    - Implement proper token verification with signature check
+    - Add token expiration validation
+    - Return proper HTTP 401 with error details
+    - _Requirements: 1.1, 1.3, 1.4_
+  - [ ] 3.7 Write property test for token expiration enforcement
+    - **Property 3: Token Expiration Enforcement**
+    - **Validates: Requirements 1.3, 1.4**
+  - [ ] 3.8 Implement token refresh endpoint
+    - Add /auth/refresh endpoint
+    - Validate refresh token and issue new access token
+    - Implement grace period logic
+    - _Requirements: 1.6_
+  - [ ] 3.9 Write property test for token refresh validity
+    - **Property 4: Token Refresh Validity**
+    - **Validates: Requirements 1.6**
+  - [ ] 3.10 Implement token revocation
+    - Add revoked token storage to CredentialStore
+    - Check revocation status during token verification
+    - Add /auth/logout endpoint
+    - _Requirements: 1.7_
+  - [ ] 3.11 Write property test for token revocation effectiveness
+    - **Property 5: Token Revocation Effectiveness**
+    - **Validates: Requirements 1.7**
 
-- [x] 6. Implement Storage Statistics
-  - [x] 6.1 Implement IndexedDB size calculation
-    - Query IndexedDB for all databases
-    - Sum sizes of all object stores
-    - Return size in bytes
-    - _Requirements: 6.1_
-  - [x] 6.2 Implement Cache API size calculation
-    - Query Cache API for all caches
-    - Sum sizes of all cached responses
-    - Return size in bytes
-    - _Requirements: 6.2_
-  - [x] 6.3 Implement entry counting
-    - Count entries across IndexedDB and Cache API
-    - Return total count
-    - _Requirements: 6.3_
-  - [x] 6.4 Write unit tests for storage stats
-    - Test with mock storage
-    - Verify accuracy within 5% tolerance
-    - _Requirements: 6.4_
-
-- [x] 7. Checkpoint - Feature Implementation Complete
+- [ ] 4. Checkpoint - Authentication Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 8. Parser Property Tests
-  - [x] 8.1 Write property test for parser round-trip
-    - **Property 1: Parser Round-Trip Consistency**
-    - Generate valid TSX, parse, print, parse, compare
-    - **Validates: Requirements 1.5**
-  - [x] 8.2 Write property test for error location accuracy
-    - **Property 2: Parser Error Location Accuracy**
-    - Generate invalid TSX, verify error locations in bounds
-    - **Validates: Requirements 1.3**
-  - [x] 8.3 Write property test for banned keyword detection
-    - **Property 3: Parser Banned Keyword Detection**
-    - Generate TSX with banned keywords, verify rejection
-    - **Validates: Requirements 1.4**
+- [ ] 5. Security Middleware
+  - [ ] 5.1 Create security headers middleware in server crate
+    - Implement `SecurityConfig` struct with all header options
+    - Create middleware that adds headers to all responses
+    - Support production and development configurations
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
+  - [ ] 5.2 Write property test for security headers presence
+    - **Property 12: Security Headers Presence**
+    - **Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6**
+  - [ ] 5.3 Implement rate limiter in server crate
+    - Create `RateLimiter` struct with sliding window algorithm
+    - Implement `RateLimitStore` trait with in-memory backend
+    - Support different limits per endpoint category
+    - Add Retry-After header on 429 responses
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
+  - [ ] 5.4 Write property test for rate limit counting accuracy
+    - **Property 13: Rate Limit Counting Accuracy**
+    - **Validates: Requirements 5.1**
+  - [ ] 5.5 Write property test for rate limit enforcement
+    - **Property 14: Rate Limit Enforcement**
+    - **Validates: Requirements 5.2, 5.3**
+  - [ ] 5.6 Write property test for sliding window correctness
+    - **Property 15: Sliding Window Correctness**
+    - **Validates: Requirements 5.5**
+  - [ ] 5.7 Implement CSRF protection in server crate
+    - Create `CsrfManager` with HMAC-based token generation
+    - Implement token validation middleware
+    - Support tokens in form fields and headers
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
+  - [ ] 5.8 Write property test for CSRF token uniqueness
+    - **Property 16: CSRF Token Uniqueness**
+    - **Validates: Requirements 6.1**
+  - [ ] 5.9 Write property test for CSRF validation strictness
+    - **Property 17: CSRF Validation Strictness**
+    - **Validates: Requirements 6.3, 6.4, 6.5**
+  - [ ] 5.10 Write property test for CSRF token location flexibility
+    - **Property 18: CSRF Token Location Flexibility**
+    - **Validates: Requirements 6.6**
 
-- [x] 9. Server Integration Tests
-  - [x] 9.1 Add health check endpoint test
-    - Start test server
-    - GET /health
-    - Verify 200 OK response
+- [ ] 6. Checkpoint - Security Middleware Complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 7. Server Error Handling
+  - [ ] 7.1 Remove demo HTML fallback from handlers.rs
+    - Return HTTP 500 when index.html is missing
+    - Add clear error message explaining the issue
+    - Log the error with full context
     - _Requirements: 7.1_
-  - [x] 9.2 Add binary streaming test
-    - Load test artifacts
-    - GET /stream/:app_id
-    - Verify binary response with correct content-type
-    - _Requirements: 7.2_
-  - [x] 9.3 Add SSR bot detection test
-    - GET / with bot user-agent
-    - Verify HTML response with rendered content
-    - _Requirements: 7.3_
-  - [x] 9.4 Add delta patch serving test
-    - Request with If-None-Match header
-    - Verify delta patch response
-    - _Requirements: 7.4_
-  - [x] 9.5 Add error handling tests
-    - Request non-existent resource
-    - Verify 404 response
+  - [ ] 7.2 Implement configurable error pages
+    - Create `ErrorPageConfig` struct
+    - Support custom HTML templates for 404, 500, etc.
+    - Include request ID in error responses
+    - _Requirements: 7.2, 7.3_
+  - [ ] 7.3 Implement error response sanitization
+    - Create production error handler that hides internal details
+    - Create development error handler with full diagnostics
+    - Switch based on environment configuration
     - _Requirements: 7.5_
+  - [ ] 7.4 Write property test for error response sanitization
+    - **Property 26: Error Response Sanitization**
+    - **Validates: Requirements 7.5**
+  - [ ] 7.5 Add request context logging
+    - Log path, method, headers, timing for all errors
+    - Include request ID for correlation
+    - _Requirements: 7.4_
 
-- [x] 10. Checkpoint - Test Coverage Complete
+- [ ] 8. Checkpoint - Server Error Handling Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 11. API Documentation
-  - [x] 11.1 Add rustdoc to core crate public API
-    - Document all public types in core/src/lib.rs
-    - Add examples to key functions
-    - _Requirements: 9.1, 9.2_
-  - [x] 11.2 Add rustdoc to binary crate public API
-    - Document HtipWriter, HtipStream, delta functions
-    - Add usage examples
-    - _Requirements: 9.1, 9.2_
-  - [x] 11.3 Add rustdoc to server crate public API
-    - Document ServerState, build_router, serve
-    - Add configuration examples
-    - _Requirements: 9.1, 9.2_
-  - [x] 11.4 Add architecture diagrams to docs/
-    - Create docs/architecture.md with Mermaid diagrams
-    - Document data flow through pipeline
+- [ ] 9. WASM Client Test Coverage
+  - [ ] 9.1 Create test harness with mock host functions
+    - Implement `MockHost` struct in client crate tests
+    - Mock all FFI functions (host_clone_template, host_append, etc.)
+    - Add DOM operation logging for verification
+    - _Requirements: 3.1_
+  - [ ] 9.2 Write unit tests for HTIP opcode handlers
+    - Test OP_CLONE handler
+    - Test OP_PATCH_TEXT handler
+    - Test OP_PATCH_ATTR handler
+    - Test OP_CLASS_TOGGLE handler
+    - Test OP_REMOVE handler
+    - Test OP_EVENT handler
+    - Test OP_TEMPLATE_DEF handler
+    - _Requirements: 3.1_
+  - [ ] 9.3 Write property test for delta patch round-trip
+    - **Property 9: Delta Patch Round-Trip**
+    - **Validates: Requirements 3.2**
+  - [ ] 9.4 Write property test for allocator non-overlap
+    - **Property 10: Allocator Non-Overlap**
+    - **Validates: Requirements 3.3**
+  - [ ] 9.5 Write property test for malformed stream resilience
+    - **Property 11: Malformed Stream Resilience**
+    - **Validates: Requirements 3.4, 3.5**
+  - [ ] 9.6 Write integration tests for end-to-end rendering
+    - Test complete HTIP stream processing
+    - Verify DOM operations match expected output
+    - _Requirements: 3.6_
+
+- [ ] 10. Checkpoint - WASM Client Tests Complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 11. Query Module Completion
+  - [ ] 11.1 Add database integration to query module
+    - Add sqlx dependency with postgres feature
+    - Create `ProductionQueryClient` struct
+    - Implement connection pooling
+    - _Requirements: 8.1, 8.3_
+  - [ ] 11.2 Implement parameterized query execution
+    - Create type-safe query builder
+    - Ensure all user input is parameterized
+    - _Requirements: 8.2_
+  - [ ] 11.3 Write property test for SQL injection prevention
+    - **Property 19: SQL Injection Prevention**
+    - **Validates: Requirements 8.2**
+  - [ ] 11.4 Write property test for connection pool reuse
+    - **Property 20: Connection Pool Reuse**
+    - **Validates: Requirements 8.3**
+  - [ ] 11.5 Implement query error handling
+    - Create `QueryError` enum with context
+    - Add timeout support with configurable duration
+    - _Requirements: 8.4, 8.5_
+  - [ ] 11.6 Write property test for query error structure
+    - **Property 21: Query Error Structure**
+    - **Validates: Requirements 8.4**
+  - [ ] 11.7 Implement stale-while-revalidate caching
+    - Add stale_time configuration to QueryOptions
+    - Return stale data while revalidating in background
+    - _Requirements: 8.6_
+
+- [ ] 12. Checkpoint - Query Module Complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 13. Sync Module Completion
+  - [ ] 13.1 Implement WebSocket connection management
+    - Create `WebSocketManager` struct
+    - Handle connection lifecycle (connect, disconnect, reconnect)
+    - Implement automatic reconnection with exponential backoff
+    - _Requirements: 9.1_
+  - [ ] 13.2 Implement channel-based pub/sub
+    - Enhance existing `ChannelManager`
+    - Add subscription tracking per connection
+    - Implement message routing to subscribers
+    - _Requirements: 9.2_
+  - [ ] 13.3 Write property test for pub/sub delivery
+    - **Property 22: Pub/Sub Delivery**
+    - **Validates: Requirements 9.2**
+  - [ ] 13.4 Implement message buffering for offline support
+    - Create `MessageBuffer` struct
+    - Buffer messages during disconnection
+    - Replay buffered messages on reconnection
     - _Requirements: 9.3_
-  - [x] 11.5 Verify documentation builds without warnings
-    - Run cargo doc with RUSTDOCFLAGS=-Dwarnings
-    - Fix any documentation warnings
+  - [ ] 13.5 Write property test for message buffer replay
+    - **Property 23: Message Buffer Replay**
+    - **Validates: Requirements 9.3**
+  - [ ] 13.6 Implement presence tracking
+    - Create `PresenceTracker` struct
+    - Track connected users per channel
+    - Broadcast presence updates on join/leave
     - _Requirements: 9.4_
+  - [ ] 13.7 Write property test for presence accuracy
+    - **Property 24: Presence Accuracy**
+    - **Validates: Requirements 9.4**
+  - [ ] 13.8 Implement message acknowledgment
+    - Add ack tracking to message delivery
+    - Implement retry logic for unacked messages
+    - Notify on delivery failure after max retries
+    - _Requirements: 9.5, 9.6_
+  - [ ] 13.9 Write property test for acknowledgment guarantee
+    - **Property 25: Acknowledgment Guarantee**
+    - **Validates: Requirements 9.5**
 
-- [x] 12. Example Applications
-  - [x] 12.1 Complete todo-app example
-    - Ensure all components compile
-    - Add missing component files (TodoList, TodoItem, AddTodo, Filter)
-    - Verify example runs with dx dev
-    - _Requirements: 10.1, 10.5_
-  - [x] 12.2 Complete dashboard example
-    - Add data fetching demonstration
-    - Add chart/visualization component
-    - Document API integration patterns
-    - _Requirements: 10.2, 10.4_
-  - [x] 12.3 Complete blog example
-    - Add SSR demonstration
-    - Add routing between pages
-    - Document SEO patterns
-    - _Requirements: 10.3, 10.4_
+- [ ] 14. Checkpoint - Sync Module Complete
+  - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 13. Error Message Improvements
-  - [x] 13.1 Improve parser error messages
-    - Include file path in all errors
-    - Include line and column numbers
-    - Add suggestion for common mistakes
-    - _Requirements: 11.1, 11.2_
-  - [x] 13.2 Improve compilation error messages
-    - Add context about what was being compiled
-    - Suggest fixes for common issues
+- [ ] 15. Integration Test Suite
+  - [ ] 15.1 Write end-to-end authentication tests
+    - Test login flow with valid credentials
+    - Test login flow with invalid credentials
+    - Test token refresh flow
+    - Test logout and token revocation
+    - _Requirements: 10.1_
+  - [ ] 15.2 Write SSR and bot detection tests
+    - Test bot user-agent detection
+    - Test SSR HTML generation for bots
+    - Test SPA shell serving for humans
+    - _Requirements: 10.2_
+  - [ ] 15.3 Write binary streaming tests
+    - Test full binary stream serving
+    - Test delta patch generation and serving
+    - Test 304 Not Modified responses
+    - _Requirements: 10.3_
+  - [ ] 15.4 Write error handling tests
+    - Test 404 responses
+    - Test 500 responses
+    - Test auth failure responses
+    - Test rate limit responses
+    - _Requirements: 10.4_
+  - [ ] 15.5 Write security header tests
+    - Verify all security headers present
+    - Verify CSRF validation
+    - Verify rate limiting behavior
+    - _Requirements: 10.6_
+
+- [ ] 16. Checkpoint - Integration Tests Complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 17. Deployment Documentation
+  - [ ] 17.1 Create Docker deployment guide
+    - Write production-optimized Dockerfile
+    - Document multi-stage build process
+    - Include docker-compose example
+    - _Requirements: 11.1_
+  - [ ] 17.2 Create systemd service configuration
+    - Write systemd unit file
+    - Document service management commands
+    - Include logging configuration
     - _Requirements: 11.2_
-  - [x] 13.3 Improve runtime error messages
-    - Include component name in errors
-    - Include stack trace when available
+  - [ ] 17.3 Create reverse proxy configuration
+    - Write nginx configuration example
+    - Document SSL/TLS setup
+    - Include WebSocket proxy configuration
     - _Requirements: 11.3_
+  - [ ] 17.4 Create environment variable reference
+    - Document all configuration options
+    - Include default values and descriptions
+    - Provide example .env file
+    - _Requirements: 11.4_
+  - [ ] 17.5 Create monitoring setup guide
+    - Add Prometheus metrics endpoint
+    - Document key metrics to monitor
+    - Include Grafana dashboard example
+    - _Requirements: 11.5_
+  - [ ] 17.6 Create troubleshooting guide
+    - Document common issues and solutions
+    - Include debugging tips
+    - Add FAQ section
+    - _Requirements: 11.6_
 
-- [x] 14. Checkpoint - Documentation Complete
-  - Ensure all tests pass, ask the user if questions arise.
-
-- [x] 15. Security Hardening
-  - [x] 15.1 Audit unsafe code usage
-    - Review all unsafe blocks in codebase
-    - Verify safety invariants are documented
-    - _Requirements: 14.1_
-  - [x] 15.2 Verify cargo audit passes
-    - Run cargo audit
-    - Address any vulnerabilities
-    - _Requirements: 14.2_
-  - [x] 15.3 Add forbid(unsafe_code) to safe crates
-    - Add #![forbid(unsafe_code)] to crates that don't need unsafe
-    - Verify compilation still succeeds
-    - _Requirements: 14.3_
-  - [x] 15.4 Update security documentation
-    - Review docs/SECURITY.md
-    - Ensure threat model is current
-    - Document any new unsafe code
-    - _Requirements: 14.4, 14.5_
-
-- [x] 16. CI/CD Verification
-  - [x] 16.1 Verify cross-platform tests
-    - Confirm CI runs on Linux, macOS, Windows
-    - Fix any platform-specific failures
-    - _Requirements: 15.1_
-  - [x] 16.2 Verify lint checks
-    - Confirm clippy runs with warnings as errors
-    - Confirm cargo fmt check runs
-    - _Requirements: 15.2, 15.3_
-  - [x] 16.3 Verify documentation check
-    - Confirm cargo doc runs with warnings as errors
-    - _Requirements: 15.4_
-  - [x] 16.4 Verify security audit
-    - Confirm cargo audit runs in CI
-    - _Requirements: 15.5_
-  - [x] 16.5 Verify release workflow
-    - Review release workflow configuration
-    - Ensure crates.io publish is configured
-    - _Requirements: 15.6_
-
-- [x] 17. Final Checkpoint - Production Ready
-  - Ensure all tests pass, ask the user if questions arise.
-  - Run full CI pipeline locally
-  - Verify all TODOs are resolved
-  - Update CHANGELOG.md with changes
+- [ ] 18. Final Checkpoint - Production Ready
+  - Ensure all tests pass
+  - Verify minimum 80% coverage on critical modules
+  - Review all documentation
+  - Ask the user if questions arise
 
 ## Notes
 
-- All tasks are required for production readiness
+- All tasks are required for comprehensive production readiness
 - Each task references specific requirements for traceability
 - Checkpoints ensure incremental validation
-- Property tests validate universal correctness properties
+- Property tests validate universal correctness properties (26 properties total)
 - Unit tests validate specific examples and edge cases
+- The implementation order ensures dependencies are satisfied (error handling before auth, auth before security middleware)
+- Estimated total effort: ~80 tasks across 7 phases
