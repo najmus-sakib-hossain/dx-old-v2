@@ -1272,6 +1272,7 @@ pub fn builtin_divmod() -> PyBuiltinFunction {
 ///
 /// A typical use is to define a managed attribute x:
 ///
+/// ```text
 /// class C:
 ///     def __init__(self):
 ///         self._x = None
@@ -1286,6 +1287,7 @@ pub fn builtin_divmod() -> PyBuiltinFunction {
 ///         del self._x
 ///
 ///     x = property(getx, setx, delx, "I'm the 'x' property.")
+/// ```
 pub fn builtin_property() -> PyBuiltinFunction {
     PyBuiltinFunction::new("property", |args| {
         use crate::types::PropertyDescriptor;
@@ -1316,10 +1318,12 @@ pub fn builtin_property() -> PyBuiltinFunction {
 /// A static method does not receive an implicit first argument.
 /// To declare a static method, use this idiom:
 ///
+/// ```text
 ///     class C:
 ///         @staticmethod
 ///         def f(arg1, arg2, ...):
 ///             ...
+/// ```
 ///
 /// It can be called either on the class (e.g. C.f()) or on an instance
 /// (e.g. C().f()). Both the class and the instance are ignored, and
@@ -1356,10 +1360,12 @@ pub fn builtin_staticmethod() -> PyBuiltinFunction {
 /// just like an instance method receives the instance.
 /// To declare a class method, use this idiom:
 ///
+/// ```text
 ///     class C:
 ///         @classmethod
 ///         def f(cls, arg1, arg2, ...):
 ///             ...
+/// ```
 ///
 /// It can be called either on the class (e.g. C.f()) or on an instance
 /// (e.g. C().f()). The instance is ignored except for its class.

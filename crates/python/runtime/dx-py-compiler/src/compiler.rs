@@ -404,6 +404,14 @@ impl SourceCompiler {
     fn compile_load_name(&mut self, name: &str) -> CompileResult<()> {
         let scope = self.current_scope();
 
+        // At module level, always use LoadGlobal
+        // This ensures we can find module-level definitions
+        if scope.scope_type == crate::symbol_table::ScopeType::Module {
+            let name_idx = self.emitter().add_name(name);
+            self.emitter().emit_arg(DpbOpcode::LoadGlobal, name_idx);
+            return Ok(());
+        }
+
         // Check if it's a cell variable
         if let Some(idx) = scope.get_cell_index(name) {
             self.emitter().emit_arg(DpbOpcode::LoadDeref, idx);
@@ -960,6 +968,14 @@ impl SourceCompiler {
     /// Compile a name store
     fn compile_store_name(&mut self, name: &str) -> CompileResult<()> {
         let scope = self.current_scope();
+
+        // At module level, always use StoreGlobal for function definitions
+        // This ensures recursive functions can find themselves via LoadGlobal
+        if scope.scope_type == crate::symbol_table::ScopeType::Module {
+            let name_idx = self.emitter().add_name(name);
+            self.emitter().emit_arg(DpbOpcode::StoreGlobal, name_idx);
+            return Ok(());
+        }
 
         // Check if it's a cell variable
         if let Some(idx) = scope.get_cell_index(name) {
@@ -1669,9 +1685,60 @@ impl SourceCompiler {
             self.emitter().emit_arg(DpbOpcode::BuildDict, num_kw_defaults as u16);
         }
 
+        // Compile the function body in a new emitter
+        self.push_emitter();
+        
+        // Build varnames list (parameters first, then locals)
+        let mut varnames: Vec<String> = args
+            .args
+            .iter()
+            .map(|a| a.arg.clone())
+            .chain(args.kwonlyargs.iter().map(|a| a.arg.clone()))
+            .collect();
+        
+        // Add *args if present
+        if let Some(vararg) = &args.vararg {
+            varnames.push(vararg.arg.clone());
+        }
+        
+        // Add **kwargs if present
+        if let Some(kwarg) = &args.kwarg {
+            varnames.push(kwarg.arg.clone());
+        }
+        
+        // Set up locals in the function emitter
+        self.emitter().set_locals(varnames.clone());
+        
+        // Push a new scope for the function with the parameters as locals
+        let mut func_scope = Scope::new(crate::symbol_table::ScopeType::Function, name.to_string());
+        func_scope.locals = varnames.clone();
+        self.scope_stack.push(func_scope);
+        
+        // Compile the function body
+        for stmt in body {
+            self.compile_statement(stmt)?;
+        }
+        
+        // Pop the function scope
+        self.scope_stack.pop();
+        
+        // Add implicit return None if the function doesn't end with a return
+        let none_idx = self.emitter().add_constant(Constant::None);
+        self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
+        self.emitter().emit(DpbOpcode::Return);
+        
+        // Patch jumps in the function body
+        let _ = self.emitter().patch_jumps();
+        
+        // Pop the function emitter and get the bytecode
+        let func_emitter = self.pop_emitter();
+        let func_bytecode = func_emitter.bytecode().to_vec();
+        let func_constants = func_emitter.constants().to_vec();
+        let func_names = func_emitter.names().to_vec();
+        let func_nlocals = varnames.len() as u32;
+        let func_stacksize = func_emitter.max_stack_depth();
+        
         // Create a code object for the function body
-        // The function body is compiled separately and stored as a constant
-        // This enables proper scoping and closure support
         let func_code = CodeObject {
             name: name.to_string(),
             qualname: name.to_string(),
@@ -1680,27 +1747,23 @@ impl SourceCompiler {
             argcount,
             posonlyargcount,
             kwonlyargcount,
-            nlocals: argcount + kwonlyargcount,
-            stacksize: 10,
+            nlocals: func_nlocals.max(argcount + kwonlyargcount),
+            stacksize: func_stacksize.max(10),
             flags,
-            code: vec![DpbOpcode::LoadConst as u8, 0, 0, DpbOpcode::Return as u8],
-            constants: vec![Constant::None],
-            names: vec![],
-            varnames: args
-                .args
-                .iter()
-                .map(|a| a.arg.clone())
-                .chain(args.kwonlyargs.iter().map(|a| a.arg.clone()))
-                .collect(),
+            code: func_bytecode,
+            constants: func_constants,
+            names: func_names,
+            varnames,
             freevars: vec![],
             cellvars: vec![],
         };
 
-        let code_idx = self.emitter().add_constant(Constant::Code(Box::new(func_code)));
-        self.emitter().emit_arg(DpbOpcode::LoadConst, code_idx);
-
+        // Push qualname first, then code object (Python bytecode order)
         let name_idx = self.emitter().add_constant(Constant::String(name.to_string()));
         self.emitter().emit_arg(DpbOpcode::LoadConst, name_idx);
+
+        let code_idx = self.emitter().add_constant(Constant::Code(Box::new(func_code)));
+        self.emitter().emit_arg(DpbOpcode::LoadConst, code_idx);
 
         let mut make_flags = 0u16;
         if num_defaults > 0 {
@@ -1716,7 +1779,6 @@ impl SourceCompiler {
         }
 
         self.compile_store_name(name)?;
-        let _ = body;
         Ok(())
     }
 

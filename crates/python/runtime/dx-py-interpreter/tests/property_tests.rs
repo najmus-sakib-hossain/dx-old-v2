@@ -1080,9 +1080,12 @@ mod function_creation_tests {
             let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
 
             // Verify the result is a function with closure
+            // Note: The closure includes the code object at index 0, plus the closure cells
             if let PyValue::Function(func) = result {
                 prop_assert_eq!(&func.qualname, &name, "Function qualname should match");
-                prop_assert_eq!(func.closure.len(), num_cells, "Closure size should match");
+                prop_assert_eq!(func.closure.len(), num_cells + 1, "Closure size should be num_cells + 1 (code object + cells)");
+                // First item should be the code object
+                prop_assert!(matches!(&func.closure[0], PyValue::Code(_)), "First closure item should be code object");
             } else {
                 prop_assert!(false, "Expected Function result, got {:?}", result);
             }
@@ -1116,7 +1119,9 @@ mod function_creation_tests {
             assert_eq!(func.code.num_args, 0);
             assert!(func.params.is_empty());
             assert!(func.defaults.is_empty());
-            assert!(func.closure.is_empty());
+            // Closure contains the code object for function lookup
+            assert_eq!(func.closure.len(), 1);
+            assert!(matches!(&func.closure[0], PyValue::Code(_)));
         } else {
             panic!("Expected Function result, got {:?}", result);
         }

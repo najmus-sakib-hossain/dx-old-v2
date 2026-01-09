@@ -1125,7 +1125,8 @@ impl Dispatcher {
                     InterpreterError::Runtime("MAKE_FUNCTION requires argument".into())
                 })?;
 
-                // Pop code object from stack (as PyValue::Code)
+                // Stack order: [qualname, code_obj] with code_obj on top (Python bytecode order)
+                // Pop code object first (it's on top)
                 let code_obj = frame.pop();
                 // Pop qualified name
                 let qualname = frame.pop();
@@ -1221,8 +1222,14 @@ impl Dispatcher {
                 if flags & 0x08 != 0 {
                     let closure = frame.pop();
                     if let PyValue::Tuple(t) = closure {
-                        func = func.with_closure(t.to_vec());
+                        // Store the closure cells, prepending the code object for lookup
+                        let mut closure_with_code = vec![code_obj.clone()];
+                        closure_with_code.extend(t.to_vec());
+                        func = func.with_closure(closure_with_code);
                     }
+                } else {
+                    // No closure provided, just store the code object
+                    func = func.with_closure(vec![code_obj.clone()]);
                 }
 
                 frame.push(PyValue::Function(Arc::new(func)));

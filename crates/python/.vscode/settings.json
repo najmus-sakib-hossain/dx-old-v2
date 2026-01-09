@@ -26,6 +26,9 @@
         "where *",
         ".venv/Scripts/python.exe *",
         "$env:RUSTFLAGS=\"-W *",
-        "py *"
+        "py *",
+        "rm *",
+        "target/debug/dx-py-cli.exe *",
+        "./target/debug/dx-py.exe *"
     ]
 }

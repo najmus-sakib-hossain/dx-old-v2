@@ -321,21 +321,53 @@ fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::erro
 /// Convert a bytecode Constant to a PyValue
 fn constant_to_pyvalue(constant: &dx_py_bytecode::Constant) -> PyValue {
     use dx_py_bytecode::Constant;
+    use dx_py_core::pylist::PyCode;
+    use std::sync::Arc;
+    
     match constant {
         Constant::None => PyValue::None,
         Constant::Bool(b) => PyValue::Bool(*b),
         Constant::Int(i) => PyValue::Int(*i),
         Constant::Float(f) => PyValue::Float(*f),
         Constant::Complex(_, _) => PyValue::None, // Complex not supported yet
-        Constant::String(s) => PyValue::Str(std::sync::Arc::from(s.as_str())),
+        Constant::String(s) => PyValue::Str(Arc::from(s.as_str())),
         Constant::Bytes(_) => PyValue::None, // Bytes not supported yet
         Constant::Tuple(items) => {
             let values: Vec<PyValue> = items.iter().map(constant_to_pyvalue).collect();
-            PyValue::Tuple(std::sync::Arc::new(dx_py_core::PyTuple::from_values(values)))
+            PyValue::Tuple(Arc::new(dx_py_core::PyTuple::from_values(values)))
         }
         Constant::FrozenSet(_) => PyValue::None, // FrozenSet not supported yet
-        Constant::Code(_) => PyValue::None,      // Code objects not supported yet
-        Constant::Ellipsis => PyValue::None,     // Ellipsis not supported yet
+        Constant::Code(code_obj) => {
+            // Convert CodeObject to PyCode
+            let mut pycode = PyCode::new(code_obj.name.as_str(), code_obj.filename.as_str());
+            pycode.qualname = Arc::from(code_obj.qualname.as_str());
+            pycode.firstlineno = code_obj.firstlineno;
+            pycode.argcount = code_obj.argcount;
+            pycode.posonlyargcount = code_obj.posonlyargcount;
+            pycode.kwonlyargcount = code_obj.kwonlyargcount;
+            pycode.nlocals = code_obj.nlocals;
+            pycode.stacksize = code_obj.stacksize;
+            pycode.flags = code_obj.flags.bits();
+            pycode.code = Arc::from(code_obj.code.as_slice());
+            // Recursively convert constants
+            pycode.constants = Arc::from(
+                code_obj.constants.iter().map(constant_to_pyvalue).collect::<Vec<_>>()
+            );
+            pycode.names = Arc::from(
+                code_obj.names.iter().map(|s| Arc::from(s.as_str())).collect::<Vec<_>>()
+            );
+            pycode.varnames = Arc::from(
+                code_obj.varnames.iter().map(|s| Arc::from(s.as_str())).collect::<Vec<_>>()
+            );
+            pycode.freevars = Arc::from(
+                code_obj.freevars.iter().map(|s| Arc::from(s.as_str())).collect::<Vec<_>>()
+            );
+            pycode.cellvars = Arc::from(
+                code_obj.cellvars.iter().map(|s| Arc::from(s.as_str())).collect::<Vec<_>>()
+            );
+            PyValue::Code(Arc::new(pycode))
+        }
+        Constant::Ellipsis => PyValue::None, // Ellipsis not supported yet
     }
 }
 
@@ -394,12 +426,46 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
                 .map_err(|e| format!("Failed to load {}: {}", file.display(), e))?;
 
             let header = module.header();
-            println!("Loaded DPB file:");
-            println!("  Code size: {} bytes", header.code_size);
-            println!("  Constants: {}", header.constants_count);
-            println!("  Names: {}", header.names_count);
-            println!();
-            println!("Note: Full execution requires VM integration (in progress)");
+            if verbose {
+                println!("Loaded DPB file:");
+                println!("  Code size: {} bytes", header.code_size);
+                println!("  Constants: {}", header.constants_count);
+                println!("  Names: {}", header.names_count);
+            }
+
+            // Convert constants from DPB format to PyValue
+            let mut constants = Vec::new();
+            for i in 0..header.constants_count {
+                if let Some(c) = module.get_constant(i) {
+                    constants.push(constant_to_pyvalue(&c));
+                }
+            }
+
+            // Get names
+            let mut names = Vec::new();
+            for i in 0..header.names_count {
+                if let Some(n) = module.get_name(i) {
+                    names.push(n.to_string());
+                }
+            }
+
+            // Execute the bytecode
+            let vm = VirtualMachine::new();
+            match vm.execute_bytecode_with_locals(
+                module.code().to_vec(),
+                constants,
+                names,
+                256, // Default locals size
+            ) {
+                Ok(result) => {
+                    if verbose && !matches!(result, PyValue::None) {
+                        println!("Result: {}", format_value(&result));
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Runtime error: {}", e);
+                }
+            }
         }
         "dpm" => {
             // DPM module execution is not yet implemented

@@ -633,11 +633,14 @@ mod unit_tests {
 
     #[test]
     fn test_weak_references() {
-        use dx_py_core::{get_weak_ref_count, PyWeakRef};
+        use dx_py_core::{clear_all_weak_references, get_weak_ref_count, PyWeakRef};
+
+        // Clear any leftover weak references from other tests
+        clear_all_weak_references();
 
         let list = PyValue::List(Arc::new(PyList::new()));
 
-        // Initially no weak references
+        // Initially no weak references for this new object
         assert_eq!(get_weak_ref_count(&list), 0);
 
         // Create a weak reference
