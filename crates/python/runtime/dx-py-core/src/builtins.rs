@@ -231,6 +231,9 @@ fn format_value(value: &PyValue) -> String {
             crate::types::BoundMethod::Class { .. } => "<bound class method>".to_string(),
             crate::types::BoundMethod::Static { .. } => "<static method>".to_string(),
             crate::types::BoundMethod::Unbound { .. } => "<unbound method>".to_string(),
+            crate::types::BoundMethod::String { method, .. } => format!("<built-in method {} of str>", method),
+            crate::types::BoundMethod::List { method, .. } => format!("<built-in method {} of list>", method),
+            crate::types::BoundMethod::Dict { method, .. } => format!("<built-in method {} of dict>", method),
         },
         PyValue::Generator(gen) => format!("<generator object {} at {:p}>", gen.name, gen.as_ref()),
         PyValue::Coroutine(coro) => {

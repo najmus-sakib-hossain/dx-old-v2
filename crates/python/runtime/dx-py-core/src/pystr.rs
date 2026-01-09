@@ -144,6 +144,14 @@ impl PyStr {
         })
     }
 
+    /// Find substring, returning -1 if not found (Python-compatible)
+    pub fn find_index(&self, needle: &PyStr) -> i64 {
+        match self.data.find(needle.as_str()) {
+            Some(pos) => self.data[..pos].chars().count() as i64,
+            None => -1,
+        }
+    }
+
     /// Count occurrences
     pub fn count(&self, needle: &PyStr) -> usize {
         self.data.matches(needle.as_str()).count()
@@ -175,7 +183,19 @@ impl PyStr {
     }
 
     /// Split by separator
-    pub fn split(&self, sep: &PyStr) -> Vec<PyStr> {
+    /// If sep is None, splits on whitespace and removes empty strings
+    pub fn split(&self, sep: Option<&PyStr>) -> Vec<PyStr> {
+        match sep {
+            Some(s) => self.data.split(s.as_str()).map(PyStr::new).collect(),
+            None => {
+                // Python's split() with no args splits on whitespace and removes empty strings
+                self.data.split_whitespace().map(PyStr::new).collect()
+            }
+        }
+    }
+
+    /// Split by separator (legacy method for compatibility)
+    pub fn split_sep(&self, sep: &PyStr) -> Vec<PyStr> {
         self.data.split(sep.as_str()).map(PyStr::new).collect()
     }
 
@@ -188,6 +208,14 @@ impl PyStr {
     /// Replace occurrences
     pub fn replace(&self, old: &PyStr, new: &PyStr) -> PyStr {
         PyStr::new(self.data.replace(old.as_str(), new.as_str()))
+    }
+
+    /// Replace occurrences with optional count limit
+    pub fn replace_count(&self, old: &PyStr, new: &PyStr, count: Option<usize>) -> PyStr {
+        match count {
+            Some(n) => PyStr::new(self.data.replacen(old.as_str(), new.as_str(), n)),
+            None => PyStr::new(self.data.replace(old.as_str(), new.as_str())),
+        }
     }
 
     /// Check if starts with prefix
@@ -309,11 +337,95 @@ mod tests {
     fn test_str_split_join() {
         let s = PyStr::new("a,b,c");
         let sep = PyStr::new(",");
-        let parts = s.split(&sep);
+        let parts = s.split(Some(&sep));
         assert_eq!(parts.len(), 3);
 
         let joined = sep.join(&parts);
         assert_eq!(joined.as_str(), "a,b,c");
+    }
+
+    #[test]
+    fn test_str_split_whitespace() {
+        let s = PyStr::new("  hello   world  ");
+        let parts = s.split(None);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].as_str(), "hello");
+        assert_eq!(parts[1].as_str(), "world");
+    }
+
+    #[test]
+    fn test_str_find_index() {
+        let s = PyStr::new("hello world");
+        let needle = PyStr::new("world");
+        let not_found = PyStr::new("xyz");
+        assert_eq!(s.find_index(&needle), 6);
+        assert_eq!(s.find_index(&not_found), -1);
+    }
+
+    #[test]
+    fn test_str_replace_count() {
+        let s = PyStr::new("aaa");
+        let old = PyStr::new("a");
+        let new = PyStr::new("b");
+        assert_eq!(s.replace_count(&old, &new, Some(2)).as_str(), "bba");
+        assert_eq!(s.replace_count(&old, &new, None).as_str(), "bbb");
+    }
+
+    #[test]
+    fn test_str_split_edge_cases() {
+        // Empty string
+        let empty = PyStr::new("");
+        let sep = PyStr::new(",");
+        let parts = empty.split(Some(&sep));
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].as_str(), "");
+
+        // No matches
+        let s = PyStr::new("hello");
+        let parts = s.split(Some(&sep));
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].as_str(), "hello");
+
+        // Consecutive separators
+        let s = PyStr::new("a,,b");
+        let parts = s.split(Some(&sep));
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0].as_str(), "a");
+        assert_eq!(parts[1].as_str(), "");
+        assert_eq!(parts[2].as_str(), "b");
+    }
+
+    #[test]
+    fn test_str_join_edge_cases() {
+        let sep = PyStr::new(",");
+        
+        // Empty list
+        let empty: Vec<PyStr> = vec![];
+        assert_eq!(sep.join(&empty).as_str(), "");
+
+        // Single item
+        let single = vec![PyStr::new("hello")];
+        assert_eq!(sep.join(&single).as_str(), "hello");
+
+        // Empty separator
+        let empty_sep = PyStr::new("");
+        let items = vec![PyStr::new("a"), PyStr::new("b"), PyStr::new("c")];
+        assert_eq!(empty_sep.join(&items).as_str(), "abc");
+    }
+
+    #[test]
+    fn test_str_startswith_endswith() {
+        let s = PyStr::new("hello world");
+        
+        // startswith
+        assert!(s.startswith(&PyStr::new("hello")));
+        assert!(s.startswith(&PyStr::new("")));
+        assert!(!s.startswith(&PyStr::new("world")));
+        
+        // endswith
+        assert!(s.endswith(&PyStr::new("world")));
+        assert!(s.endswith(&PyStr::new("")));
+        assert!(!s.endswith(&PyStr::new("hello")));
     }
 
     #[test]

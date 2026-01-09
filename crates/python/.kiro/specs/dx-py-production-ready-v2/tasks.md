@@ -6,41 +6,41 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
 
 ## Tasks
 
-- [ ] 1. Implement String Methods
-  - [ ] 1.1 Create string methods module with upper(), lower(), strip()
+- [x] 1. Implement String Methods
+  - [x] 1.1 Create string methods module with upper(), lower(), strip()
     - Create `runtime/dx-py-core/src/pystr_methods.rs`
     - Implement `upper()` using Rust's `to_uppercase()`
     - Implement `lower()` using Rust's `to_lowercase()`
     - Implement `strip()`, `lstrip()`, `rstrip()`
     - _Requirements: 1.1, 1.2, 1.7_
 
-  - [ ] 1.2 Implement split() and join() methods
+  - [x] 1.2 Implement split() and join() methods
     - Implement `split()` with optional separator
     - Implement `split(sep)` with custom separator
     - Implement `join(iterable)` for string concatenation
     - Handle edge cases (empty strings, no matches)
     - _Requirements: 1.3, 1.4, 1.6_
 
-  - [ ] 1.3 Implement replace(), find(), startswith(), endswith()
+  - [x] 1.3 Implement replace(), find(), startswith(), endswith()
     - Implement `replace(old, new)` with optional count
     - Implement `find(sub)` returning index or -1
     - Implement `startswith(prefix)` and `endswith(suffix)`
     - _Requirements: 1.5, 1.8, 1.9, 1.10_
 
-  - [ ] 1.4 Wire string methods to interpreter's LOAD_ATTR
+  - [x] 1.4 Wire string methods to interpreter's LOAD_ATTR
     - Modify `dispatcher.rs` to handle string attribute access
     - Create `BoundMethod::String` variant for method binding
     - Implement method call dispatch for string methods
     - _Requirements: 1.1-1.10_
 
-  - [ ] 1.5 Write property tests for string methods
+  - [x] 1.5 Write property tests for string methods
     - **Property 1: String Method Round-Trip Consistency**
     - **Property 2: String Case Conversion Idempotence**
     - **Property 3: String Search Consistency**
     - **Validates: Requirements 1.1-1.10**
 
-- [ ] 2. Implement List Methods
-  - [ ] 2.1 Implement append(), extend(), insert() on PyList
+- [-] 2. Implement List Methods
+  - [-] 2.1 Implement append(), extend(), insert() on PyList
     - Add `append(&self, item: PyValue)` method
     - Add `extend(&self, items: &[PyValue])` method
     - Add `insert(&self, index: i64, item: PyValue)` method

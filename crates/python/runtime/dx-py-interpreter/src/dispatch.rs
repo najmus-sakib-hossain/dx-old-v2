@@ -355,15 +355,17 @@ impl Dispatcher {
                             }
                         }
                     }
-                    PyValue::List(_list) => {
-                        // For list, support common methods
+                    PyValue::List(list) => {
+                        // For list, support common methods by returning bound methods
                         match name.as_str() {
                             "append" | "extend" | "insert" | "remove" | "pop" | "clear"
                             | "index" | "count" | "sort" | "reverse" | "copy" => {
-                                return Err(InterpreterError::AttributeError(format!(
-                                    "list method '{}' not yet implemented as attribute",
-                                    name
-                                )));
+                                PyValue::BoundMethod(
+                                    dx_py_core::types::BoundMethod::bind_list(
+                                        Arc::clone(list),
+                                        name.clone(),
+                                    ),
+                                )
                             }
                             _ => {
                                 return Err(InterpreterError::AttributeError(format!(
@@ -373,15 +375,17 @@ impl Dispatcher {
                             }
                         }
                     }
-                    PyValue::Str(_s) => {
-                        // For str, support common methods
+                    PyValue::Str(s) => {
+                        // For str, support common methods by returning bound methods
                         match name.as_str() {
-                            "upper" | "lower" | "strip" | "split" | "join" | "replace"
-                            | "startswith" | "endswith" | "find" | "format" => {
-                                return Err(InterpreterError::AttributeError(format!(
-                                    "str method '{}' not yet implemented as attribute",
-                                    name
-                                )));
+                            "upper" | "lower" | "strip" | "lstrip" | "rstrip" | "split" | "join" 
+                            | "replace" | "startswith" | "endswith" | "find" | "format" => {
+                                PyValue::BoundMethod(
+                                    dx_py_core::types::BoundMethod::bind_string(
+                                        Arc::clone(s),
+                                        name.clone(),
+                                    ),
+                                )
                             }
                             _ => {
                                 return Err(InterpreterError::AttributeError(format!(
@@ -2545,7 +2549,264 @@ impl Dispatcher {
                     )),
                 }
             }
+            BoundMethod::String { value, method: method_name } => {
+                // Call string method
+                self.call_string_method(value, method_name, args)
+            }
+            BoundMethod::List { value, method: method_name } => {
+                // Call list method
+                self.call_list_method(value, method_name, args)
+            }
+            BoundMethod::Dict { value, method: method_name } => {
+                // Call dict method
+                self.call_dict_method(value, method_name, args)
+            }
         }
+    }
+
+    /// Call a string method
+    fn call_string_method(
+        &self,
+        value: &Arc<str>,
+        method_name: &str,
+        args: &[PyValue],
+    ) -> InterpreterResult<PyValue> {
+        use dx_py_core::PyStr;
+        
+        let s = PyStr::from_arc(Arc::clone(value));
+        
+        match method_name {
+            "upper" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "upper() takes no arguments".into(),
+                    ));
+                }
+                Ok(PyValue::Str(Arc::from(s.upper().as_str())))
+            }
+            "lower" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "lower() takes no arguments".into(),
+                    ));
+                }
+                Ok(PyValue::Str(Arc::from(s.lower().as_str())))
+            }
+            "strip" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "strip() takes no arguments".into(),
+                    ));
+                }
+                Ok(PyValue::Str(Arc::from(s.strip().as_str())))
+            }
+            "lstrip" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "lstrip() takes no arguments".into(),
+                    ));
+                }
+                Ok(PyValue::Str(Arc::from(s.lstrip().as_str())))
+            }
+            "rstrip" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "rstrip() takes no arguments".into(),
+                    ));
+                }
+                Ok(PyValue::Str(Arc::from(s.rstrip().as_str())))
+            }
+            "split" => {
+                match args.len() {
+                    0 => {
+                        // Split on whitespace
+                        let parts = s.split(None);
+                        let list_items: Vec<PyValue> = parts
+                            .into_iter()
+                            .map(|p| PyValue::Str(Arc::from(p.as_str())))
+                            .collect();
+                        Ok(PyValue::List(Arc::new(dx_py_core::PyList::from_values(list_items))))
+                    }
+                    1 => {
+                        // Split on separator
+                        if let PyValue::Str(sep) = &args[0] {
+                            let sep_str = PyStr::from_arc(Arc::clone(sep));
+                            let parts = s.split(Some(&sep_str));
+                            let list_items: Vec<PyValue> = parts
+                                .into_iter()
+                                .map(|p| PyValue::Str(Arc::from(p.as_str())))
+                                .collect();
+                            Ok(PyValue::List(Arc::new(dx_py_core::PyList::from_values(list_items))))
+                        } else {
+                            Err(InterpreterError::TypeError(
+                                "split() argument must be str".into(),
+                            ))
+                        }
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "split() takes at most 1 argument".into(),
+                    )),
+                }
+            }
+            "join" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "join() takes exactly 1 argument".into(),
+                    ));
+                }
+                match &args[0] {
+                    PyValue::List(list) => {
+                        let items = list.to_vec();
+                        let str_items: Result<Vec<PyStr>, _> = items
+                            .iter()
+                            .map(|item| {
+                                if let PyValue::Str(s) = item {
+                                    Ok(PyStr::from_arc(Arc::clone(s)))
+                                } else {
+                                    Err(InterpreterError::TypeError(
+                                        "sequence item: expected str".into(),
+                                    ))
+                                }
+                            })
+                            .collect();
+                        let str_items = str_items?;
+                        let result = s.join(&str_items);
+                        Ok(PyValue::Str(Arc::from(result.as_str())))
+                    }
+                    PyValue::Tuple(tuple) => {
+                        let items = tuple.to_vec();
+                        let str_items: Result<Vec<PyStr>, _> = items
+                            .iter()
+                            .map(|item| {
+                                if let PyValue::Str(s) = item {
+                                    Ok(PyStr::from_arc(Arc::clone(s)))
+                                } else {
+                                    Err(InterpreterError::TypeError(
+                                        "sequence item: expected str".into(),
+                                    ))
+                                }
+                            })
+                            .collect();
+                        let str_items = str_items?;
+                        let result = s.join(&str_items);
+                        Ok(PyValue::Str(Arc::from(result.as_str())))
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "join() argument must be an iterable".into(),
+                    )),
+                }
+            }
+            "replace" => {
+                if args.len() < 2 || args.len() > 3 {
+                    return Err(InterpreterError::TypeError(
+                        "replace() takes 2 or 3 arguments".into(),
+                    ));
+                }
+                let (old, new) = match (&args[0], &args[1]) {
+                    (PyValue::Str(old), PyValue::Str(new)) => {
+                        (PyStr::from_arc(Arc::clone(old)), PyStr::from_arc(Arc::clone(new)))
+                    }
+                    _ => {
+                        return Err(InterpreterError::TypeError(
+                            "replace() arguments must be str".into(),
+                        ));
+                    }
+                };
+                let count = if args.len() == 3 {
+                    if let PyValue::Int(n) = &args[2] {
+                        Some(*n as usize)
+                    } else {
+                        return Err(InterpreterError::TypeError(
+                            "replace() count must be int".into(),
+                        ));
+                    }
+                } else {
+                    None
+                };
+                let result = s.replace_count(&old, &new, count);
+                Ok(PyValue::Str(Arc::from(result.as_str())))
+            }
+            "startswith" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "startswith() takes exactly 1 argument".into(),
+                    ));
+                }
+                if let PyValue::Str(prefix) = &args[0] {
+                    let prefix_str = PyStr::from_arc(Arc::clone(prefix));
+                    Ok(PyValue::Bool(s.startswith(&prefix_str)))
+                } else {
+                    Err(InterpreterError::TypeError(
+                        "startswith() argument must be str".into(),
+                    ))
+                }
+            }
+            "endswith" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "endswith() takes exactly 1 argument".into(),
+                    ));
+                }
+                if let PyValue::Str(suffix) = &args[0] {
+                    let suffix_str = PyStr::from_arc(Arc::clone(suffix));
+                    Ok(PyValue::Bool(s.endswith(&suffix_str)))
+                } else {
+                    Err(InterpreterError::TypeError(
+                        "endswith() argument must be str".into(),
+                    ))
+                }
+            }
+            "find" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "find() takes exactly 1 argument".into(),
+                    ));
+                }
+                if let PyValue::Str(sub) = &args[0] {
+                    let sub_str = PyStr::from_arc(Arc::clone(sub));
+                    Ok(PyValue::Int(s.find_index(&sub_str)))
+                } else {
+                    Err(InterpreterError::TypeError(
+                        "find() argument must be str".into(),
+                    ))
+                }
+            }
+            "format" => {
+                // Basic format implementation - just return the string for now
+                // Full format implementation would require parsing format specifiers
+                Ok(PyValue::Str(Arc::clone(value)))
+            }
+            _ => Err(InterpreterError::AttributeError(format!(
+                "'str' object has no attribute '{}'",
+                method_name
+            ))),
+        }
+    }
+
+    /// Call a list method (placeholder for future implementation)
+    fn call_list_method(
+        &self,
+        _value: &Arc<dx_py_core::PyList>,
+        method_name: &str,
+        _args: &[PyValue],
+    ) -> InterpreterResult<PyValue> {
+        Err(InterpreterError::AttributeError(format!(
+            "list method '{}' not yet implemented",
+            method_name
+        )))
+    }
+
+    /// Call a dict method (placeholder for future implementation)
+    fn call_dict_method(
+        &self,
+        _value: &Arc<dx_py_core::PyDict>,
+        method_name: &str,
+        _args: &[PyValue],
+    ) -> InterpreterResult<PyValue> {
+        Err(InterpreterError::AttributeError(format!(
+            "dict method '{}' not yet implemented",
+            method_name
+        )))
     }
 
     /// Get the bytecode, constants, and names for a function

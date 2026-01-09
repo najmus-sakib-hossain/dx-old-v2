@@ -199,6 +199,21 @@ pub enum BoundMethod {
     Static { method: Box<PyValue> },
     /// Unbound method (function)
     Unbound { method: Box<PyValue> },
+    /// String method (bound to a string value)
+    String {
+        value: Arc<str>,
+        method: String,
+    },
+    /// List method (bound to a list)
+    List {
+        value: Arc<crate::pylist::PyList>,
+        method: String,
+    },
+    /// Dict method (bound to a dict)
+    Dict {
+        value: Arc<crate::PyDict>,
+        method: String,
+    },
 }
 
 impl BoundMethod {
@@ -232,6 +247,55 @@ impl BoundMethod {
         }
     }
 
+    /// Create a string method binding
+    pub fn bind_string(value: Arc<str>, method: impl Into<String>) -> Self {
+        Self::String {
+            value,
+            method: method.into(),
+        }
+    }
+
+    /// Create a list method binding
+    pub fn bind_list(value: Arc<crate::pylist::PyList>, method: impl Into<String>) -> Self {
+        Self::List {
+            value,
+            method: method.into(),
+        }
+    }
+
+    /// Create a dict method binding
+    pub fn bind_dict(value: Arc<crate::PyDict>, method: impl Into<String>) -> Self {
+        Self::Dict {
+            value,
+            method: method.into(),
+        }
+    }
+
+    /// Get the method name for builtin type methods
+    pub fn method_name(&self) -> Option<&str> {
+        match self {
+            Self::String { method, .. } => Some(method),
+            Self::List { method, .. } => Some(method),
+            Self::Dict { method, .. } => Some(method),
+            _ => None,
+        }
+    }
+
+    /// Check if this is a string method
+    pub fn is_string_method(&self) -> bool {
+        matches!(self, Self::String { .. })
+    }
+
+    /// Check if this is a list method
+    pub fn is_list_method(&self) -> bool {
+        matches!(self, Self::List { .. })
+    }
+
+    /// Check if this is a dict method
+    pub fn is_dict_method(&self) -> bool {
+        matches!(self, Self::Dict { .. })
+    }
+
     /// Get the underlying method
     pub fn method(&self) -> &PyValue {
         match self {
@@ -239,6 +303,13 @@ impl BoundMethod {
             Self::Class { method, .. } => method,
             Self::Static { method } => method,
             Self::Unbound { method } => method,
+            // For builtin type methods, there's no PyValue method - return a placeholder
+            Self::String { .. } | Self::List { .. } | Self::Dict { .. } => {
+                // These are handled specially in the interpreter
+                // Return a static None as a placeholder
+                static NONE: PyValue = PyValue::None;
+                &NONE
+            }
         }
     }
 
@@ -248,6 +319,9 @@ impl BoundMethod {
             Self::Instance { instance, .. } => Some(PyValue::Instance(Arc::clone(instance))),
             Self::Class { class, .. } => Some(PyValue::Type(Arc::clone(class))),
             Self::Static { .. } | Self::Unbound { .. } => None,
+            Self::String { value, .. } => Some(PyValue::Str(Arc::clone(value))),
+            Self::List { value, .. } => Some(PyValue::List(Arc::clone(value))),
+            Self::Dict { value, .. } => Some(PyValue::Dict(Arc::clone(value))),
         }
     }
 
@@ -275,6 +349,9 @@ impl BoundMethod {
                 // No binding, pass args as-is
                 args
             }
+            // For builtin type methods, args are passed as-is
+            // The bound value is accessed via the BoundMethod variant
+            Self::String { .. } | Self::List { .. } | Self::Dict { .. } => args,
         }
     }
 

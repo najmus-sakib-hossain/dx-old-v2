@@ -18,7 +18,7 @@
 //! ## Quick Start
 //!
 //! ```rust,no_run
-//! use dx_www_compiler::{compile_tsx, analyze_tsx, can_compile};
+//! use dx_compiler::{compile_tsx, analyze_tsx, can_compile};
 //! use std::path::Path;
 //!
 //! // Check if a file can be compiled
@@ -26,7 +26,7 @@
 //! if can_compile(entry) {
 //!     // Analyze without compiling
 //!     let (metrics, variant) = analyze_tsx(entry, false).unwrap();
-//!     println!("Runtime: {:?}, Complexity: {}", variant, metrics.total_complexity);
+//!     println!("Runtime: {:?}, Components: {}", variant, metrics.component_count);
 //!     
 //!     // Full compilation
 //!     let output = Path::new("dist");
@@ -144,7 +144,7 @@ pub use linker::*;
 /// # Example
 ///
 /// ```rust,no_run
-/// use dx_www_compiler::compile_tsx;
+/// use dx_compiler::compile_tsx;
 /// use std::path::Path;
 ///
 /// let result = compile_tsx(
@@ -204,7 +204,7 @@ pub struct CompileResult {
 /// # Example
 ///
 /// ```rust,no_run
-/// use dx_www_compiler::compile_tsx;
+/// use dx_compiler::compile_tsx;
 /// use std::path::Path;
 ///
 /// let result = compile_tsx(
@@ -336,7 +336,7 @@ pub fn compile_tsx(entry: &Path, output: &Path, verbose: bool) -> Result<Compile
 /// # Example
 ///
 /// ```rust,no_run
-/// use dx_www_compiler::{analyze_tsx, analyzer::RuntimeVariant};
+/// use dx_compiler::{analyze_tsx, analyzer::RuntimeVariant};
 /// use std::path::Path;
 ///
 /// let (metrics, variant) = analyze_tsx(Path::new("src/App.tsx"), false)?;
@@ -346,7 +346,7 @@ pub fn compile_tsx(entry: &Path, output: &Path, verbose: bool) -> Result<Compile
 ///     RuntimeVariant::Macro => println!("Complex app - using 7.5KB runtime"),
 /// }
 ///
-/// println!("Complexity score: {}", metrics.total_complexity);
+/// println!("Component count: {}", metrics.component_count);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 pub fn analyze_tsx(
@@ -375,7 +375,7 @@ pub fn analyze_tsx(
 /// # Example
 ///
 /// ```rust,no_run
-/// use dx_www_compiler::can_compile;
+/// use dx_compiler::can_compile;
 /// use std::path::Path;
 ///
 /// let files = vec!["App.tsx", "Header.tsx", "Footer.tsx"];
