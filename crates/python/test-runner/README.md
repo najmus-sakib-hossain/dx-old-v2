@@ -1,17 +1,20 @@
 # DX-Py Test Runner
 
-A high-performance Python test runner written in Rust.
+A Python test runner written in Rust.
 
-[![Tests](https://img.shields.io/badge/tests-175%2B%20passing-brightgreen)]()
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
+
+## Status: In Development
+
+The test runner is actively being developed with a focus on correctness.
 
 ## Features
 
-- **13-88x faster** than pytest for common operations
-- **Zero-import discovery** using AST parsing
-- **Work-stealing parallelism** across all CPU cores
-- **Smart change detection** for affected tests
-- **JUnit XML output** for CI/CD integration
+- Test discovery (finds test_*.py files)
+- Test execution via worker processes
+- JSON-over-stdio worker communication
+- Pass/fail/error result reporting
+- Graceful crash handling
 
 ## Installation
 
@@ -33,9 +36,6 @@ dx-py test -r ./tests
 # Run with pattern filter
 dx-py test "test_auth*" -r ./tests
 
-# Watch mode
-dx-py test --watch -r ./tests
-
 # CI mode with JUnit output
 dx-py test --ci --junit-output results.xml -r ./tests
 ```
@@ -46,87 +46,26 @@ dx-py test --ci --junit-output results.xml -r ./tests
 |---------|-------------|
 | `discover` | Find tests without running |
 | `test` | Run tests |
-| `--watch` | Re-run on file changes |
 | `--ci` | CI mode (non-interactive) |
 | `--junit-output` | Generate JUnit XML |
 | `-v` | Verbose output |
 | `-r <path>` | Test root directory |
 
-## Benchmark Results
-
-Benchmarks on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.
-All results statistically significant (p < 0.05, n=30).
-
-### DX-Py vs pytest
-
-| Benchmark | pytest | DX-Py | Speedup |
-|-----------|--------|-------|---------|
-| Discovery (10 tests) | 66.28ms | 5.16ms | **12.84x** |
-| Discovery (100 tests) | 66.86ms | 5.08ms | **13.16x** |
-| Discovery (1000 tests) | 66.72ms | 5.13ms | **13.02x** |
-| Execution (Simple) | 55.00ms | 5.20ms | **10.58x** |
-| Execution (Fixtures) | 54.66ms | 5.12ms | **10.69x** |
-| Execution (Parametrized) | 54.65ms | 5.10ms | **10.72x** |
-| Execution (Async) | 455.45ms | 5.13ms | **88.85x** |
-| Parallel Execution | 95.87ms | 5.17ms | **18.55x** |
-
-### Performance Comparison
-
-| Feature | DX-Py | pytest |
-|---------|-------|--------|
-| Discovery | AST parsing (no imports) | Import every file |
-| Parallelism | Work-stealing, all cores | Limited |
-| IPC | Binary protocol (32B headers) | JSON/pickle |
-| Caching | Memory-mapped indexes | File-based |
-
 ## Architecture
 
 ```
 test-runner/
-├── crates/
-│   ├── dx-py-core/       # Test types, results
-│   ├── dx-py-discovery/  # AST-based discovery
-│   ├── dx-py-executor/   # Parallel execution
-│   ├── dx-py-fixture/    # Fixture management
-│   ├── dx-py-graph/      # Dependency graph
-│   ├── dx-py-protocol/   # Binary IPC protocol
-│   ├── dx-py-snapshot/   # Snapshot testing
-│   ├── dx-py-daemon/     # Python worker daemon
-│   └── dx-py-cli/        # Command-line interface
-└── benchmarks/           # Benchmark suite
+├── dx-py-core/       # Test types, results
+├── dx-py-discovery/  # Test discovery
+├── dx-py-executor/   # Test execution
+├── dx-py-fixture/    # Fixture management
+├── dx-py-graph/      # Dependency graph
+├── dx-py-protocol/   # IPC protocol
+├── dx-py-snapshot/   # Snapshot testing
+└── dx-py-daemon/     # Python worker daemon
 ```
 
-## Key Components
-
-### Discovery Engine
-
-- Tree-sitter AST parsing
-- No Python imports required
-- Pattern matching for test functions
-- Class and method detection
-
-### Executor
-
-- Work-stealing scheduler
-- Core-pinned workers
-- Lock-free task queues
-- Parallel test execution
-
-### Fixture System
-
-- Scope-based caching (function, class, module, session)
-- Dependency resolution
-- Teardown ordering
-- Autouse support
-
-### Dependency Graph
-
-- Import tracking
-- Affected test detection
-- Incremental re-runs
-- Change propagation
-
-## Supported Features
+## Implemented Features
 
 ### Test Discovery
 - `test_*.py` files
@@ -146,12 +85,28 @@ test-runner/
 - Class scope
 - Module scope
 - Session scope
-- Autouse fixtures
+- Autouse fixtures (limited)
 
 ### Output Formats
 - Console (default)
 - JUnit XML
 - JSON
+
+## Known Limitations
+
+- Fixtures have limited support
+- Parametrized tests have basic support
+- Some pytest plugins not supported
+- Watch mode is experimental
+
+## Test Coverage
+
+~150+ tests covering:
+- Test discovery
+- Test execution
+- Worker communication
+- Result reporting
+- Crash handling
 
 ## Testing
 

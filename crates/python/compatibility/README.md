@@ -1,13 +1,16 @@
 # DX-Py Compatibility
 
-Runtime compatibility layer for DX-Py.
+Compatibility layer for DX-Py.
 
-[![Tests](https://img.shields.io/badge/tests-100%2B%20passing-brightgreen)]()
 [![License](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-blue)]()
+
+## Status: In Development
+
+This crate provides compatibility with existing Python tooling.
 
 ## Overview
 
-This crate provides compatibility with existing Python tooling:
+Provides compatibility with:
 
 - **UV configuration** parsing and merging
 - **pip/pipx** command compatibility
@@ -37,19 +40,6 @@ let env = MarkerEnvironment::current();
 let result = evaluate("python_version >= '3.8'", &env)?;
 ```
 
-### Virtual Environment
-
-```rust
-use dx_py_compability::venv::{VenvOptions, create_venv};
-
-let options = VenvOptions::builder()
-    .python_version("3.12")
-    .system_site_packages(false)
-    .build();
-
-create_venv("./venv", &options)?;
-```
-
 ### Platform Detection
 
 ```rust
@@ -73,14 +63,6 @@ compatibility/
     ├── uv/         # UV compatibility
     └── venv/       # Virtual environment
 ```
-
-## Configuration Precedence
-
-1. Environment variables (highest)
-2. Project config (`pyproject.toml`)
-3. UV config (`uv.toml`)
-4. Global config (`~/.config/dx-py/config.toml`)
-5. Defaults (lowest)
 
 ## Supported Markers
 
@@ -121,9 +103,6 @@ cargo test
 
 # Run property-based tests
 cargo test -- proptest
-
-# Run integration tests
-cargo test --test integration_tests
 ```
 
 ## License

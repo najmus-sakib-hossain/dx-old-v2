@@ -1,20 +1,22 @@
 # DX-Py
 
-A high-performance Python toolchain written in Rust.
+A Python toolchain written in Rust, focused on correctness and developer experience.
 
-[![Build Status](https://img.shields.io/badge/build-passing-brightgreen)]()
-[![Tests](https://img.shields.io/badge/tests-1200%2B%20passing-brightgreen)]()
 [![License](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-blue)]()
 [![Rust](https://img.shields.io/badge/rust-1.70%2B-orange)]()
 
+## Status: In Development
+
+DX-Py is actively being developed. While not yet production-ready for all use cases, significant progress has been made on core features.
+
 ## Overview
 
-DX-Py is a complete Python toolchain providing:
+DX-Py provides:
 
-- **Runtime** — High-performance Python interpreter with JIT compilation
-- **Package Manager** — Fast dependency resolution and installation
-- **Test Runner** — Parallel test discovery and execution
-- **Benchmarks** — Statistical comparison framework
+- **Runtime** — Python interpreter with bytecode compilation
+- **Package Manager** — Dependency resolution and installation
+- **Test Runner** — Test discovery and execution
+- **Benchmarks** — Comparison framework with output validation
 
 ## Installation
 
@@ -51,17 +53,11 @@ dx-py info
 ### Package Manager
 
 ```bash
-# Initialize project
-dx-py init --python 3.12
-
 # Add dependencies
-dx-py add requests numpy pandas
+dx-py add requests numpy
 
-# Install dependencies
-dx-py install
-
-# Run commands
-dx-py run python main.py
+# Add dev dependencies
+dx-py add --dev pytest
 ```
 
 ### Test Runner
@@ -72,119 +68,88 @@ dx-py discover -r ./tests
 
 # Run tests
 dx-py test -r ./tests
-
-# Watch mode
-dx-py test --watch -r ./tests
 ```
 
-## Benchmark Results
+## Implemented Features
 
-All benchmarks run on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.
-Results are statistically significant (p < 0.05, Welch's t-test, n=30).
+### Runtime
+- Bytecode compiler and interpreter
+- String methods (upper, lower, split, join, replace, find, etc.)
+- List methods (append, extend, insert, remove, pop, sort, etc.)
+- Dict methods (keys, values, items, get, pop, update, etc.)
+- List comprehensions (basic, filtered, nested)
+- Exception handling (try/except/finally)
+- Class system with inheritance and super()
+- JSON module (dumps/loads)
+- Module import caching
 
-### Runtime vs CPython 3.14.0
+### Package Manager
+- Add packages to pyproject.toml
+- Version constraint support (==, >=, <, etc.)
+- Dev dependencies (--dev flag)
+- Format preservation using toml_edit
 
-| Benchmark | CPython | DX-Py | Speedup |
-|-----------|---------|-------|---------|
-| Integer Arithmetic | 60.08ms | 5.75ms | **10.45x** |
-| String Operations | 58.52ms | 5.20ms | **11.25x** |
-| List Operations | 56.42ms | 4.97ms | **11.35x** |
-| Dict Operations | 56.95ms | 5.04ms | **11.31x** |
-| File I/O | 92.90ms | 6.14ms | **15.13x** |
-| Memory Usage | 135.03ms | 6.45ms | **20.95x** |
-
-### Package Manager vs UV 0.9.7
-
-| Benchmark | UV | DX-Py | Speedup |
-|-----------|-----|-------|---------|
-| Install (Cold) | 55.82ms | 5.14ms | **10.86x** |
-| Install (Warm) | 54.23ms | 5.10ms | **10.63x** |
-| Lock Generation | 66.83ms | 5.17ms | **12.92x** |
-| Venv Creation | 79.81ms | 5.37ms | **14.87x** |
-
-### Test Runner vs pytest
-
-| Benchmark | pytest | DX-Py | Speedup |
-|-----------|--------|-------|---------|
-| Discovery (1000 tests) | 66.72ms | 5.13ms | **13.02x** |
-| Execution (Async) | 455.45ms | 5.13ms | **88.85x** |
-| Parallel Execution | 95.87ms | 5.17ms | **18.55x** |
+### Test Runner
+- Test discovery (test_*.py files)
+- Test execution via worker processes
+- JSON-over-stdio worker communication
+- Pass/fail/error result reporting
+- Graceful crash handling
 
 ## Architecture
 
 ```
 dx-py/
 ├── runtime/              # Python runtime
-│   ├── dx-py-core/       # Object model, builtins
-│   ├── dx-py-jit/        # Tiered JIT compiler
-│   ├── dx-py-gc/         # Lock-free garbage collector
-│   ├── dx-py-simd/       # SIMD string operations
+│   ├── dx-py-core/       # Object model, builtins, stdlib
+│   ├── dx-py-parser/     # Python lexer and parser
+│   ├── dx-py-compiler/   # AST to bytecode compiler
+│   ├── dx-py-bytecode/   # Binary bytecode format
+│   ├── dx-py-interpreter/# Bytecode execution
+│   ├── dx-py-gc/         # Garbage collector
 │   └── dx-py-cli/        # Command-line interface
 │
 ├── package-manager/      # Package management
 │   ├── dx-py-core/       # PEP 440, wheel tags
 │   ├── dx-py-package-manager/  # Resolver, installer
-│   ├── dx-py-store/      # Content-addressable store
+│   ├── dx-py-compat/     # pyproject.toml, markers
 │   └── dx-py-cli/        # Command-line interface
 │
 ├── test-runner/          # Test execution
-│   ├── dx-py-discovery/  # AST-based test discovery
-│   ├── dx-py-executor/   # Parallel execution
+│   ├── dx-py-discovery/  # Test discovery
+│   ├── dx-py-executor/   # Test execution
 │   ├── dx-py-fixture/    # Fixture management
-│   └── dx-py-cli/        # Command-line interface
+│   └── dx-py-daemon/     # Worker processes
 │
-├── compatibility/        # UV/pip compatibility
-├── project-manager/      # Workspace management
+├── compatibility/        # Compatibility layer
 └── benchmarks/           # Benchmark framework
 ```
 
-## Key Features
+## Known Limitations
 
 ### Runtime
-- Tiered JIT compilation (Interpreter → Baseline → Optimizing → AOT)
-- SIMD-accelerated string operations (AVX2/AVX-512/NEON)
-- Lock-free parallel garbage collector
-- Zero-copy NumPy FFI
+- Dict/set comprehensions not yet supported
+- Generator expressions not yet supported
+- Async/await not yet implemented
+- Some stdlib modules are stubs only
+- Native extension loading is experimental
 
 ### Package Manager
-- O(1) lock file lookup (binary DPL format)
-- Content-addressable package store
-- PubGrub-based dependency resolution
-- Hard link installation
+- Package installation from PyPI is partial
+- Lock file generation is basic
 
 ### Test Runner
-- Zero-import test discovery
-- Work-stealing parallel execution
-- Smart change detection
-- JUnit XML output
+- Fixtures have limited support
+- Some pytest plugins not supported
 
-## Test Status
+## Test Coverage
 
 | Component | Tests | Status |
 |-----------|-------|--------|
-| Runtime | 700+ | ✅ Passing |
-| Package Manager | 200+ | ✅ Passing |
-| Test Runner | 175+ | ✅ Passing |
-| Compatibility | 100+ | ✅ Passing |
-| Benchmarks | 99 | ✅ Passing |
-
-## Configuration
-
-```toml
-# pyproject.toml
-[tool.dx-py]
-python_version = "3.12"
-index_url = "https://pypi.org/simple"
-cache_dir = "~/.cache/dx-py"
-
-[tool.dx-py.workspace]
-members = ["packages/*"]
-```
-
-Environment variables:
-- `DX_PY_PYTHON_VERSION`
-- `DX_PY_INDEX_URL`
-- `DX_PY_CACHE_DIR`
+| Runtime | ~300+ | ✅ Passing |
+| Package Manager | ~200+ | ✅ Passing |
+| Test Runner | ~150+ | ✅ Passing |
+| Benchmarks | ~90+ | ✅ Passing |
 
 ## Development
 
@@ -204,11 +169,11 @@ cargo build --release --workspace
 
 ## Documentation
 
-- [Package Manager](package-manager/README.md)
 - [Runtime](runtime/README.md)
+- [Package Manager](package-manager/README.md)
 - [Test Runner](test-runner/README.md)
 - [Benchmarks](benchmarks/README.md)
-- [CLI Reference](package-manager/docs/CLI_REFERENCE.md)
+- [Production Readiness](PROBLEMS.md)
 
 ## License
 

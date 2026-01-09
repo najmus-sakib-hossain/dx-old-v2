@@ -2,17 +2,19 @@
 
 Python project lifecycle and workspace management.
 
-[![Crate](https://img.shields.io/badge/crate-dx--py--workspace-blue)]()
 [![License](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-blue)]()
+
+## Status: In Development
+
+The project manager handles Python project lifecycle operations.
 
 ## Overview
 
-The project manager handles Python project lifecycle operations including:
+Provides:
 
 - Project initialization and scaffolding
 - Workspace management for monorepos
 - Python version management
-- Build and distribution
 
 ## Features
 
@@ -58,11 +60,6 @@ project-manager/
     └── integration/    # Integration tests
 ```
 
-## Dependencies
-
-- `dx-py-core` — Core types and utilities
-- `dx-py-package-manager` — Package management integration
-
 ## Development
 
 ```bash
@@ -77,3 +74,7 @@ cargo build --release
 
 - [Package Manager](../package-manager/README.md)
 - [Main Documentation](../README.md)
+
+## License
+
+MIT OR Apache-2.0
