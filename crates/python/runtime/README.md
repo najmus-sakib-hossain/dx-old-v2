@@ -1,17 +1,21 @@
 # DX-Py Runtime
 
-A high-performance Python runtime written in Rust.
+A Python runtime written in Rust, focused on correctness and developer experience.
 
-[![Tests](https://img.shields.io/badge/tests-700%2B%20passing-brightgreen)]()
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
 
-## Features
+## Status: In Development
 
-- **10-20x faster** than CPython for common operations
-- **Tiered JIT** compilation with Cranelift backend
-- **SIMD acceleration** for string and collection operations
-- **Lock-free GC** with sub-100μs pause times
-- **Zero-copy FFI** for NumPy interoperability
+DX-Py is actively being developed. While not yet production-ready, significant progress has been made on core Python features.
+
+## Implemented Features
+
+- **Core Type Methods**: String, list, and dict methods
+- **List Comprehensions**: Basic, filtered, and nested
+- **Exception Handling**: try/except/finally with type matching
+- **Class System**: Classes, inheritance, super()
+- **JSON Module**: dumps() and loads()
+- **Module System**: Import caching and basic stdlib
 
 ## Installation
 
@@ -47,28 +51,29 @@ dx-py disasm script.dpb
 |--------|-------------|
 | `-c <expr>` | Execute expression |
 | `-i` | Interactive REPL mode |
-| `--jit` | Enable JIT compilation |
-| `--no-jit` | Disable JIT compilation |
-| `--async` | Enable async I/O mode |
-| `--gc-stats` | Show GC statistics on exit |
-| `--gc-threshold N` | Set GC threshold |
 | `--debug` | Enable debug mode |
 
-## Benchmark Results
+## Supported Features
 
-Benchmarks on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.
-All results statistically significant (p < 0.05, n=30).
+### String Methods
+- `upper()`, `lower()`, `strip()`, `lstrip()`, `rstrip()`
+- `split()`, `join()`, `replace()`, `find()`
+- `startswith()`, `endswith()`
 
-### DX-Py vs CPython 3.14.0
+### List Methods
+- `append()`, `extend()`, `insert()`
+- `remove()`, `pop()`, `clear()`
+- `sort()`, `reverse()`, `index()`, `count()`
 
-| Benchmark | CPython | DX-Py | Speedup |
-|-----------|---------|-------|---------|
-| Integer Arithmetic | 60.08ms | 5.75ms | **10.45x** |
-| String Operations | 58.52ms | 5.20ms | **11.25x** |
-| List Operations | 56.42ms | 4.97ms | **11.35x** |
-| Dict Operations | 56.95ms | 5.04ms | **11.31x** |
-| File I/O | 92.90ms | 6.14ms | **15.13x** |
-| Memory Usage | 135.03ms | 6.45ms | **20.95x** |
+### Dict Methods
+- `keys()`, `values()`, `items()`
+- `get()`, `pop()`, `update()`, `clear()`
+
+### Language Features
+- List comprehensions (basic, filtered, nested)
+- Exception handling (try/except/finally)
+- Classes with inheritance and super()
+- JSON module (dumps/loads)
 
 ## Architecture
 
@@ -79,62 +84,11 @@ runtime/
 ├── dx-py-compiler/    # AST to bytecode compiler
 ├── dx-py-bytecode/    # Binary bytecode format (DPB)
 ├── dx-py-interpreter/ # Bytecode execution
-├── dx-py-jit/         # Tiered JIT compiler
-├── dx-py-gc/          # Lock-free garbage collector
-├── dx-py-simd/        # SIMD string operations
-├── dx-py-collections/ # SIMD-accelerated collections
-├── dx-py-ffi/         # Zero-copy FFI
-├── dx-py-types/       # Type speculation
-├── dx-py-stack/       # Stack allocation
-├── dx-py-parallel/    # Thread-per-core executor
-├── dx-py-reactor/     # Async I/O (io_uring/kqueue/IOCP)
-├── dx-py-cache/       # Reactive bytecode cache
-├── dx-py-pcc/         # Persistent compilation cache
-├── dx-py-modules/     # Binary module format (DPM)
-├── dx-py-ipc/         # Binary protocol IPC
-├── dx-py-entangled/   # Cross-process shared objects
-├── dx-py-decorators/  # Compiler-inlined decorators
+├── dx-py-gc/          # Garbage collector
+├── dx-py-cache/       # Bytecode cache
+├── dx-py-modules/     # Module system
 └── dx-py-cli/         # Command-line interface
 ```
-
-## Key Components
-
-### Tiered JIT Compiler
-
-| Tier | Threshold | Description |
-|------|-----------|-------------|
-| 0 | 0 | Bytecode interpretation |
-| 1 | 100 calls | Baseline JIT |
-| 2 | 1000 calls | Optimizing JIT |
-| 3 | 10000 calls | AOT optimized |
-
-### SIMD Acceleration
-
-| Platform | Width | Operations |
-|----------|-------|------------|
-| AVX-512 | 64 bytes | String search, compare |
-| AVX2 | 32 bytes | String search, compare |
-| NEON | 16 bytes | String search, compare |
-
-### Garbage Collector
-
-- 64-bit atomic reference counting
-- Epoch-based reclamation
-- Concurrent cycle detection
-- Sub-100μs pause times
-
-### Binary Formats
-
-**DPB (Bytecode)**
-- 64-byte cache-line aligned header
-- 256 opcodes with fixed sizes
-- Memory-mapped zero-copy loading
-- BLAKE3 content verification
-
-**DPM (Module)**
-- Perfect hash export tables
-- O(1) symbol lookup
-- Memory-mapped loading
 
 ## Testing
 
@@ -149,8 +103,6 @@ cargo test -p dx-py-interpreter
 # Run with release optimizations
 cargo test --release
 ```
-
-## Supported Features
 
 ### Expressions
 - Arithmetic: `+`, `-`, `*`, `/`, `//`, `%`, `**`
@@ -168,6 +120,14 @@ cargo test --release
 - `int`, `float`, `str`, `bool`
 - `list`, `tuple`, `dict`, `set`
 - `None`, `True`, `False`
+
+## Known Limitations
+
+- Dict/set comprehensions not yet supported
+- Generator expressions not yet supported
+- Async/await not yet implemented
+- Some stdlib modules are stubs only
+- Native extension loading is experimental
 
 ## License
 

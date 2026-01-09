@@ -1,3 +1,9 @@
+//! CSS Generator module
+//!
+//! Generates CSS rules from extracted class names using the style engine.
+//! Supports parallel processing for large batches and arena allocation
+//! for memory-efficient generation.
+
 pub mod arena;
 
 use cssparser::serialize_identifier;

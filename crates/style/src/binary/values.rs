@@ -1,7 +1,7 @@
-/// Level 5: Binary CSS Values (Nuclear Option)
-///
-/// Instead of storing "display:flex" strings, store property + value as binary enums
-/// This is 6× smaller than string-based CSS
+//! Level 5: Binary CSS Values (Nuclear Option)
+//!
+//! Instead of storing "display:flex" strings, store property + value as binary enums.
+//! This is 6× smaller than string-based CSS.
 
 /// CSS Property enum - u8 allows 256 properties
 #[repr(u8)]

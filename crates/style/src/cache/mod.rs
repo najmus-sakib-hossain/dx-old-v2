@@ -1,3 +1,8 @@
+//! Cache module for dx-style
+//!
+//! Provides caching functionality for CSS class extraction and generation,
+//! including snapshot-based persistence and group definition caching.
+
 use ahash::AHashSet;
 use std::hash::Hasher;
 mod snapshot;

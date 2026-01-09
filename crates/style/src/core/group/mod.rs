@@ -223,7 +223,7 @@ impl GroupRegistry {
 
     /// Convert to GroupDump with optional timestamp and source tracking.
     /// Format follows DX LLM format:
-    /// ```
+    /// ```text
     /// # .dx/style/groups.dx
     /// v|1
     /// ts|2024-12-28T10:00:00Z

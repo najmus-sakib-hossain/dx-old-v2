@@ -565,9 +565,21 @@ mod prop_tests {
         "[.a-z][a-z0-9-]* \\{ [a-z-]+: [a-z0-9#%]+; \\}".prop_map(|s| s)
     }
 
-    // Generate a vector of (id, css) pairs
+    // Generate a vector of (id, css) pairs with UNIQUE IDs
+    // This is important because BinaryDawnWriter sorts by ID and binary search
+    // expects unique IDs for correct lookup behavior.
     fn arb_style_entries() -> impl Strategy<Value = Vec<(u16, String)>> {
-        prop::collection::vec((0u16..10000, arb_css()), 0..50)
+        prop::collection::vec(arb_css(), 0..50).prop_flat_map(|css_list| {
+            let len = css_list.len();
+            // Generate unique IDs by sampling without replacement
+            prop::sample::subsequence((0u16..10000).collect::<Vec<_>>(), len).prop_map(
+                move |ids| {
+                    ids.into_iter()
+                        .zip(css_list.iter().cloned())
+                        .collect::<Vec<_>>()
+                },
+            )
+        })
     }
 
     proptest! {

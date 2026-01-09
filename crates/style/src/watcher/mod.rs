@@ -1,3 +1,9 @@
+//! File Watcher module
+//!
+//! Provides file system watching for automatic CSS regeneration on HTML changes.
+//! Supports debounced events, polling mode, and raw event mode for different
+//! performance characteristics.
+
 use crate::core::{rebuild_styles, AppState};
 use colored::Colorize;
 use notify::RecursiveMode;

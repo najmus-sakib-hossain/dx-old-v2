@@ -4,6 +4,38 @@
 
 // Enforce zero warnings in production code
 #![deny(warnings)]
+// Allow certain clippy lints that are stylistic preferences
+#![allow(clippy::collapsible_if)]
+#![allow(clippy::collapsible_else_if)]
+#![allow(clippy::needless_else)]
+#![allow(clippy::needless_if)]
+#![allow(clippy::question_mark)]
+#![allow(clippy::unnecessary_lazy_evaluations)]
+#![allow(clippy::map_clone)]
+#![allow(clippy::redundant_closure)]
+#![allow(clippy::manual_map)]
+#![allow(clippy::manual_range_contains)]
+#![allow(clippy::bool_comparison)]
+#![allow(clippy::if_same_then_else)]
+#![allow(clippy::unnecessary_operation)]
+#![allow(clippy::iter_cloned_collect)]
+#![allow(clippy::op_ref)]
+#![allow(clippy::doc_overindented_list_items)]
+#![allow(clippy::module_inception)]
+#![allow(clippy::should_implement_trait)]
+#![allow(clippy::double_must_use)]
+#![allow(clippy::needless_range_loop)]
+#![allow(clippy::manual_clamp)]
+#![allow(clippy::get_first)]
+#![allow(clippy::io_other_error)]
+#![allow(clippy::suspicious_open_options)]
+#![allow(clippy::unnecessary_map_or)]
+#![allow(clippy::double_ended_iterator_last)]
+#![allow(clippy::cloned_ref_to_slice_refs)]
+#![allow(clippy::assign_op_pattern)]
+#![allow(clippy::manual_is_multiple_of)]
+#![allow(clippy::manual_slice_size_calculation)]
+#![allow(clippy::redundant_pattern_matching)]
 
 use std::path::PathBuf;
 

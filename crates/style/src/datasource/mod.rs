@@ -1,3 +1,7 @@
+//! Data source module for dx-style
+//!
+//! Provides file I/O utilities for reading HTML and other input files.
+
 use std::fs;
 use std::io;
 use std::path::Path;

@@ -1,19 +1,23 @@
+//! Binary Style System
+//!
+//! This module implements the 5-level optimization strategy for ultra-fast CSS loading:
+//!
+//! - Level 1: Binary IDs → classList.add()
+//! - Level 2: Direct cssText Injection (Skip classList)
+//! - Level 3: Pre-Computed Style Combinations
+//! - Level 4: Varint Encoding
+//! - Level 5: Binary CSS Values (Nuclear Option)
+//! - Level 6: Binary Dawn Format (Zero-copy CSS)
+//!
+//! The Binary Dawn format provides zero-copy deserialization for production deployments,
+//! achieving sub-microsecond style lookups.
+
 pub mod analyzer;
 pub mod api;
 pub mod combos;
 pub mod csstext;
 pub mod dawn;
 pub mod hybrid;
-/// Binary Style System
-///
-/// This module implements the 5-level optimization strategy from STYLE.md:
-///
-/// Level 1: Binary IDs → classList.add()
-/// Level 2: Direct cssText Injection (Skip classList)
-/// Level 3: Pre-Computed Style Combinations
-/// Level 4: Varint Encoding
-/// Level 5: Binary CSS Values (Nuclear Option)
-/// Level 6: Binary Dawn Format (Zero-copy CSS)
 pub mod ids;
 pub mod values;
 pub mod varint;

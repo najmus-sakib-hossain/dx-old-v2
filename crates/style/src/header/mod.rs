@@ -1,3 +1,8 @@
+//! CLI Header Rendering
+//!
+//! Provides ASCII art header rendering for the dx-style CLI using FIGlet-style fonts.
+//! Supports terminal width detection and text alignment.
+
 use crate::platform;
 use ahash::AHashMap;
 use std::borrow::Cow;

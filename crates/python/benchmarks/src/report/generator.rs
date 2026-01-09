@@ -1,6 +1,7 @@
 //! Report generator implementation
 
 use crate::analysis::StatisticalAnalyzer;
+use crate::core::ValidationStatus;
 use crate::data::{BenchmarkResults, StoredResult};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -11,6 +12,8 @@ pub struct ComparisonReport {
     pub suite: String,
     pub comparisons: Vec<BenchmarkComparison>,
     pub methodology: String,
+    /// Feature coverage statistics
+    pub feature_coverage: FeatureCoverage,
 }
 
 /// Single benchmark comparison
@@ -24,6 +27,24 @@ pub struct BenchmarkComparison {
     pub is_significant: bool,
     pub p_value: f64,
     pub is_slower: bool,
+    /// Validation status of the subject benchmark
+    pub validation_status: String,
+    /// Whether this comparison is valid (both executed successfully with matching output)
+    pub is_valid: bool,
+    /// Error message if benchmark failed
+    pub error_message: Option<String>,
+}
+
+/// Feature coverage statistics
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FeatureCoverage {
+    pub total_benchmarks: usize,
+    pub successful_benchmarks: usize,
+    pub validated_benchmarks: usize,
+    pub not_supported_benchmarks: usize,
+    pub output_mismatch_benchmarks: usize,
+    pub execution_failed_benchmarks: usize,
+    pub coverage_percentage: f64,
 }
 
 /// Generator for benchmark reports in various formats
@@ -49,6 +70,33 @@ impl ReportGenerator {
         md.push_str(&format!(
             "Generated: {}\n\n",
             results.timestamp.format("%Y-%m-%d %H:%M:%S UTC")
+        ));
+
+        // Feature Coverage Summary
+        md.push_str("## Feature Coverage\n\n");
+        md.push_str(&format!(
+            "**Coverage: {:.1}%** ({} of {} benchmarks successful)\n\n",
+            comparison.feature_coverage.coverage_percentage,
+            comparison.feature_coverage.successful_benchmarks,
+            comparison.feature_coverage.total_benchmarks
+        ));
+        md.push_str("| Status | Count |\n");
+        md.push_str("|--------|-------|\n");
+        md.push_str(&format!(
+            "| ✅ Validated | {} |\n",
+            comparison.feature_coverage.validated_benchmarks
+        ));
+        md.push_str(&format!(
+            "| ❌ Not Supported | {} |\n",
+            comparison.feature_coverage.not_supported_benchmarks
+        ));
+        md.push_str(&format!(
+            "| ⚠️ Output Mismatch | {} |\n",
+            comparison.feature_coverage.output_mismatch_benchmarks
+        ));
+        md.push_str(&format!(
+            "| ❌ Execution Failed | {} |\n\n",
+            comparison.feature_coverage.execution_failed_benchmarks
         ));
 
         // System Info
@@ -81,35 +129,67 @@ impl ReportGenerator {
         ));
         md.push_str(&format!("- **Timeout**: {} seconds\n\n", results.config.timeout_seconds));
 
-        // Comparison Table
-        md.push_str("## Results\n\n");
-        md.push_str("| Benchmark | Baseline (ms) | Subject (ms) | Speedup | 95% CI | Significant | Status |\n");
-        md.push_str("|-----------|---------------|--------------|---------|--------|-------------|--------|\n");
+        // Successful Benchmarks Table (only valid comparisons)
+        let valid_comparisons: Vec<_> = comparison.comparisons.iter().filter(|c| c.is_valid).collect();
+        
+        if !valid_comparisons.is_empty() {
+            md.push_str("## Performance Results (Validated Benchmarks Only)\n\n");
+            md.push_str("| Benchmark | Baseline (ms) | Subject (ms) | Speedup | 95% CI | Significant | Status |\n");
+            md.push_str("|-----------|---------------|--------------|---------|--------|-------------|--------|\n");
 
-        for comp in &comparison.comparisons {
-            let status = if comp.is_slower {
-                "⚠️ Slower"
-            } else if comp.speedup > 1.0 {
-                "✅ Faster"
-            } else {
-                "➖ Same"
-            };
+            for comp in &valid_comparisons {
+                let status = if comp.is_slower {
+                    "⚠️ Slower"
+                } else if comp.speedup > 1.0 {
+                    "✅ Faster"
+                } else {
+                    "➖ Same"
+                };
 
-            let sig = if comp.is_significant { "Yes" } else { "No" };
+                let sig = if comp.is_significant { "Yes" } else { "No" };
 
-            md.push_str(&format!(
-                "| {} | {:.3} | {:.3} | {:.2}x | ({:.2}x, {:.2}x) | {} | {} |\n",
-                comp.name,
-                comp.baseline_mean_ms,
-                comp.subject_mean_ms,
-                comp.speedup,
-                comp.speedup_ci.0,
-                comp.speedup_ci.1,
-                sig,
-                status
-            ));
+                md.push_str(&format!(
+                    "| {} | {:.3} | {:.3} | {:.2}x | ({:.2}x, {:.2}x) | {} | {} |\n",
+                    comp.name,
+                    comp.baseline_mean_ms,
+                    comp.subject_mean_ms,
+                    comp.speedup,
+                    comp.speedup_ci.0,
+                    comp.speedup_ci.1,
+                    sig,
+                    status
+                ));
+            }
+            md.push('\n');
         }
-        md.push('\n');
+
+        // Failed/Unsupported Benchmarks Table
+        let failed_comparisons: Vec<_> = comparison.comparisons.iter().filter(|c| !c.is_valid).collect();
+        
+        if !failed_comparisons.is_empty() {
+            md.push_str("## Unsupported/Failed Benchmarks\n\n");
+            md.push_str("| Benchmark | Status | Reason |\n");
+            md.push_str("|-----------|--------|--------|\n");
+
+            for comp in &failed_comparisons {
+                let reason = comp.error_message.as_deref().unwrap_or("Unknown");
+                // Truncate reason for table display
+                let truncated_reason: String = reason.chars().take(50).collect();
+                let truncated_reason = if reason.len() > 50 {
+                    format!("{}...", truncated_reason)
+                } else {
+                    truncated_reason
+                };
+
+                md.push_str(&format!(
+                    "| {} | {} | {} |\n",
+                    comp.name,
+                    comp.validation_status,
+                    truncated_reason
+                ));
+            }
+            md.push('\n');
+        }
 
         // Methodology
         md.push_str("## Methodology\n\n");
@@ -224,34 +304,119 @@ impl ReportGenerator {
         let analyzer = StatisticalAnalyzer::new();
         let mut comparisons = Vec::new();
 
+        // Track feature coverage
+        let mut total_benchmarks = 0;
+        let mut successful_benchmarks = 0;
+        let mut validated_benchmarks = 0;
+        let mut not_supported_benchmarks = 0;
+        let mut output_mismatch_benchmarks = 0;
+        let mut execution_failed_benchmarks = 0;
+
         for baseline_bench in &baseline_results.benchmarks {
+            total_benchmarks += 1;
+
             if let Some(subject_bench) =
                 subject_results.benchmarks.iter().find(|b| b.name == baseline_bench.name)
             {
-                let baseline_values: Vec<f64> =
-                    baseline_bench.timings.iter().map(|d| d.as_secs_f64()).collect();
-                let subject_values: Vec<f64> =
-                    subject_bench.timings.iter().map(|d| d.as_secs_f64()).collect();
+                // Check validation status
+                let validation_status = subject_bench.validation_status;
+                let is_valid = subject_bench.is_valid_for_comparison();
 
-                let comparison = analyzer.compare(&baseline_values, &subject_values);
+                match validation_status {
+                    ValidationStatus::Validated => validated_benchmarks += 1,
+                    ValidationStatus::NotSupported => not_supported_benchmarks += 1,
+                    ValidationStatus::OutputMismatch => output_mismatch_benchmarks += 1,
+                    ValidationStatus::ExecutionFailed => execution_failed_benchmarks += 1,
+                    ValidationStatus::NoValidation => {}
+                }
+
+                if is_valid {
+                    successful_benchmarks += 1;
+                }
+
+                // Only compute timing comparison for valid benchmarks
+                let (baseline_mean_ms, subject_mean_ms, speedup, speedup_ci, is_significant, p_value, is_slower) = 
+                    if is_valid && !baseline_bench.timings.is_empty() && !subject_bench.timings.is_empty() {
+                        let baseline_values: Vec<f64> =
+                            baseline_bench.timings.iter().map(|d| d.as_secs_f64()).collect();
+                        let subject_values: Vec<f64> =
+                            subject_bench.timings.iter().map(|d| d.as_secs_f64()).collect();
+
+                        let comparison = analyzer.compare(&baseline_values, &subject_values);
+                        (
+                            comparison.baseline_stats.mean * 1000.0,
+                            comparison.subject_stats.mean * 1000.0,
+                            comparison.speedup,
+                            comparison.speedup_ci,
+                            comparison.is_significant,
+                            comparison.p_value,
+                            comparison.speedup < 1.0,
+                        )
+                    } else {
+                        (0.0, 0.0, 0.0, (0.0, 0.0), false, 1.0, false)
+                    };
+
+                let validation_status_str = match validation_status {
+                    ValidationStatus::Validated => "✅ Validated".to_string(),
+                    ValidationStatus::NotSupported => "❌ Not Supported".to_string(),
+                    ValidationStatus::OutputMismatch => "⚠️ Output Mismatch".to_string(),
+                    ValidationStatus::ExecutionFailed => "❌ Execution Failed".to_string(),
+                    ValidationStatus::NoValidation => "➖ No Validation".to_string(),
+                };
 
                 comparisons.push(BenchmarkComparison {
                     name: baseline_bench.name.clone(),
-                    baseline_mean_ms: comparison.baseline_stats.mean * 1000.0,
-                    subject_mean_ms: comparison.subject_stats.mean * 1000.0,
-                    speedup: comparison.speedup,
-                    speedup_ci: comparison.speedup_ci,
-                    is_significant: comparison.is_significant,
-                    p_value: comparison.p_value,
-                    is_slower: comparison.speedup < 1.0,
+                    baseline_mean_ms,
+                    subject_mean_ms,
+                    speedup,
+                    speedup_ci,
+                    is_significant,
+                    p_value,
+                    is_slower,
+                    validation_status: validation_status_str,
+                    is_valid,
+                    error_message: subject_bench.error_message.clone(),
+                });
+            } else {
+                // Subject benchmark not found - mark as not supported
+                not_supported_benchmarks += 1;
+                comparisons.push(BenchmarkComparison {
+                    name: baseline_bench.name.clone(),
+                    baseline_mean_ms: 0.0,
+                    subject_mean_ms: 0.0,
+                    speedup: 0.0,
+                    speedup_ci: (0.0, 0.0),
+                    is_significant: false,
+                    p_value: 1.0,
+                    is_slower: false,
+                    validation_status: "❌ Not Supported".to_string(),
+                    is_valid: false,
+                    error_message: Some("Benchmark not found in subject results".to_string()),
                 });
             }
         }
+
+        let coverage_percentage = if total_benchmarks > 0 {
+            (successful_benchmarks as f64 / total_benchmarks as f64) * 100.0
+        } else {
+            0.0
+        };
+
+        let feature_coverage = FeatureCoverage {
+            total_benchmarks,
+            successful_benchmarks,
+            validated_benchmarks,
+            not_supported_benchmarks,
+            output_mismatch_benchmarks,
+            execution_failed_benchmarks,
+            coverage_percentage,
+        };
 
         ComparisonReport {
             suite: baseline_results.suite.clone(),
             comparisons,
             methodology: self.default_methodology(),
+            feature_coverage,
         }
     }
 

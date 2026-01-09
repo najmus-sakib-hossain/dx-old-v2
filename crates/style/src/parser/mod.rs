@@ -1,3 +1,9 @@
+//! HTML Parser module
+//!
+//! Provides fast HTML parsing for CSS class extraction using SIMD-accelerated
+//! string searching. Supports grouping syntax, incremental parsing, and
+//! automatic duplicate class detection.
+
 use ahash::{AHashMap, AHashSet, AHasher};
 use memchr::{memchr, memmem::Finder};
 use smallvec::SmallVec;

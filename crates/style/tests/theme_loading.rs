@@ -1,4 +1,5 @@
 #[test]
+#[ignore = "Requires style.bin with pre-built themes - run `dx style build` first"]
 fn dx_default_themes_are_loaded() {
     let engine = style::core::AppState::engine();
 

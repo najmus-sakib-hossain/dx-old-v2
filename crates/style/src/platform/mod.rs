@@ -1,3 +1,8 @@
+//! Platform-specific utilities
+//!
+//! Provides cross-platform terminal dimension detection and platform-specific
+//! hash implementations. Supports Linux, macOS, Windows, and various BSD systems.
+
 #[cfg(any(
     target_os = "linux",
     target_os = "android",

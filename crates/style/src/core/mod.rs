@@ -1,3 +1,14 @@
+//! Core Style Engine
+//!
+//! The central module for dx-style CSS generation. Provides the main style engine,
+//! application state management, and the CSS generation pipeline.
+//!
+//! Key components:
+//! - `AppState`: Runtime state for the CSS generation pipeline
+//! - `StyleEngine`: The core engine for generating CSS from utility classes
+//! - `GroupRegistry`: Registry for auto-grouped classnames
+//! - `rebuild_styles`: Main entry point for CSS regeneration
+
 use crate::{
     cache, datasource, generator,
     parser::{extract_classes_fast, rewrite_duplicate_classes, IncrementalParser},

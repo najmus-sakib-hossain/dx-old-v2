@@ -4,7 +4,7 @@
 
 use dx_py_benchmarks::core::{BenchmarkConfig, BenchmarkResult};
 use dx_py_benchmarks::data::BenchmarkResults;
-use dx_py_benchmarks::report::{BenchmarkComparison, ComparisonReport, ReportGenerator};
+use dx_py_benchmarks::report::{BenchmarkComparison, ComparisonReport, FeatureCoverage, ReportGenerator};
 use proptest::prelude::*;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -26,10 +26,22 @@ fn create_test_results(suite: &str, bench_names: &[&str]) -> BenchmarkResults {
 
 /// Generate a comparison report for testing
 fn create_test_comparison(suite: &str, comparisons: Vec<BenchmarkComparison>) -> ComparisonReport {
+    let total = comparisons.len();
+    let successful = comparisons.iter().filter(|c| c.is_valid).count();
+    
     ComparisonReport {
         suite: suite.to_string(),
         comparisons,
         methodology: "Test methodology".to_string(),
+        feature_coverage: FeatureCoverage {
+            total_benchmarks: total,
+            successful_benchmarks: successful,
+            validated_benchmarks: successful,
+            not_supported_benchmarks: 0,
+            output_mismatch_benchmarks: 0,
+            execution_failed_benchmarks: 0,
+            coverage_percentage: if total > 0 { (successful as f64 / total as f64) * 100.0 } else { 0.0 },
+        },
     }
 }
 
@@ -71,6 +83,9 @@ proptest! {
                     is_significant: true,
                     p_value: 0.01,
                     is_slower: speedup < 1.0,
+                    validation_status: "✅ Validated".to_string(),
+                    is_valid: true,
+                    error_message: None,
                 }
             })
             .collect();
@@ -123,6 +138,9 @@ proptest! {
                 is_significant: true,
                 p_value: 0.01,
                 is_slower: speedup < 1.0,
+                validation_status: "✅ Validated".to_string(),
+                is_valid: true,
+                error_message: None,
             }
         ]);
 
@@ -221,6 +239,9 @@ fn test_slowdown_indication() {
             is_significant: true,
             p_value: 0.01,
             is_slower: true,
+            validation_status: "✅ Validated".to_string(),
+            is_valid: true,
+            error_message: None,
         }],
     );
 
@@ -249,6 +270,9 @@ fn test_methodology_section() {
             is_significant: true,
             p_value: 0.01,
             is_slower: false,
+            validation_status: "✅ Validated".to_string(),
+            is_valid: true,
+            error_message: None,
         }],
     );
 
