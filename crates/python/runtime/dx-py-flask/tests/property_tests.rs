@@ -4,10 +4,10 @@
 //! **Property 6: Flask Routing Correctness**
 //! **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
 
+use dx_py_flask::jinja::{JinjaContext, JinjaEngine, JinjaTemplate, JinjaValue};
+use dx_py_flask::werkzeug::{HttpMethod, Request, Response, Route, UrlRouter};
+use dx_py_flask::wsgi::{SimpleWsgiApp, WsgiApp, WsgiEnviron, WsgiResponse};
 use proptest::prelude::*;
-use dx_py_flask::werkzeug::{UrlRouter, Route, HttpMethod, Request, Response};
-use dx_py_flask::jinja::{JinjaEngine, JinjaTemplate, JinjaContext, JinjaValue};
-use dx_py_flask::wsgi::{WsgiEnviron, WsgiResponse, WsgiApp, SimpleWsgiApp};
 use std::collections::HashMap;
 
 // ============================================================================
@@ -26,12 +26,7 @@ fn param_name_strategy() -> impl Strategy<Value = String> {
 
 /// Generate parameter type
 fn param_type_strategy() -> impl Strategy<Value = &'static str> {
-    prop_oneof![
-        Just("string"),
-        Just("int"),
-        Just("float"),
-        Just("path"),
-    ]
+    prop_oneof![Just("string"), Just("int"), Just("float"), Just("path"),]
 }
 
 /// Generate a valid route pattern
@@ -46,8 +41,9 @@ fn route_pattern_strategy() -> impl Strategy<Value = String> {
             // Simple parameter (no type)
             param_name_strategy().prop_map(|n| format!("/<{}>", n)),
         ],
-        1..5
-    ).prop_map(|segments| segments.join(""))
+        1..5,
+    )
+    .prop_map(|segments| segments.join(""))
 }
 
 /// Generate HTTP method
@@ -66,30 +62,9 @@ fn endpoint_strategy() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9_]{2,20}".prop_map(|s| s)
 }
 
-/// Generate a value that matches a parameter type
-fn param_value_for_type(param_type: &str) -> BoxedStrategy<String> {
-    match param_type {
-        "int" => "[1-9][0-9]{0,8}".prop_map(|s| s).boxed(),
-        "float" => (1i32..1000, 0i32..100)
-            .prop_map(|(a, b)| format!("{}.{}", a, b))
-            .boxed(),
-        "path" => "[a-z0-9/]{1,30}".prop_map(|s| s).boxed(),
-        _ => "[a-z0-9]{1,20}".prop_map(|s| s).boxed(), // string default
-    }
-}
-
 /// Generate a valid Jinja template variable name
 fn jinja_var_name_strategy() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9_]{0,10}".prop_map(|s| s)
-}
-
-/// Generate a simple Jinja value
-fn jinja_value_strategy() -> impl Strategy<Value = JinjaValue> {
-    prop_oneof![
-        any::<i64>().prop_map(JinjaValue::Int),
-        any::<bool>().prop_map(JinjaValue::Bool),
-        "[a-zA-Z0-9 ]{0,50}".prop_map(|s| JinjaValue::String(s)),
-    ]
 }
 
 // ============================================================================
@@ -111,10 +86,10 @@ proptest! {
         method in http_method_strategy(),
     ) {
         let route = Route::new(&pattern, &endpoint, vec![method]);
-        
+
         // Route creation should succeed for valid patterns
         prop_assert!(route.is_ok(), "Failed to create route for pattern: {}", pattern);
-        
+
         let route = route.unwrap();
         prop_assert_eq!(&route.endpoint, &endpoint);
         prop_assert!(route.allows_method(method));
@@ -131,14 +106,14 @@ proptest! {
     ) {
         let pattern = format!("/{}", segments.join("/"));
         let path = pattern.clone();
-        
+
         let mut router = UrlRouter::new();
         router.route(&pattern, &endpoint, vec![method]).unwrap();
-        
+
         // Matching the exact path should return the endpoint
         let result = router.match_route(&path, method);
         prop_assert!(result.is_ok(), "Failed to match path: {}", path);
-        
+
         let route_match = result.unwrap();
         prop_assert_eq!(route_match.endpoint, endpoint);
         prop_assert!(route_match.params.is_empty());
@@ -154,15 +129,15 @@ proptest! {
         param_value in "[a-z0-9]{1,20}",
         endpoint in endpoint_strategy(),
     ) {
-        let pattern = format!("/{}/{}", prefix, format!("<{}>", param_name));
+        let pattern = format!("/{}/{}", prefix, format_args!("<{}>", param_name));
         let path = format!("/{}/{}", prefix, param_value);
-        
+
         let mut router = UrlRouter::new();
         router.route(&pattern, &endpoint, vec![HttpMethod::Get]).unwrap();
-        
+
         let result = router.match_route(&path, HttpMethod::Get);
         prop_assert!(result.is_ok(), "Failed to match path: {} against pattern: {}", path, pattern);
-        
+
         let route_match = result.unwrap();
         prop_assert_eq!(route_match.endpoint, endpoint);
         prop_assert_eq!(
@@ -181,17 +156,17 @@ proptest! {
         int_value in 1u32..1000000,
         endpoint in endpoint_strategy(),
     ) {
-        let pattern = format!("/{}/{}", prefix, format!("<int:{}>", param_name));
+        let pattern = format!("/{}/{}", prefix, format_args!("<int:{}>", param_name));
         let valid_path = format!("/{}/{}", prefix, int_value);
         let invalid_path = format!("/{}/abc", prefix);
-        
+
         let mut router = UrlRouter::new();
         router.route(&pattern, &endpoint, vec![HttpMethod::Get]).unwrap();
-        
+
         // Valid integer path should match
         let result = router.match_route(&valid_path, HttpMethod::Get);
         prop_assert!(result.is_ok(), "Failed to match valid int path: {}", valid_path);
-        
+
         // Invalid non-integer path should not match
         let result = router.match_route(&invalid_path, HttpMethod::Get);
         prop_assert!(result.is_err(), "Should not match non-integer path: {}", invalid_path);
@@ -207,10 +182,10 @@ proptest! {
     ) {
         // Create route with only one allowed method
         let route = Route::new(&pattern, &endpoint, vec![allowed_method]).unwrap();
-        
+
         // Allowed method should be allowed
         prop_assert!(route.allows_method(allowed_method));
-        
+
         // Other methods should not be allowed (unless they happen to be the same)
         let all_methods = vec![
             HttpMethod::Get, HttpMethod::Post, HttpMethod::Put,
@@ -232,11 +207,11 @@ proptest! {
     ) {
         let pattern = format!("/{}", segments.join("/"));
         let path = pattern.clone();
-        
+
         let mut router = UrlRouter::new();
         // Register only GET
         router.route(&pattern, &endpoint, vec![HttpMethod::Get]).unwrap();
-        
+
         // POST should return MethodNotAllowed
         let result = router.match_route(&path, HttpMethod::Post);
         prop_assert!(
@@ -255,10 +230,10 @@ proptest! {
     ) {
         // Ensure segments are different
         prop_assume!(registered_segment != unregistered_segment);
-        
+
         let mut router = UrlRouter::new();
-        router.route(&format!("/{}", registered_segment), &endpoint, vec![HttpMethod::Get]).unwrap();
-        
+        router.route(format!("/{}", registered_segment), &endpoint, vec![HttpMethod::Get]).unwrap();
+
         let result = router.match_route(&format!("/{}", unregistered_segment), HttpMethod::Get);
         prop_assert!(
             matches!(result, Err(dx_py_flask::werkzeug::RoutingError::NotFound(_))),
@@ -284,10 +259,10 @@ proptest! {
     ) {
         let template_src = format!("Hello, {{{{ {} }}}}!", var_name);
         let template = JinjaTemplate::parse("test", &template_src).unwrap();
-        
+
         let mut ctx = JinjaContext::new();
         ctx.set(&var_name, var_value.clone());
-        
+
         let result = template.render(&ctx).unwrap();
         prop_assert!(
             result.contains(&var_value),
@@ -307,10 +282,10 @@ proptest! {
             var_name
         );
         let template = JinjaTemplate::parse("test", &template_src).unwrap();
-        
+
         let mut ctx = JinjaContext::new();
         ctx.set(&var_name, condition);
-        
+
         let result = template.render(&ctx).unwrap();
         if condition {
             prop_assert_eq!(result, "TRUE");
@@ -327,16 +302,16 @@ proptest! {
     ) {
         let template_src = "{% for item in items %}[{{ item }}]{% endfor %}";
         let template = JinjaTemplate::parse("test", template_src).unwrap();
-        
+
         let jinja_items: Vec<JinjaValue> = items.iter()
             .map(|s| JinjaValue::String(s.clone()))
             .collect();
-        
+
         let mut ctx = JinjaContext::new();
         ctx.set("items", JinjaValue::List(jinja_items));
-        
+
         let result = template.render(&ctx).unwrap();
-        
+
         // Each item should appear in the output
         for item in &items {
             prop_assert!(
@@ -355,12 +330,12 @@ proptest! {
         let dangerous_value = "<script>alert('xss')</script>";
         let template_src = format!("{{{{ {} }}}}", var_name);
         let template = JinjaTemplate::parse("test", &template_src).unwrap();
-        
+
         let mut ctx = JinjaContext::new();
         ctx.set(&var_name, dangerous_value);
-        
+
         let result = template.render(&ctx).unwrap();
-        
+
         // Should not contain raw < or >
         prop_assert!(!result.contains('<'), "Output should escape <");
         prop_assert!(!result.contains('>'), "Output should escape >");
@@ -378,10 +353,10 @@ proptest! {
     ) {
         let template_src = format!("{{{{ {}|upper }}}}", var_name);
         let template = JinjaTemplate::parse("test", &template_src).unwrap();
-        
+
         let mut ctx = JinjaContext::new();
         ctx.set(&var_name, value.clone());
-        
+
         let result = template.render(&ctx).unwrap();
         prop_assert_eq!(result, value.to_uppercase());
     }
@@ -404,7 +379,7 @@ proptest! {
     ) {
         let request = Request::new(method, &path);
         let environ = WsgiEnviron::from_request(&request);
-        
+
         prop_assert_eq!(environ.request_method, method.as_str());
         prop_assert_eq!(environ.path_info, path);
     }
@@ -419,7 +394,7 @@ proptest! {
         let response = Response::new(status_code).with_body(body.clone());
         let wsgi_response = WsgiResponse::from_response(&response);
         let roundtrip = wsgi_response.to_response();
-        
+
         prop_assert_eq!(roundtrip.status_code, status_code);
         prop_assert_eq!(roundtrip.body, body);
     }
@@ -435,10 +410,10 @@ proptest! {
         let app = SimpleWsgiApp::new(move |_environ| {
             Ok(WsgiResponse::new("200 OK").with_body(expected_body.as_bytes().to_vec()))
         });
-        
+
         let environ = WsgiEnviron::new().with_path(&path);
         let result = app.call(&environ);
-        
+
         prop_assert!(result.is_ok());
         let response = result.unwrap();
         prop_assert_eq!(&response.status, "200 OK");
@@ -455,23 +430,33 @@ fn test_flask_routing_integration() {
     // Create a router with multiple routes
     let mut router = UrlRouter::new();
     router.route("/", "index", vec![HttpMethod::Get]).unwrap();
-    router.route("/users", "users_list", vec![HttpMethod::Get, HttpMethod::Post]).unwrap();
-    router.route("/users/<int:id>", "user_detail", vec![HttpMethod::Get, HttpMethod::Put, HttpMethod::Delete]).unwrap();
-    router.route("/users/<int:user_id>/posts/<int:post_id>", "user_post", vec![HttpMethod::Get]).unwrap();
-    
+    router
+        .route("/users", "users_list", vec![HttpMethod::Get, HttpMethod::Post])
+        .unwrap();
+    router
+        .route(
+            "/users/<int:id>",
+            "user_detail",
+            vec![HttpMethod::Get, HttpMethod::Put, HttpMethod::Delete],
+        )
+        .unwrap();
+    router
+        .route("/users/<int:user_id>/posts/<int:post_id>", "user_post", vec![HttpMethod::Get])
+        .unwrap();
+
     // Test index route
     let m = router.match_route("/", HttpMethod::Get).unwrap();
     assert_eq!(m.endpoint, "index");
-    
+
     // Test users list
     let m = router.match_route("/users", HttpMethod::Get).unwrap();
     assert_eq!(m.endpoint, "users_list");
-    
+
     // Test user detail with parameter
     let m = router.match_route("/users/42", HttpMethod::Get).unwrap();
     assert_eq!(m.endpoint, "user_detail");
     assert_eq!(m.params.get("id"), Some(&"42".to_string()));
-    
+
     // Test nested parameters
     let m = router.match_route("/users/1/posts/99", HttpMethod::Get).unwrap();
     assert_eq!(m.endpoint, "user_post");
@@ -482,9 +467,12 @@ fn test_flask_routing_integration() {
 #[test]
 fn test_jinja_template_integration() {
     let mut engine = JinjaEngine::new();
-    
+
     // Add a template with various features
-    engine.add_template("page", r#"
+    engine
+        .add_template(
+            "page",
+            r#"
 <!DOCTYPE html>
 <html>
 <head><title>{{ title }}</title></head>
@@ -501,23 +489,28 @@ fn test_jinja_template_integration() {
 </ul>
 </body>
 </html>
-"#).unwrap();
-    
+"#,
+        )
+        .unwrap();
+
     // Create context
     let mut ctx = JinjaContext::new();
     ctx.set("title", "Test Page");
-    
+
     let mut user = HashMap::new();
     user.insert("name".to_string(), JinjaValue::String("Alice".to_string()));
     ctx.set("user", JinjaValue::Dict(user));
-    
-    ctx.set("items", JinjaValue::List(vec![
-        JinjaValue::String("Item 1".to_string()),
-        JinjaValue::String("Item 2".to_string()),
-    ]));
-    
+
+    ctx.set(
+        "items",
+        JinjaValue::List(vec![
+            JinjaValue::String("Item 1".to_string()),
+            JinjaValue::String("Item 2".to_string()),
+        ]),
+    );
+
     let result = engine.render("page", &ctx).unwrap();
-    
+
     assert!(result.contains("Test Page"));
     assert!(result.contains("Welcome, Alice!"));
     assert!(result.contains("Item 1"));
@@ -533,11 +526,9 @@ fn test_wsgi_integration() {
             .with_header("Content-Type", "text/plain")
             .with_body(body.into_bytes()))
     });
-    
-    let environ = WsgiEnviron::new()
-        .with_method("GET")
-        .with_path("/test/path");
-    
+
+    let environ = WsgiEnviron::new().with_method("GET").with_path("/test/path");
+
     let response = app.call(&environ).unwrap();
     assert_eq!(response.status, "200 OK");
     assert_eq!(String::from_utf8(response.get_body()).unwrap(), "Path: /test/path");

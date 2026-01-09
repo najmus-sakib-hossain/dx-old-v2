@@ -3,42 +3,53 @@
 //! This crate provides infrastructure for validating DX-Py compatibility
 //! with real-world Python frameworks by running their test suites.
 
-pub mod runner;
-pub mod parser;
-pub mod failure;
-pub mod matrix;
-pub mod regression;
-pub mod django;
-pub mod flask;
-pub mod fastapi;
-pub mod pandas;
 pub mod benchmark;
 pub mod degradation;
+pub mod django;
+pub mod failure;
+pub mod fastapi;
+pub mod flask;
+pub mod matrix;
+pub mod pandas;
+pub mod parser;
+pub mod regression;
+pub mod runner;
 
-pub use runner::{TestRunner, TestRunConfig, TestOutput};
-pub use parser::{TestResultParser, ParsedTestResult, TestFormat};
-pub use failure::{FailureCategory, FailureCategorizer, TestFailure};
-pub use matrix::{CompatibilityMatrix, FrameworkResult, MatrixEntry};
-pub use regression::{RegressionDetector, RegressionReport, Change};
-pub use django::{DjangoValidator, DjangoValidationConfig, DjangoTestCategory, DjangoValidationError, DjangoCoreTestResult};
-pub use flask::{FlaskValidator, FlaskValidationConfig, FlaskTestCategory, FlaskValidationError, FlaskTestResult};
-pub use fastapi::{FastApiValidator, FastApiValidationConfig, FastApiTestCategory, FastApiValidationError, FastApiTestResult};
-pub use pandas::{PandasValidator, PandasValidationConfig, PandasTestCategory, PandasValidationError, PandasTestResult};
 pub use benchmark::{
-    BenchmarkConfig, BenchmarkError, BenchmarkMetrics, BenchmarkRunner, BenchmarkValidation,
-    RealWorldBenchmark, DjangoBenchmarks, NumpyBenchmarks, PandasBenchmarks,
-    BenchmarkReportGenerator, validate_benchmark_metrics,
+    validate_benchmark_metrics, BenchmarkConfig, BenchmarkError, BenchmarkMetrics,
+    BenchmarkReportGenerator, BenchmarkRunner, BenchmarkValidation, DjangoBenchmarks,
+    NumpyBenchmarks, PandasBenchmarks, RealWorldBenchmark,
 };
 pub use degradation::{
-    DegradationError, ExtensionFailureInfo, FailureReason, Workaround,
-    FeatureCompatibility, SupportLevel, PartialCompatibilityReport, KnownIssue, IssueSeverity,
-    CompatibilityChecker, IncompatibilityInfo, IncompatibilityType, CompatibilityCheckResult,
+    CompatibilityCheckResult, CompatibilityChecker, DegradationError, ExtensionFailureInfo,
+    FailureReason, FeatureCompatibility, IncompatibilityInfo, IncompatibilityType, IssueSeverity,
+    KnownIssue, PartialCompatibilityReport, SupportLevel, Workaround,
 };
+pub use django::{
+    DjangoCoreTestResult, DjangoTestCategory, DjangoValidationConfig, DjangoValidationError,
+    DjangoValidator,
+};
+pub use failure::{FailureCategorizer, FailureCategory, TestFailure};
+pub use fastapi::{
+    FastApiTestCategory, FastApiTestResult, FastApiValidationConfig, FastApiValidationError,
+    FastApiValidator,
+};
+pub use flask::{
+    FlaskTestCategory, FlaskTestResult, FlaskValidationConfig, FlaskValidationError, FlaskValidator,
+};
+pub use matrix::{CompatibilityMatrix, FrameworkResult, MatrixEntry};
+pub use pandas::{
+    PandasTestCategory, PandasTestResult, PandasValidationConfig, PandasValidationError,
+    PandasValidator,
+};
+pub use parser::{ParsedTestResult, TestFormat, TestResultParser};
+pub use regression::{Change, RegressionDetector, RegressionReport};
+pub use runner::{TestOutput, TestRunConfig, TestRunner};
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::Duration;
-use chrono::{DateTime, Utc};
 
 /// Information about a framework being validated
 #[derive(Debug, Clone, Serialize, Deserialize)]

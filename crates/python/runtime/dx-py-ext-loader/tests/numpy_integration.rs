@@ -7,26 +7,27 @@
 //! They are marked as #[ignore] by default and can be run with:
 //! `cargo test --test numpy_integration -- --ignored`
 
-use std::path::PathBuf;
 use std::env;
+use std::path::PathBuf;
 
 use dx_py_ext_loader::{
-    AbiCompatibility, AbiVersion, ApiUsageReport, CApiTable,
-    ExtensionError, ExtensionLoader,
+    AbiCompatibility, AbiVersion, ApiUsageReport, CApiTable, ExtensionError, ExtensionLoader,
 };
 
 /// Helper to find NumPy installation path
 fn find_numpy_path() -> Option<PathBuf> {
     // Try common NumPy installation locations
     let home = env::var("HOME").or_else(|_| env::var("USERPROFILE")).ok()?;
-    
+
     let possible_paths = [
         // Windows Python 3.11
         PathBuf::from("C:\\Python311\\Lib\\site-packages\\numpy"),
         PathBuf::from("C:\\Python312\\Lib\\site-packages\\numpy"),
         // Windows user install
-        PathBuf::from(&home).join("AppData\\Local\\Programs\\Python\\Python311\\Lib\\site-packages\\numpy"),
-        PathBuf::from(&home).join("AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\numpy"),
+        PathBuf::from(&home)
+            .join("AppData\\Local\\Programs\\Python\\Python311\\Lib\\site-packages\\numpy"),
+        PathBuf::from(&home)
+            .join("AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\numpy"),
         // Linux/macOS system
         PathBuf::from("/usr/lib/python3.11/site-packages/numpy"),
         PathBuf::from("/usr/lib/python3.12/site-packages/numpy"),
@@ -36,15 +37,18 @@ fn find_numpy_path() -> Option<PathBuf> {
         PathBuf::from(&home).join(".local/lib/python3.11/site-packages/numpy"),
         PathBuf::from(&home).join(".local/lib/python3.12/site-packages/numpy"),
         // Virtual environment (if VIRTUAL_ENV is set)
-        env::var("VIRTUAL_ENV").ok().map(|v| PathBuf::from(v).join("Lib/site-packages/numpy")).unwrap_or_default(),
+        env::var("VIRTUAL_ENV")
+            .ok()
+            .map(|v| PathBuf::from(v).join("Lib/site-packages/numpy"))
+            .unwrap_or_default(),
     ];
-    
+
     for path in &possible_paths {
         if path.exists() && path.is_dir() {
             return Some(path.clone());
         }
     }
-    
+
     None
 }
 
@@ -63,7 +67,7 @@ fn test_extension_loader_creation() {
 fn test_capi_table_available() {
     let loader = ExtensionLoader::default();
     let _table = loader.capi_table();
-    
+
     // Verify we have function pointers
     let implemented = CApiTable::implemented_functions();
     assert!(!implemented.is_empty());
@@ -75,7 +79,7 @@ fn test_capi_table_available() {
 fn test_api_tracker_available() {
     let loader = ExtensionLoader::default();
     let tracker = loader.api_tracker();
-    
+
     // Initially no calls
     assert_eq!(tracker.total_calls(), 0);
     assert!(!tracker.has_unsupported_calls());
@@ -85,7 +89,7 @@ fn test_api_tracker_available() {
 fn test_api_usage_report() {
     let loader = ExtensionLoader::default();
     let report = loader.api_usage_report();
-    
+
     assert_eq!(report.total_extensions, 0);
     assert!(report.implemented_functions_used.is_empty());
     assert!(report.stub_functions_used.is_empty());
@@ -100,12 +104,10 @@ fn test_api_usage_report_markdown() {
             ("numpy".to_string(), "Py_IncRef".to_string()),
             ("numpy".to_string(), "PyObject_GetBuffer".to_string()),
         ],
-        stub_functions_used: vec![
-            ("numpy".to_string(), "PyLong_FromLong".to_string()),
-        ],
+        stub_functions_used: vec![("numpy".to_string(), "PyLong_FromLong".to_string())],
         has_unsupported: true,
     };
-    
+
     let md = report.to_markdown();
     assert!(md.contains("# API Usage Report"));
     assert!(md.contains("Total Extensions:** 2"));
@@ -122,20 +124,20 @@ fn test_api_usage_report_markdown() {
 #[ignore = "Requires NumPy installation"]
 fn test_numpy_discovery() {
     let numpy_path = find_numpy_path();
-    
+
     if numpy_path.is_none() {
         println!("NumPy not found, skipping test");
         return;
     }
-    
+
     let numpy_path = numpy_path.unwrap();
     let mut loader = ExtensionLoader::default();
     loader.add_search_path(&numpy_path);
-    
+
     // Try to find NumPy core module
     let discovery = loader.discovery();
     let core_path = discovery.find_extension("numpy.core._multiarray_umath");
-    
+
     // This may fail if NumPy isn't installed, which is fine
     if let Ok(path) = core_path {
         println!("Found NumPy core at: {:?}", path);
@@ -147,22 +149,22 @@ fn test_numpy_discovery() {
 #[ignore = "Requires NumPy installation"]
 fn test_numpy_abi_compatibility() {
     let numpy_path = find_numpy_path();
-    
+
     if numpy_path.is_none() {
         println!("NumPy not found, skipping test");
         return;
     }
-    
+
     let numpy_path = numpy_path.unwrap();
     let mut loader = ExtensionLoader::default();
     loader.add_search_path(&numpy_path);
-    
+
     // Find a NumPy extension file
     let discovery = loader.discovery();
     if let Ok(path) = discovery.find_extension("numpy.core._multiarray_umath") {
         // Check ABI compatibility
         let compat = loader.check_compatibility(&path);
-        
+
         match compat {
             Ok(AbiCompatibility::FullyCompatible) => {
                 println!("NumPy is fully ABI compatible");
@@ -184,25 +186,25 @@ fn test_numpy_abi_compatibility() {
 #[ignore = "Requires NumPy installation and may crash if C API is incomplete"]
 fn test_numpy_load() {
     let numpy_path = find_numpy_path();
-    
+
     if numpy_path.is_none() {
         println!("NumPy not found, skipping test");
         return;
     }
-    
+
     let numpy_path = numpy_path.unwrap();
     let mut loader = ExtensionLoader::default();
     loader.add_search_path(&numpy_path);
-    
+
     // Attempt to load NumPy
     // Note: This will likely fail until we implement more C API functions
     let result = loader.load("numpy.core._multiarray_umath");
-    
+
     match result {
         Ok(ext) => {
             println!("Successfully loaded NumPy: {:?}", ext);
             assert!(!ext.module().is_null());
-            
+
             // Check API usage
             let report = loader.api_usage_report();
             println!("API Usage Report:\n{}", report.to_markdown());
@@ -227,16 +229,16 @@ fn test_numpy_load() {
 fn test_numpy_array_creation() {
     // This test would create a NumPy array and verify it works
     // For now, it's a placeholder until NumPy loading is fully functional
-    
+
     use dx_py_ffi::numpy_compat::{
-        npy_types, PyArray_SimpleNew, PyArray_NDIM, PyArray_SIZE, PyArray_Free,
+        npy_types, PyArray_Free, PyArray_NDIM, PyArray_SIZE, PyArray_SimpleNew,
     };
-    
+
     unsafe {
         // Create a 3x4 float64 array
         let dims: [isize; 2] = [3, 4];
         let arr = PyArray_SimpleNew(2, dims.as_ptr(), npy_types::NPY_DOUBLE);
-        
+
         if !arr.is_null() {
             assert_eq!(PyArray_NDIM(arr), 2);
             assert_eq!(PyArray_SIZE(arr), 12);
@@ -250,16 +252,14 @@ fn test_numpy_array_creation() {
 fn test_numpy_array_operations() {
     // This test would perform basic NumPy operations
     // For now, it's a placeholder
-    
-    use dx_py_ffi::numpy_compat::{
-        npy_types, PyArray_SimpleNew, PyArray_DATA, PyArray_Free,
-    };
-    
+
+    use dx_py_ffi::numpy_compat::{npy_types, PyArray_DATA, PyArray_Free, PyArray_SimpleNew};
+
     unsafe {
         // Create a 1D array
         let dims: [isize; 1] = [5];
         let arr = PyArray_SimpleNew(1, dims.as_ptr(), npy_types::NPY_DOUBLE);
-        
+
         if !arr.is_null() {
             // Get data pointer and fill with values
             let data = PyArray_DATA(arr) as *mut f64;
@@ -267,13 +267,13 @@ fn test_numpy_array_operations() {
                 for i in 0..5 {
                     *data.add(i) = i as f64 * 2.0;
                 }
-                
+
                 // Verify values
                 assert_eq!(*data.add(0), 0.0);
                 assert_eq!(*data.add(1), 2.0);
                 assert_eq!(*data.add(2), 4.0);
             }
-            
+
             PyArray_Free(arr);
         }
     }

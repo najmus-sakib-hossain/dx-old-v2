@@ -73,7 +73,7 @@ impl PyFrame {
     }
 
     /// Create a new frame with cell and free variables
-    /// 
+    ///
     /// # Arguments
     /// * `function` - The function being executed
     /// * `back` - The previous frame (caller)
@@ -89,9 +89,7 @@ impl PyFrame {
         let stack_size = function.code.stack_size as usize;
 
         // Create empty cells for cell variables
-        let cells: Vec<Arc<PyCell>> = (0..num_cells)
-            .map(|_| Arc::new(PyCell::empty()))
-            .collect();
+        let cells: Vec<Arc<PyCell>> = (0..num_cells).map(|_| Arc::new(PyCell::empty())).collect();
 
         Self {
             header: PyObjectHeader::new(TypeTag::Frame, ObjectFlags::NONE),
@@ -109,7 +107,7 @@ impl PyFrame {
     }
 
     /// Get a cell variable by index
-    /// 
+    ///
     /// Cell variables are indexed first, followed by free variables.
     /// Index 0..num_cells refers to cell variables.
     /// Index num_cells..num_cells+num_freevars refers to free variables.
@@ -124,7 +122,7 @@ impl PyFrame {
     }
 
     /// Get the value from a cell variable
-    /// 
+    ///
     /// Returns the value stored in the cell at the given index.
     /// Cell variables are indexed first, followed by free variables.
     #[inline]
@@ -137,7 +135,7 @@ impl PyFrame {
     }
 
     /// Set the value in a cell variable
-    /// 
+    ///
     /// Stores the value in the cell at the given index.
     /// Cell variables are indexed first, followed by free variables.
     #[inline]
@@ -148,7 +146,7 @@ impl PyFrame {
     }
 
     /// Initialize a cell variable with a value from locals
-    /// 
+    ///
     /// This is used when a local variable is also a cell variable.
     /// The value is copied from locals to the cell.
     pub fn init_cell_from_local(&mut self, cell_index: usize, local_index: usize) {

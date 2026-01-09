@@ -19,7 +19,9 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 pub use dx_py_core::{FixtureError, FixtureId};
 
 mod teardown;
-pub use teardown::{TeardownCode, TeardownCodeType, TeardownManager, TeardownResult, TeardownSummary};
+pub use teardown::{
+    TeardownCode, TeardownCodeType, TeardownManager, TeardownResult, TeardownSummary,
+};
 
 /// Fixture scope determines when fixtures are set up and torn down
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]

@@ -242,8 +242,14 @@ fn format_value(value: &PyValue) -> String {
         PyValue::Module(m) => format!("<module '{}'>", m.name),
         PyValue::Code(c) => format!("<code object {}>", c.name),
         PyValue::Cell(cell) => format!("<cell: {:?}>", cell.get()),
-        PyValue::Super(s) => format!("<super: <class '{}'>, {}>", s.type_.name, 
-            s.obj.as_ref().map(|o| format!("<{} object>", o.class.name)).unwrap_or_else(|| "NULL".to_string())),
+        PyValue::Super(s) => format!(
+            "<super: <class '{}'>, {}>",
+            s.type_.name,
+            s.obj
+                .as_ref()
+                .map(|o| format!("<{} object>", o.class.name))
+                .unwrap_or_else(|| "NULL".to_string())
+        ),
         PyValue::Property(p) => format!("<property object: {}>", p.get_doc().unwrap_or("no doc")),
         PyValue::StaticMethod(f) => format!("<staticmethod({})>", format_value(f)),
         PyValue::ClassMethod(f) => format!("<classmethod({})>", format_value(f)),
@@ -464,10 +470,10 @@ pub fn builtin_zip() -> PyBuiltinFunction {
 
 /// Create the map builtin
 /// map(function, iterable, ...) -> map object
-/// 
+///
 /// Make an iterator that computes the function using arguments from
 /// each of the iterables. Stops when the shortest iterable is exhausted.
-/// 
+///
 /// For simplicity, this implementation returns a list instead of an iterator.
 pub fn builtin_map() -> PyBuiltinFunction {
     PyBuiltinFunction::new("map", |args| {
@@ -479,15 +485,12 @@ pub fn builtin_map() -> PyBuiltinFunction {
         }
 
         let func = &args[0];
-        
+
         // Validate that the first argument is callable
         match func {
             PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {}
             _ => {
-                return Err(RuntimeError::type_error(
-                    "callable",
-                    func.type_name(),
-                ));
+                return Err(RuntimeError::type_error("callable", func.type_name()));
             }
         }
 
@@ -516,7 +519,7 @@ pub fn builtin_map() -> PyBuiltinFunction {
         let mut result = Vec::with_capacity(min_len);
         for i in 0..min_len {
             let call_args: Vec<PyValue> = iterables.iter().map(|v| v[i].clone()).collect();
-            
+
             // Call the function with the arguments
             let value = match func {
                 PyValue::Builtin(b) => b.call(&call_args)?,
@@ -525,7 +528,7 @@ pub fn builtin_map() -> PyBuiltinFunction {
                     // For now, return a placeholder indicating the function would be called
                     // In a full implementation, this would invoke the VM
                     return Err(RuntimeError::internal_error(
-                        "map() with user-defined functions requires interpreter support"
+                        "map() with user-defined functions requires interpreter support",
                     ));
                 }
                 _ => unreachable!(),
@@ -539,10 +542,10 @@ pub fn builtin_map() -> PyBuiltinFunction {
 
 /// Create the filter builtin
 /// filter(function, iterable) -> filter object
-/// 
+///
 /// Return an iterator yielding those items of iterable for which function(item)
 /// is true. If function is None, return the items that are true.
-/// 
+///
 /// For simplicity, this implementation returns a list instead of an iterator.
 pub fn builtin_filter() -> PyBuiltinFunction {
     PyBuiltinFunction::new("filter", |args| {
@@ -557,9 +560,7 @@ pub fn builtin_filter() -> PyBuiltinFunction {
         let iterable = match &args[1] {
             PyValue::List(l) => l.to_vec(),
             PyValue::Tuple(t) => t.to_vec(),
-            PyValue::Str(s) => {
-                s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
-            }
+            PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
             v => return Err(RuntimeError::type_error("iterable", v.type_name())),
         };
 
@@ -573,10 +574,7 @@ pub fn builtin_filter() -> PyBuiltinFunction {
         match func {
             PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {}
             _ => {
-                return Err(RuntimeError::type_error(
-                    "callable or None",
-                    func.type_name(),
-                ));
+                return Err(RuntimeError::type_error("callable or None", func.type_name()));
             }
         }
 
@@ -585,7 +583,7 @@ pub fn builtin_filter() -> PyBuiltinFunction {
         for item in iterable {
             let keep = match func {
                 PyValue::Builtin(b) => {
-                    let call_result = b.call(&[item.clone()])?;
+                    let call_result = b.call(std::slice::from_ref(&item))?;
                     call_result.to_bool()
                 }
                 PyValue::Function(_) | PyValue::BoundMethod(_) => {
@@ -593,12 +591,12 @@ pub fn builtin_filter() -> PyBuiltinFunction {
                     // For now, return a placeholder indicating the function would be called
                     // In a full implementation, this would invoke the VM
                     return Err(RuntimeError::internal_error(
-                        "filter() with user-defined functions requires interpreter support"
+                        "filter() with user-defined functions requires interpreter support",
                     ));
                 }
                 _ => unreachable!(),
             };
-            
+
             if keep {
                 result.push(item);
             }
@@ -765,9 +763,7 @@ pub fn builtin_isinstance() -> PyBuiltinFunction {
                     }
                 }
                 // Check against a string type name (for convenience)
-                PyValue::Str(type_name) => {
-                    Ok(obj.type_name() == type_name.as_ref())
-                }
+                PyValue::Str(type_name) => Ok(obj.type_name() == type_name.as_ref()),
                 // Check against a tuple of types (any match)
                 PyValue::Tuple(types) => {
                     for t in types.to_vec() {
@@ -777,10 +773,9 @@ pub fn builtin_isinstance() -> PyBuiltinFunction {
                     }
                     Ok(false)
                 }
-                _ => Err(RuntimeError::type_error(
-                    "a type or tuple of types",
-                    type_spec.type_name(),
-                )),
+                _ => {
+                    Err(RuntimeError::type_error("a type or tuple of types", type_spec.type_name()))
+                }
             }
         }
 
@@ -809,10 +804,7 @@ pub fn builtin_issubclass() -> PyBuiltinFunction {
         let check_class = match cls {
             PyValue::Type(ty) => ty,
             _ => {
-                return Err(RuntimeError::type_error(
-                    "a class",
-                    cls.type_name(),
-                ));
+                return Err(RuntimeError::type_error("a class", cls.type_name()));
             }
         };
 
@@ -851,10 +843,9 @@ pub fn builtin_issubclass() -> PyBuiltinFunction {
                     }
                     Ok(false)
                 }
-                _ => Err(RuntimeError::type_error(
-                    "a type or tuple of types",
-                    type_spec.type_name(),
-                )),
+                _ => {
+                    Err(RuntimeError::type_error("a type or tuple of types", type_spec.type_name()))
+                }
             }
         }
 
@@ -868,7 +859,7 @@ pub fn builtin_issubclass() -> PyBuiltinFunction {
 /// super(type) -> unbound super object
 /// super(type, obj) -> bound super object; requires isinstance(obj, type)
 /// super(type, type2) -> bound super object; requires issubclass(type2, type)
-/// 
+///
 /// Typical use to call a cooperative superclass method:
 /// class C(B):
 ///     def method(self, arg):
@@ -877,29 +868,21 @@ pub fn builtin_issubclass() -> PyBuiltinFunction {
 pub fn builtin_super() -> PyBuiltinFunction {
     PyBuiltinFunction::new("super", |args| {
         use crate::types::PySuper;
-        
+
         match args.len() {
             // super() - zero argument form
             // In a real implementation, this would use the implicit __class__ and first argument
             // For now, we return an error since we don't have access to the calling frame
-            0 => {
-                Err(RuntimeError::type_error(
-                    "super(): __class__ cell not found",
-                    "no arguments",
-                ))
-            }
+            0 => Err(RuntimeError::type_error("super(): __class__ cell not found", "no arguments")),
             // super(type) - unbound super
             1 => {
                 let type_ = match &args[0] {
                     PyValue::Type(ty) => Arc::clone(ty),
                     _ => {
-                        return Err(RuntimeError::type_error(
-                            "type",
-                            args[0].type_name(),
-                        ));
+                        return Err(RuntimeError::type_error("type", args[0].type_name()));
                     }
                 };
-                
+
                 let super_obj = PySuper::new_with_types(type_, None, None);
                 Ok(PyValue::Super(Arc::new(super_obj)))
             }
@@ -908,13 +891,10 @@ pub fn builtin_super() -> PyBuiltinFunction {
                 let type_ = match &args[0] {
                     PyValue::Type(ty) => Arc::clone(ty),
                     _ => {
-                        return Err(RuntimeError::type_error(
-                            "type",
-                            args[0].type_name(),
-                        ));
+                        return Err(RuntimeError::type_error("type", args[0].type_name()));
                     }
                 };
-                
+
                 match &args[1] {
                     // super(type, obj) - bound to instance
                     PyValue::Instance(inst) => {
@@ -925,7 +905,7 @@ pub fn builtin_super() -> PyBuiltinFunction {
                                 inst.class.name.clone(),
                             ));
                         }
-                        
+
                         let super_obj = PySuper::new(Arc::clone(&type_), Some(Arc::clone(inst)));
                         Ok(PyValue::Super(Arc::new(super_obj)))
                     }
@@ -938,7 +918,7 @@ pub fn builtin_super() -> PyBuiltinFunction {
                                 type2.name.clone(),
                             ));
                         }
-                        
+
                         let super_obj = PySuper::new_with_types(
                             Arc::clone(&type_),
                             None,
@@ -946,16 +926,12 @@ pub fn builtin_super() -> PyBuiltinFunction {
                         );
                         Ok(PyValue::Super(Arc::new(super_obj)))
                     }
-                    _ => Err(RuntimeError::type_error(
-                        "instance or type",
-                        args[1].type_name(),
-                    )),
+                    _ => Err(RuntimeError::type_error("instance or type", args[1].type_name())),
                 }
             }
-            _ => Err(RuntimeError::type_error(
-                "0-2 arguments",
-                format!("{} arguments", args.len()),
-            )),
+            _ => {
+                Err(RuntimeError::type_error("0-2 arguments", format!("{} arguments", args.len())))
+            }
         }
     })
 }
@@ -976,10 +952,7 @@ pub fn builtin_hasattr() -> PyBuiltinFunction {
         let name = match &args[1] {
             PyValue::Str(s) => s.as_ref(),
             _ => {
-                return Err(RuntimeError::type_error(
-                    "str",
-                    args[1].type_name(),
-                ));
+                return Err(RuntimeError::type_error("str", args[1].type_name()));
             }
         };
 
@@ -987,16 +960,11 @@ pub fn builtin_hasattr() -> PyBuiltinFunction {
             PyValue::Instance(inst) => inst.has_attr(name),
             PyValue::Type(ty) => ty.get_attr_from_mro(name).is_some(),
             PyValue::Module(m) => m.dict.contains_key(name),
-            PyValue::Dict(d) => {
-                d.getitem(&crate::pydict::PyKey::Str(Arc::from(name))).is_ok()
-            }
+            PyValue::Dict(d) => d.getitem(&crate::pydict::PyKey::Str(Arc::from(name))).is_ok(),
             // For built-in types, check common attributes
             _ => {
                 // Check for common dunder methods
-                matches!(
-                    name,
-                    "__class__" | "__doc__" | "__str__" | "__repr__" | "__hash__"
-                )
+                matches!(name, "__class__" | "__doc__" | "__str__" | "__repr__" | "__hash__")
             }
         };
 
@@ -1021,10 +989,7 @@ pub fn builtin_getattr() -> PyBuiltinFunction {
         let name = match &args[1] {
             PyValue::Str(s) => s.as_ref(),
             _ => {
-                return Err(RuntimeError::type_error(
-                    "str",
-                    args[1].type_name(),
-                ));
+                return Err(RuntimeError::type_error("str", args[1].type_name()));
             }
         };
         let default = args.get(2);
@@ -1033,13 +998,9 @@ pub fn builtin_getattr() -> PyBuiltinFunction {
             PyValue::Instance(inst) => inst.get_attr(name),
             PyValue::Type(ty) => ty.get_attr_from_mro(name),
             PyValue::Module(m) => m.dict.get(name).map(|v| v.clone()),
-            PyValue::Dict(d) => {
-                d.getitem(&crate::pydict::PyKey::Str(Arc::from(name))).ok()
-            }
+            PyValue::Dict(d) => d.getitem(&crate::pydict::PyKey::Str(Arc::from(name))).ok(),
             // Handle __class__ for all types
-            _ if name == "__class__" => {
-                Some(PyValue::Str(Arc::from(obj.type_name())))
-            }
+            _ if name == "__class__" => Some(PyValue::Str(Arc::from(obj.type_name()))),
             _ => None,
         };
 
@@ -1301,29 +1262,29 @@ pub fn builtin_divmod() -> PyBuiltinFunction {
 
 /// Create the property builtin
 /// property(fget=None, fset=None, fdel=None, doc=None) -> property attribute
-/// 
+///
 /// property() is a built-in function that returns a property attribute.
-/// 
+///
 /// fget is a function to be used for getting an attribute value.
 /// fset is a function to be used for setting an attribute value.
 /// fdel is a function to be used for deleting an attribute.
 /// doc is the docstring for the attribute.
-/// 
+///
 /// A typical use is to define a managed attribute x:
-/// 
+///
 /// class C:
 ///     def __init__(self):
 ///         self._x = None
-/// 
+///
 ///     def getx(self):
 ///         return self._x
-/// 
+///
 ///     def setx(self, value):
 ///         self._x = value
-/// 
+///
 ///     def delx(self):
 ///         del self._x
-/// 
+///
 ///     x = property(getx, setx, delx, "I'm the 'x' property.")
 pub fn builtin_property() -> PyBuiltinFunction {
     PyBuiltinFunction::new("property", |args| {
@@ -1349,31 +1310,28 @@ pub fn builtin_property() -> PyBuiltinFunction {
 
 /// Create the staticmethod builtin
 /// staticmethod(function) -> static method
-/// 
+///
 /// Convert a function to be a static method.
-/// 
+///
 /// A static method does not receive an implicit first argument.
 /// To declare a static method, use this idiom:
-/// 
+///
 ///     class C:
 ///         @staticmethod
 ///         def f(arg1, arg2, ...):
 ///             ...
-/// 
+///
 /// It can be called either on the class (e.g. C.f()) or on an instance
 /// (e.g. C().f()). Both the class and the instance are ignored, and
 /// neither is passed implicitly as the first argument to the method.
 pub fn builtin_staticmethod() -> PyBuiltinFunction {
     PyBuiltinFunction::new("staticmethod", |args| {
         if args.is_empty() {
-            return Err(RuntimeError::type_error(
-                "1 argument",
-                "0 arguments",
-            ));
+            return Err(RuntimeError::type_error("1 argument", "0 arguments"));
         }
 
         let func = args[0].clone();
-        
+
         // Validate that the argument is callable
         match &func {
             PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {
@@ -1391,18 +1349,18 @@ pub fn builtin_staticmethod() -> PyBuiltinFunction {
 
 /// Create the classmethod builtin
 /// classmethod(function) -> class method
-/// 
+///
 /// Convert a function to be a class method.
-/// 
+///
 /// A class method receives the class as implicit first argument,
 /// just like an instance method receives the instance.
 /// To declare a class method, use this idiom:
-/// 
+///
 ///     class C:
 ///         @classmethod
 ///         def f(cls, arg1, arg2, ...):
 ///             ...
-/// 
+///
 /// It can be called either on the class (e.g. C.f()) or on an instance
 /// (e.g. C().f()). The instance is ignored except for its class.
 /// If a class method is called for a derived class, the derived class
@@ -1410,14 +1368,11 @@ pub fn builtin_staticmethod() -> PyBuiltinFunction {
 pub fn builtin_classmethod() -> PyBuiltinFunction {
     PyBuiltinFunction::new("classmethod", |args| {
         if args.is_empty() {
-            return Err(RuntimeError::type_error(
-                "1 argument",
-                "0 arguments",
-            ));
+            return Err(RuntimeError::type_error("1 argument", "0 arguments"));
         }
 
         let func = args[0].clone();
-        
+
         // Validate that the argument is callable
         match &func {
             PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {
@@ -1929,10 +1884,7 @@ pub fn builtin_setattr() -> PyBuiltinFunction {
         let name = match &args[1] {
             PyValue::Str(s) => s.to_string(),
             _ => {
-                return Err(RuntimeError::type_error(
-                    "str",
-                    args[1].type_name(),
-                ));
+                return Err(RuntimeError::type_error("str", args[1].type_name()));
             }
         };
         let value = args[2].clone();
@@ -1950,10 +1902,7 @@ pub fn builtin_setattr() -> PyBuiltinFunction {
                 m.dict.insert(name, value);
                 Ok(PyValue::None)
             }
-            _ => Err(RuntimeError::type_error(
-                "object with settable attributes",
-                obj.type_name(),
-            )),
+            _ => Err(RuntimeError::type_error("object with settable attributes", obj.type_name())),
         }
     })
 }
@@ -1974,10 +1923,7 @@ pub fn builtin_delattr() -> PyBuiltinFunction {
         let name = match &args[1] {
             PyValue::Str(s) => s.as_ref(),
             _ => {
-                return Err(RuntimeError::type_error(
-                    "str",
-                    args[1].type_name(),
-                ));
+                return Err(RuntimeError::type_error("str", args[1].type_name()));
             }
         };
 
@@ -1996,10 +1942,7 @@ pub fn builtin_delattr() -> PyBuiltinFunction {
                     Err(RuntimeError::attribute_error(&*m.name, name))
                 }
             }
-            _ => Err(RuntimeError::type_error(
-                "object with deletable attributes",
-                obj.type_name(),
-            )),
+            _ => Err(RuntimeError::type_error("object with deletable attributes", obj.type_name())),
         }
     })
 }
@@ -2019,7 +1962,7 @@ pub fn builtin_build_class() -> PyBuiltinFunction {
 
         // First argument is the class body function
         let _class_body = &args[0];
-        
+
         // Second argument is the class name
         let class_name = match &args[1] {
             PyValue::Str(s) => s.to_string(),
@@ -2837,12 +2780,14 @@ mod tests {
         let min_fn = builtin_min();
 
         // Test min with multiple arguments
-        let result = min_fn.call(&[
-            PyValue::Int(5),
-            PyValue::Int(2),
-            PyValue::Int(8),
-            PyValue::Int(1),
-        ]).unwrap();
+        let result = min_fn
+            .call(&[
+                PyValue::Int(5),
+                PyValue::Int(2),
+                PyValue::Int(8),
+                PyValue::Int(1),
+            ])
+            .unwrap();
         assert!(matches!(result, PyValue::Int(1)));
     }
 
@@ -2851,11 +2796,13 @@ mod tests {
         let min_fn = builtin_min();
 
         // Test min with strings
-        let result = min_fn.call(&[
-            PyValue::Str(Arc::from("banana")),
-            PyValue::Str(Arc::from("apple")),
-            PyValue::Str(Arc::from("cherry")),
-        ]).unwrap();
+        let result = min_fn
+            .call(&[
+                PyValue::Str(Arc::from("banana")),
+                PyValue::Str(Arc::from("apple")),
+                PyValue::Str(Arc::from("cherry")),
+            ])
+            .unwrap();
         if let PyValue::Str(s) = result {
             assert_eq!(s.as_ref(), "apple");
         } else {
@@ -2877,12 +2824,14 @@ mod tests {
         let max_fn = builtin_max();
 
         // Test max with multiple arguments
-        let result = max_fn.call(&[
-            PyValue::Int(5),
-            PyValue::Int(2),
-            PyValue::Int(8),
-            PyValue::Int(1),
-        ]).unwrap();
+        let result = max_fn
+            .call(&[
+                PyValue::Int(5),
+                PyValue::Int(2),
+                PyValue::Int(8),
+                PyValue::Int(1),
+            ])
+            .unwrap();
         assert!(matches!(result, PyValue::Int(8)));
     }
 
@@ -2891,11 +2840,13 @@ mod tests {
         let max_fn = builtin_max();
 
         // Test max with strings
-        let result = max_fn.call(&[
-            PyValue::Str(Arc::from("banana")),
-            PyValue::Str(Arc::from("apple")),
-            PyValue::Str(Arc::from("cherry")),
-        ]).unwrap();
+        let result = max_fn
+            .call(&[
+                PyValue::Str(Arc::from("banana")),
+                PyValue::Str(Arc::from("apple")),
+                PyValue::Str(Arc::from("cherry")),
+            ])
+            .unwrap();
         if let PyValue::Str(s) = result {
             assert_eq!(s.as_ref(), "cherry");
         } else {
@@ -2946,6 +2897,149 @@ mod tests {
 
         // Test sum on a non-iterable should error
         let result = sum_fn.call(&[PyValue::Int(42)]);
+        assert!(result.is_err());
+    }
+
+    // ===== Task 17.7 Tests: open() for file I/O =====
+
+    #[test]
+    fn test_builtin_open_read_mode() {
+        let open_fn = builtin_open();
+
+        // Create a temporary file for testing
+        use std::io::Write;
+        let temp_dir = std::env::temp_dir();
+        let test_file = temp_dir.join("dx_py_test_open.txt");
+        {
+            let mut file = std::fs::File::create(&test_file).unwrap();
+            writeln!(file, "Hello, World!").unwrap();
+        }
+
+        // Test opening the file in read mode
+        let result = open_fn.call(&[PyValue::Str(Arc::from(test_file.to_str().unwrap()))]);
+
+        // Clean up
+        std::fs::remove_file(&test_file).ok();
+
+        let result = result.unwrap();
+        if let PyValue::Dict(d) = result {
+            use crate::pydict::PyKey;
+            // Check that the dict has the expected keys
+            assert!(d.contains(&PyKey::Str(Arc::from("path"))));
+            assert!(d.contains(&PyKey::Str(Arc::from("mode"))));
+            assert!(d.contains(&PyKey::Str(Arc::from("closed"))));
+
+            // Check mode is "r"
+            if let Ok(PyValue::Str(mode)) = d.getitem(&PyKey::Str(Arc::from("mode"))) {
+                assert_eq!(mode.as_ref(), "r");
+            }
+        } else {
+            panic!("Expected dict");
+        }
+    }
+
+    #[test]
+    fn test_builtin_open_write_mode() {
+        let open_fn = builtin_open();
+
+        // Test opening a file in write mode
+        let temp_dir = std::env::temp_dir();
+        let test_file = temp_dir.join("dx_py_test_open_write.txt");
+
+        let result = open_fn.call(&[
+            PyValue::Str(Arc::from(test_file.to_str().unwrap())),
+            PyValue::Str(Arc::from("w")),
+        ]);
+
+        // Clean up
+        std::fs::remove_file(&test_file).ok();
+
+        let result = result.unwrap();
+        if let PyValue::Dict(d) = result {
+            use crate::pydict::PyKey;
+            // Check mode is "w"
+            if let Ok(PyValue::Str(mode)) = d.getitem(&PyKey::Str(Arc::from("mode"))) {
+                assert_eq!(mode.as_ref(), "w");
+            }
+        } else {
+            panic!("Expected dict");
+        }
+    }
+
+    #[test]
+    fn test_builtin_open_nonexistent_file() {
+        let open_fn = builtin_open();
+
+        // Test opening a nonexistent file in read mode should error
+        let result = open_fn.call(&[PyValue::Str(Arc::from("/nonexistent/path/to/file.txt"))]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_builtin_open_invalid_mode() {
+        let open_fn = builtin_open();
+
+        // Create a temporary file for testing
+        use std::io::Write;
+        let temp_dir = std::env::temp_dir();
+        let test_file = temp_dir.join("dx_py_test_open_invalid.txt");
+        {
+            let mut file = std::fs::File::create(&test_file).unwrap();
+            writeln!(file, "test").unwrap();
+        }
+
+        // Test opening with invalid mode
+        let result = open_fn.call(&[
+            PyValue::Str(Arc::from(test_file.to_str().unwrap())),
+            PyValue::Str(Arc::from("z")),
+        ]);
+
+        // Clean up
+        std::fs::remove_file(&test_file).ok();
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_builtin_open_binary_mode() {
+        let open_fn = builtin_open();
+
+        // Create a temporary file for testing
+        use std::io::Write;
+        let temp_dir = std::env::temp_dir();
+        let test_file = temp_dir.join("dx_py_test_open_binary.txt");
+        {
+            let mut file = std::fs::File::create(&test_file).unwrap();
+            writeln!(file, "binary test").unwrap();
+        }
+
+        // Test opening in binary read mode
+        let result = open_fn.call(&[
+            PyValue::Str(Arc::from(test_file.to_str().unwrap())),
+            PyValue::Str(Arc::from("rb")),
+        ]);
+
+        // Clean up
+        std::fs::remove_file(&test_file).ok();
+
+        let result = result.unwrap();
+        if let PyValue::Dict(d) = result {
+            use crate::pydict::PyKey;
+            // Check binary flag is true
+            if let Ok(PyValue::Bool(binary)) = d.getitem(&PyKey::Str(Arc::from("binary"))) {
+                assert!(binary);
+            }
+        } else {
+            panic!("Expected dict");
+        }
+    }
+
+    #[test]
+    fn test_builtin_open_no_args() {
+        let open_fn = builtin_open();
+
+        // Test open with no arguments should error
+        let result = open_fn.call(&[]);
         assert!(result.is_err());
     }
 }

@@ -125,7 +125,12 @@ pub struct AssertionFailure {
 
 impl AssertionFailure {
     /// Create a new assertion failure for a simple assertion (assert x)
-    pub fn simple(expression: impl Into<String>, value: AssertionValue, file: impl Into<String>, line: u32) -> Self {
+    pub fn simple(
+        expression: impl Into<String>,
+        value: AssertionValue,
+        file: impl Into<String>,
+        line: u32,
+    ) -> Self {
         Self {
             expression: expression.into(),
             left: value,
@@ -174,7 +179,6 @@ impl AssertionFailure {
     }
 }
 
-
 /// Represents a difference between two values
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum DiffSegment {
@@ -218,7 +222,7 @@ impl StringDiff {
         // Use a simple LCS-based diff algorithm
         let left_chars: Vec<char> = left.chars().collect();
         let right_chars: Vec<char> = right.chars().collect();
-        
+
         let segments = Self::compute_lcs_diff(&left_chars, &right_chars);
         Self { segments }
     }
@@ -274,7 +278,7 @@ impl StringDiff {
 
         // Reverse since we built it backwards
         segments.reverse();
-        
+
         // Merge adjacent segments of the same type
         Self::merge_segments(segments)
     }
@@ -333,26 +337,26 @@ impl StringDiff {
             match segment {
                 DiffSegment::Equal(s) => result.push_str(s),
                 DiffSegment::Deleted(s) => {
-                    result.push_str("\x1b[31m");  // Red
+                    result.push_str("\x1b[31m"); // Red
                     result.push_str("[-");
                     result.push_str(s);
                     result.push_str("-]");
                     result.push_str("\x1b[0m");
                 }
                 DiffSegment::Inserted(s) => {
-                    result.push_str("\x1b[32m");  // Green
+                    result.push_str("\x1b[32m"); // Green
                     result.push_str("[+");
                     result.push_str(s);
                     result.push_str("+]");
                     result.push_str("\x1b[0m");
                 }
                 DiffSegment::Changed { from, to } => {
-                    result.push_str("\x1b[31m");  // Red
+                    result.push_str("\x1b[31m"); // Red
                     result.push_str("[-");
                     result.push_str(from);
                     result.push_str("-]");
                     result.push_str("\x1b[0m");
-                    result.push_str("\x1b[32m");  // Green
+                    result.push_str("\x1b[32m"); // Green
                     result.push_str("[+");
                     result.push_str(to);
                     result.push_str("+]");
@@ -392,7 +396,6 @@ impl StringDiff {
     }
 }
 
-
 /// Represents a difference in a collection element
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum CollectionDiffItem {
@@ -403,7 +406,11 @@ pub enum CollectionDiffItem {
     /// Element was removed (only in left)
     Removed { index: usize, value: AssertionValue },
     /// Element was changed at this position
-    Changed { index: usize, from: AssertionValue, to: AssertionValue },
+    Changed {
+        index: usize,
+        from: AssertionValue,
+        to: AssertionValue,
+    },
 }
 
 /// Result of diffing two collections
@@ -422,7 +429,7 @@ impl CollectionDiff {
         let right_len = right.len();
 
         let max_len = left_len.max(right_len);
-        
+
         for i in 0..max_len {
             match (left.get(i), right.get(i)) {
                 (Some(l), Some(r)) if l == r => {
@@ -514,30 +521,34 @@ impl CollectionDiff {
 
     /// Check if there are any differences
     pub fn has_differences(&self) -> bool {
-        self.items
-            .iter()
-            .any(|item| !matches!(item, CollectionDiffItem::Same { .. }))
+        self.items.iter().any(|item| !matches!(item, CollectionDiffItem::Same { .. }))
     }
 
     /// Format the diff for display
     pub fn format(&self) -> String {
         let mut result = String::new();
-        
-        let added: Vec<_> = self.items.iter()
+
+        let added: Vec<_> = self
+            .items
+            .iter()
             .filter_map(|item| match item {
                 CollectionDiffItem::Added { value, .. } => Some(value),
                 _ => None,
             })
             .collect();
-        
-        let removed: Vec<_> = self.items.iter()
+
+        let removed: Vec<_> = self
+            .items
+            .iter()
             .filter_map(|item| match item {
                 CollectionDiffItem::Removed { value, .. } => Some(value),
                 _ => None,
             })
             .collect();
-        
-        let changed: Vec<_> = self.items.iter()
+
+        let changed: Vec<_> = self
+            .items
+            .iter()
             .filter_map(|item| match item {
                 CollectionDiffItem::Changed { index, from, to } => Some((*index, from, to)),
                 _ => None,
@@ -583,7 +594,11 @@ pub enum DictDiffItem {
     /// Key was removed (only in left)
     Removed { key: String, value: AssertionValue },
     /// Key exists in both but value changed
-    Changed { key: String, from: AssertionValue, to: AssertionValue },
+    Changed {
+        key: String,
+        from: AssertionValue,
+        to: AssertionValue,
+    },
 }
 
 /// Result of diffing two dictionaries
@@ -596,7 +611,7 @@ impl DictDiff {
     /// Compute a diff between two dictionaries
     pub fn compute(left: &[(String, AssertionValue)], right: &[(String, AssertionValue)]) -> Self {
         let mut items = Vec::new();
-        
+
         let left_map: std::collections::HashMap<_, _> = left.iter().cloned().collect();
         let right_map: std::collections::HashMap<_, _> = right.iter().cloned().collect();
 
@@ -648,30 +663,34 @@ impl DictDiff {
 
     /// Check if there are any differences
     pub fn has_differences(&self) -> bool {
-        self.items
-            .iter()
-            .any(|item| !matches!(item, DictDiffItem::Same { .. }))
+        self.items.iter().any(|item| !matches!(item, DictDiffItem::Same { .. }))
     }
 
     /// Format the diff for display
     pub fn format(&self) -> String {
         let mut result = String::new();
-        
-        let added: Vec<_> = self.items.iter()
+
+        let added: Vec<_> = self
+            .items
+            .iter()
             .filter_map(|item| match item {
                 DictDiffItem::Added { key, value } => Some((key, value)),
                 _ => None,
             })
             .collect();
-        
-        let removed: Vec<_> = self.items.iter()
+
+        let removed: Vec<_> = self
+            .items
+            .iter()
             .filter_map(|item| match item {
                 DictDiffItem::Removed { key, value } => Some((key, value)),
                 _ => None,
             })
             .collect();
-        
-        let changed: Vec<_> = self.items.iter()
+
+        let changed: Vec<_> = self
+            .items
+            .iter()
             .filter_map(|item| match item {
                 DictDiffItem::Changed { key, from, to } => Some((key, from, to)),
                 _ => None,
@@ -707,7 +726,6 @@ impl DictDiff {
     }
 }
 
-
 /// Formatter for assertion failure messages with introspection
 pub struct AssertionFormatter {
     use_colors: bool,
@@ -735,10 +753,7 @@ impl AssertionFormatter {
         let mut result = String::new();
 
         // Header with location
-        result.push_str(&format!(
-            "AssertionError at {}:{}\n",
-            failure.file, failure.line
-        ));
+        result.push_str(&format!("AssertionError at {}:{}\n", failure.file, failure.line));
 
         // Original expression
         result.push_str(&format!("  assert {}\n\n", failure.expression));
@@ -910,7 +925,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod property_tests {
     use super::*;
@@ -921,7 +935,9 @@ mod property_tests {
         prop_oneof![
             any::<String>().prop_map(AssertionValue::String),
             any::<i64>().prop_map(AssertionValue::Integer),
-            any::<f64>().prop_filter("finite", |f| f.is_finite()).prop_map(AssertionValue::Float),
+            any::<f64>()
+                .prop_filter("finite", |f| f.is_finite())
+                .prop_map(AssertionValue::Float),
             any::<bool>().prop_map(AssertionValue::Bool),
             Just(AssertionValue::None),
         ]
@@ -946,13 +962,13 @@ mod property_tests {
     /// Generate arbitrary assertion failures
     fn arb_assertion_failure() -> impl Strategy<Value = AssertionFailure> {
         (
-            "[a-zA-Z0-9_ !=<>]+",  // expression
-            arb_assertion_value(),  // left
-            prop::option::of(arb_assertion_value()),  // right
-            prop::option::of(arb_comparison_op()),  // op
-            prop::option::of("[a-zA-Z0-9 ]+"),  // message
-            "[a-zA-Z0-9_/]+\\.py",  // file
-            1u32..10000u32,  // line
+            "[a-zA-Z0-9_ !=<>]+",                    // expression
+            arb_assertion_value(),                   // left
+            prop::option::of(arb_assertion_value()), // right
+            prop::option::of(arb_comparison_op()),   // op
+            prop::option::of("[a-zA-Z0-9 ]+"),       // message
+            "[a-zA-Z0-9_/]+\\.py",                   // file
+            1u32..10000u32,                          // line
         )
             .prop_map(|(expression, left, right, op, message, file, line)| {
                 let mut failure = AssertionFailure {
@@ -998,13 +1014,13 @@ mod property_tests {
 
             // Verify left value is captured correctly
             prop_assert_eq!(failure.left_value(), &left);
-            
+
             // Verify right value is captured correctly
             prop_assert_eq!(failure.right_value(), Some(&right));
-            
+
             // Verify expression is preserved
             prop_assert_eq!(&failure.expression, &expression);
-            
+
             // Verify file and line are preserved
             prop_assert_eq!(&failure.file, &file);
             prop_assert_eq!(failure.line, line);
@@ -1019,7 +1035,7 @@ mod property_tests {
             failure in arb_assertion_failure(),
         ) {
             let display = failure.to_string();
-            
+
             // Display should include the expression
             prop_assert!(
                 display.contains(&failure.expression),
@@ -1027,7 +1043,7 @@ mod property_tests {
                 failure.expression,
                 display
             );
-            
+
             // Display should include file and line
             prop_assert!(
                 display.contains(&failure.file),
@@ -1051,7 +1067,7 @@ mod property_tests {
         fn prop_assertion_failure_roundtrip(failure in arb_assertion_failure()) {
             let serialized = bincode::serialize(&failure).expect("serialize");
             let deserialized: AssertionFailure = bincode::deserialize(&serialized).expect("deserialize");
-            
+
             prop_assert_eq!(failure.expression, deserialized.expression);
             prop_assert_eq!(failure.left, deserialized.left);
             prop_assert_eq!(failure.right, deserialized.right);
@@ -1071,10 +1087,10 @@ mod property_tests {
             right in "[a-zA-Z0-9 ]{0,50}",
         ) {
             let diff = StringDiff::compute(&left, &right);
-            
+
             // Diff should have at least one segment
             prop_assert!(!diff.segments.is_empty(), "Diff should have at least one segment");
-            
+
             // If strings are equal, should have exactly one Equal segment
             if left == right {
                 prop_assert_eq!(diff.segments.len(), 1);
@@ -1092,12 +1108,12 @@ mod property_tests {
             right in prop::collection::vec(any::<i64>().prop_map(AssertionValue::Integer), 0..10),
         ) {
             let diff = CollectionDiff::compute_list(&left, &right);
-            
+
             // If collections are equal, should have no differences
             if left == right {
                 prop_assert!(!diff.has_differences(), "Equal collections should have no differences");
             }
-            
+
             // Length should be recorded correctly
             prop_assert_eq!(diff.left_len, left.len());
             prop_assert_eq!(diff.right_len, right.len());
@@ -1119,11 +1135,11 @@ mod property_tests {
             ),
         ) {
             let diff = DictDiff::compute(&left, &right);
-            
+
             // If dicts are equal (same key-value pairs), should have no differences
             let left_map: std::collections::HashMap<_, _> = left.iter().cloned().collect();
             let right_map: std::collections::HashMap<_, _> = right.iter().cloned().collect();
-            
+
             if left_map == right_map {
                 prop_assert!(!diff.has_differences(), "Equal dicts should have no differences");
             }

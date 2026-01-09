@@ -438,7 +438,7 @@ impl ImportGraphBuilder {
 }
 
 /// Dependency graph for watch mode
-/// 
+///
 /// This provides a higher-level API for tracking file dependencies
 /// and computing affected tests when files change.
 #[derive(Debug)]
@@ -507,10 +507,7 @@ impl DependencyGraph {
 
     /// Get all files that directly depend on the given file
     pub fn get_direct_dependents(&self, path: &Path) -> HashSet<PathBuf> {
-        self.reverse_deps
-            .get(path)
-            .cloned()
-            .unwrap_or_default()
+        self.reverse_deps.get(path).cloned().unwrap_or_default()
     }
 
     /// Get all files that transitively depend on the given file
@@ -529,7 +526,7 @@ impl DependencyGraph {
 
         // Get all transitive dependents
         let dependents = self.get_transitive_dependents(changed_file);
-        
+
         // Filter to only test files
         for dep in dependents {
             if self.test_files.contains(&dep) {
@@ -548,13 +545,13 @@ impl DependencyGraph {
     /// Get all tests affected by changes to multiple files
     pub fn get_affected_tests_batch(&self, changed_files: &[PathBuf]) -> Vec<TestId> {
         let mut affected = HashSet::new();
-        
+
         for file in changed_files {
             for test_id in self.import_graph.get_affected_tests(file) {
                 affected.insert(test_id);
             }
         }
-        
+
         affected.into_iter().collect()
     }
 
@@ -653,10 +650,7 @@ impl DependencyGraphBuilder {
 
     /// Scan a directory and add all Python files
     pub fn scan_directory(&mut self, dir: &Path) -> Result<(), GraphError> {
-        for entry in walkdir::WalkDir::new(dir)
-            .into_iter()
-            .filter_map(|e| e.ok())
-        {
+        for entry in walkdir::WalkDir::new(dir).into_iter().filter_map(|e| e.ok()) {
             let path = entry.path();
             if path.extension().is_some_and(|e| e == "py") {
                 // Skip __pycache__ and hidden directories

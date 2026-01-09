@@ -96,7 +96,7 @@ impl ApiRegistry {
             by_priority: HashMap::new(),
             usage: RwLock::new(HashMap::new()),
         };
-        
+
         registry.register_all_functions();
         registry
     }
@@ -105,28 +105,28 @@ impl ApiRegistry {
     fn register_all_functions(&mut self) {
         // Critical Object Core functions
         self.register_critical_object_core();
-        
+
         // Critical Type System functions
         self.register_critical_type_system();
-        
+
         // Critical Arg Parsing functions
         self.register_critical_arg_parsing();
-        
+
         // Critical Error Handling functions
         self.register_critical_error_handling();
-        
+
         // Critical GIL functions
         self.register_critical_gil();
-        
+
         // Important Protocol functions
         self.register_important_protocols();
-        
+
         // Important Memory functions
         self.register_important_memory();
-        
+
         // Important Import/Module functions
         self.register_important_import_module();
-        
+
         // Optional functions
         self.register_optional_functions();
     }
@@ -161,12 +161,8 @@ impl ApiRegistry {
         ];
 
         for (name, desc, implemented) in funcs {
-            let mut def = ApiFunctionDef::new(
-                name,
-                ApiCategory::ObjectCore,
-                ApiPriority::Critical,
-                desc,
-            );
+            let mut def =
+                ApiFunctionDef::new(name, ApiCategory::ObjectCore, ApiPriority::Critical, desc);
             if implemented {
                 def = def.mark_implemented();
             }
@@ -210,12 +206,8 @@ impl ApiRegistry {
         ];
 
         for (name, desc, implemented) in funcs {
-            let mut def = ApiFunctionDef::new(
-                name,
-                ApiCategory::TypeSystem,
-                ApiPriority::Critical,
-                desc,
-            );
+            let mut def =
+                ApiFunctionDef::new(name, ApiCategory::TypeSystem, ApiPriority::Critical, desc);
             if implemented {
                 def = def.mark_implemented();
             }
@@ -234,12 +226,8 @@ impl ApiRegistry {
         ];
 
         for (name, desc, implemented) in funcs {
-            let mut def = ApiFunctionDef::new(
-                name,
-                ApiCategory::ArgParsing,
-                ApiPriority::Critical,
-                desc,
-            );
+            let mut def =
+                ApiFunctionDef::new(name, ApiCategory::ArgParsing, ApiPriority::Critical, desc);
             if implemented {
                 def = def.mark_implemented();
             }
@@ -262,12 +250,8 @@ impl ApiRegistry {
         ];
 
         for (name, desc, implemented) in funcs {
-            let mut def = ApiFunctionDef::new(
-                name,
-                ApiCategory::ErrorHandling,
-                ApiPriority::Critical,
-                desc,
-            );
+            let mut def =
+                ApiFunctionDef::new(name, ApiCategory::ErrorHandling, ApiPriority::Critical, desc);
             if implemented {
                 def = def.mark_implemented();
             }
@@ -285,12 +269,7 @@ impl ApiRegistry {
         ];
 
         for (name, desc, implemented) in funcs {
-            let mut def = ApiFunctionDef::new(
-                name,
-                ApiCategory::GIL,
-                ApiPriority::Critical,
-                desc,
-            );
+            let mut def = ApiFunctionDef::new(name, ApiCategory::GIL, ApiPriority::Critical, desc);
             if implemented {
                 def = def.mark_implemented();
             }
@@ -515,16 +494,10 @@ impl ApiRegistry {
         let priority = def.priority;
 
         self.functions.insert(name.clone(), def);
-        
-        self.by_category
-            .entry(category)
-            .or_default()
-            .push(name.clone());
-        
-        self.by_priority
-            .entry(priority)
-            .or_default()
-            .push(name);
+
+        self.by_category.entry(category).or_default().push(name.clone());
+
+        self.by_priority.entry(priority).or_default().push(name);
     }
 
     /// Get a function definition by name
@@ -536,11 +509,7 @@ impl ApiRegistry {
     pub fn get_by_category(&self, category: ApiCategory) -> Vec<&ApiFunctionDef> {
         self.by_category
             .get(&category)
-            .map(|names| {
-                names.iter()
-                    .filter_map(|n| self.functions.get(n))
-                    .collect()
-            })
+            .map(|names| names.iter().filter_map(|n| self.functions.get(n)).collect())
             .unwrap_or_default()
     }
 
@@ -548,11 +517,7 @@ impl ApiRegistry {
     pub fn get_by_priority(&self, priority: ApiPriority) -> Vec<&ApiFunctionDef> {
         self.by_priority
             .get(&priority)
-            .map(|names| {
-                names.iter()
-                    .filter_map(|n| self.functions.get(n))
-                    .collect()
-            })
+            .map(|names| names.iter().filter_map(|n| self.functions.get(n)).collect())
             .unwrap_or_default()
     }
 
@@ -600,7 +565,7 @@ impl ApiRegistry {
     pub fn coverage_stats(&self) -> RegistryCoverageStats {
         let total = self.total_count();
         let implemented = self.implemented_count();
-        
+
         let mut by_category = HashMap::new();
         for category in [
             ApiCategory::ObjectCore,
@@ -620,21 +585,31 @@ impl ApiRegistry {
             let funcs = self.get_by_category(category);
             let cat_total = funcs.len();
             let cat_impl = funcs.iter().filter(|f| f.implemented).count();
-            by_category.insert(category, CategoryStats {
-                total: cat_total,
-                implemented: cat_impl,
-            });
+            by_category.insert(
+                category,
+                CategoryStats {
+                    total: cat_total,
+                    implemented: cat_impl,
+                },
+            );
         }
 
         let mut by_priority = HashMap::new();
-        for priority in [ApiPriority::Critical, ApiPriority::Important, ApiPriority::Optional] {
+        for priority in [
+            ApiPriority::Critical,
+            ApiPriority::Important,
+            ApiPriority::Optional,
+        ] {
             let funcs = self.get_by_priority(priority);
             let pri_total = funcs.len();
             let pri_impl = funcs.iter().filter(|f| f.implemented).count();
-            by_priority.insert(priority, CategoryStats {
-                total: pri_total,
-                implemented: pri_impl,
-            });
+            by_priority.insert(
+                priority,
+                CategoryStats {
+                    total: pri_total,
+                    implemented: pri_impl,
+                },
+            );
         }
 
         RegistryCoverageStats {
@@ -651,7 +626,6 @@ impl Default for ApiRegistry {
         Self::new()
     }
 }
-
 
 // =============================================================================
 // Coverage Statistics
@@ -703,7 +677,7 @@ impl RegistryCoverageStats {
     /// Generate markdown report
     pub fn to_markdown(&self) -> String {
         let mut md = String::new();
-        
+
         md.push_str("# CPython API Coverage Report\n\n");
         md.push_str(&format!(
             "**Overall Coverage:** {}/{} ({:.1}%)\n\n",
@@ -715,8 +689,12 @@ impl RegistryCoverageStats {
         md.push_str("## Coverage by Priority\n\n");
         md.push_str("| Priority | Implemented | Total | Coverage |\n");
         md.push_str("|----------|-------------|-------|----------|\n");
-        
-        for priority in [ApiPriority::Critical, ApiPriority::Important, ApiPriority::Optional] {
+
+        for priority in [
+            ApiPriority::Critical,
+            ApiPriority::Important,
+            ApiPriority::Optional,
+        ] {
             if let Some(stats) = self.by_priority.get(&priority) {
                 md.push_str(&format!(
                     "| {:?} | {} | {} | {:.1}% |\n",
@@ -731,7 +709,7 @@ impl RegistryCoverageStats {
         md.push_str("\n## Coverage by Category\n\n");
         md.push_str("| Category | Implemented | Total | Coverage |\n");
         md.push_str("|----------|-------------|-------|----------|\n");
-        
+
         for category in [
             ApiCategory::ObjectCore,
             ApiCategory::TypeSystem,
@@ -780,10 +758,8 @@ pub struct CoverageSnapshot {
 impl CoverageSnapshot {
     /// Create a new snapshot
     pub fn new(version: impl Into<String>, stats: RegistryCoverageStats) -> Self {
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        let timestamp =
+            SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         Self {
             timestamp,
             version: version.into(),
@@ -837,7 +813,7 @@ impl CoverageHistory {
     /// Save history to a JSON file
     pub fn save_to_file(&self, path: &std::path::Path) -> std::io::Result<()> {
         use std::io::Write;
-        
+
         let json = self.to_json();
         let mut file = std::fs::File::create(path)?;
         file.write_all(json.as_bytes())?;
@@ -847,15 +823,14 @@ impl CoverageHistory {
     /// Load history from a JSON file
     pub fn load_from_file(path: &std::path::Path) -> std::io::Result<Self> {
         let content = std::fs::read_to_string(path)?;
-        Self::from_json(&content).map_err(|e| {
-            std::io::Error::new(std::io::ErrorKind::InvalidData, e)
-        })
+        Self::from_json(&content)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
     }
 
     /// Serialize to JSON string
     pub fn to_json(&self) -> String {
         let mut json = String::from("{\n  \"snapshots\": [\n");
-        
+
         for (i, snapshot) in self.snapshots.iter().enumerate() {
             if i > 0 {
                 json.push_str(",\n");
@@ -869,7 +844,7 @@ impl CoverageHistory {
                 snapshot.stats.coverage_percentage()
             ));
         }
-        
+
         json.push_str("\n  ]\n}");
         json
     }
@@ -877,22 +852,19 @@ impl CoverageHistory {
     /// Deserialize from JSON string
     pub fn from_json(json: &str) -> Result<Self, String> {
         let mut history = CoverageHistory::new();
-        
+
         // Simple JSON parsing for our specific format
         // Find snapshots array
-        let snapshots_start = json.find("\"snapshots\"")
-            .ok_or("Missing snapshots field")?;
-        let array_start = json[snapshots_start..].find('[')
-            .ok_or("Missing snapshots array")?;
-        let array_end = json[snapshots_start..].rfind(']')
-            .ok_or("Missing array end")?;
-        
+        let snapshots_start = json.find("\"snapshots\"").ok_or("Missing snapshots field")?;
+        let array_start = json[snapshots_start..].find('[').ok_or("Missing snapshots array")?;
+        let array_end = json[snapshots_start..].rfind(']').ok_or("Missing array end")?;
+
         let array_content = &json[snapshots_start + array_start + 1..snapshots_start + array_end];
-        
+
         // Parse each snapshot object
         let mut depth = 0;
         let mut obj_start = None;
-        
+
         for (i, c) in array_content.char_indices() {
             match c {
                 '{' => {
@@ -916,16 +888,16 @@ impl CoverageHistory {
                 _ => {}
             }
         }
-        
+
         Ok(history)
     }
 
     /// Generate trend report
     pub fn trend_report(&self) -> String {
         let mut report = String::new();
-        
+
         report.push_str("# Coverage Trend Report\n\n");
-        
+
         if let Some(trend) = self.trend() {
             report.push_str(&format!(
                 "**Coverage Change:** {:.1}% → {:.1}% ({:+.1}%)\n",
@@ -933,14 +905,9 @@ impl CoverageHistory {
                 trend.current_coverage,
                 trend.current_coverage - trend.previous_coverage
             ));
-            report.push_str(&format!(
-                "**Functions Added:** {}\n",
-                trend.functions_added
-            ));
-            report.push_str(&format!(
-                "**Time Elapsed:** {} days\n",
-                trend.time_elapsed_secs / 86400
-            ));
+            report.push_str(&format!("**Functions Added:** {}\n", trend.functions_added));
+            report
+                .push_str(&format!("**Time Elapsed:** {} days\n", trend.time_elapsed_secs / 86400));
         } else {
             report.push_str("*Not enough data for trend analysis*\n");
         }
@@ -948,7 +915,7 @@ impl CoverageHistory {
         report.push_str("\n## Historical Snapshots\n\n");
         report.push_str("| Timestamp | Version | Coverage |\n");
         report.push_str("|-----------|---------|----------|\n");
-        
+
         for snapshot in &self.snapshots {
             report.push_str(&format!(
                 "| {} | {} | {:.1}% |\n",
@@ -987,15 +954,12 @@ pub struct CoverageTrend {
 
 /// Parse a snapshot from JSON object string
 fn parse_snapshot_json(json: &str) -> Result<CoverageSnapshot, String> {
-    let timestamp = extract_json_number(json, "timestamp")
-        .ok_or("Missing timestamp")? as u64;
-    let version = extract_json_string(json, "version")
-        .ok_or("Missing version")?;
-    let total = extract_json_number(json, "total")
-        .ok_or("Missing total")? as usize;
-    let implemented = extract_json_number(json, "implemented")
-        .ok_or("Missing implemented")? as usize;
-    
+    let timestamp = extract_json_number(json, "timestamp").ok_or("Missing timestamp")? as u64;
+    let version = extract_json_string(json, "version").ok_or("Missing version")?;
+    let total = extract_json_number(json, "total").ok_or("Missing total")? as usize;
+    let implemented =
+        extract_json_number(json, "implemented").ok_or("Missing implemented")? as usize;
+
     // Create a minimal stats object for historical data
     let stats = RegistryCoverageStats {
         total,
@@ -1003,7 +967,7 @@ fn parse_snapshot_json(json: &str) -> Result<CoverageSnapshot, String> {
         by_category: HashMap::new(),
         by_priority: HashMap::new(),
     };
-    
+
     Ok(CoverageSnapshot {
         timestamp,
         version,
@@ -1016,14 +980,14 @@ fn extract_json_string(json: &str, key: &str) -> Option<String> {
     let key_pattern = format!("\"{}\"", key);
     let key_pos = json.find(&key_pattern)?;
     let after_key = &json[key_pos + key_pattern.len()..];
-    
+
     // Find the colon and opening quote
     let colon_pos = after_key.find(':')?;
     let after_colon = &after_key[colon_pos + 1..];
     let quote_start = after_colon.find('"')?;
     let after_quote = &after_colon[quote_start + 1..];
     let quote_end = after_quote.find('"')?;
-    
+
     Some(after_quote[..quote_end].to_string())
 }
 
@@ -1032,15 +996,14 @@ fn extract_json_number(json: &str, key: &str) -> Option<f64> {
     let key_pattern = format!("\"{}\"", key);
     let key_pos = json.find(&key_pattern)?;
     let after_key = &json[key_pos + key_pattern.len()..];
-    
+
     // Find the colon
     let colon_pos = after_key.find(':')?;
     let after_colon = after_key[colon_pos + 1..].trim_start();
-    
+
     // Find the end of the number (comma, }, or whitespace)
-    let end_pos = after_colon.find([',', '}', '\n'])
-        .unwrap_or(after_colon.len());
-    
+    let end_pos = after_colon.find([',', '}', '\n']).unwrap_or(after_colon.len());
+
     after_colon[..end_pos].trim().parse().ok()
 }
 
@@ -1073,7 +1036,7 @@ mod tests {
     #[test]
     fn test_registry_has_critical_functions() {
         let registry = ApiRegistry::new();
-        
+
         // Check some critical functions exist
         assert!(registry.get("Py_IncRef").is_some());
         assert!(registry.get("Py_DecRef").is_some());
@@ -1084,10 +1047,10 @@ mod tests {
     #[test]
     fn test_registry_implemented_functions() {
         let registry = ApiRegistry::new();
-        
+
         let py_incref = registry.get("Py_IncRef").unwrap();
         assert!(py_incref.implemented);
-        
+
         let py_number_add = registry.get("PyNumber_Add").unwrap();
         assert!(!py_number_add.implemented);
     }
@@ -1095,10 +1058,10 @@ mod tests {
     #[test]
     fn test_registry_by_category() {
         let registry = ApiRegistry::new();
-        
+
         let object_core = registry.get_by_category(ApiCategory::ObjectCore);
         assert!(!object_core.is_empty());
-        
+
         let gil = registry.get_by_category(ApiCategory::GIL);
         assert!(!gil.is_empty());
     }
@@ -1106,10 +1069,10 @@ mod tests {
     #[test]
     fn test_registry_by_priority() {
         let registry = ApiRegistry::new();
-        
+
         let critical = registry.get_by_priority(ApiPriority::Critical);
         assert!(!critical.is_empty());
-        
+
         let important = registry.get_by_priority(ApiPriority::Important);
         assert!(!important.is_empty());
     }
@@ -1118,7 +1081,7 @@ mod tests {
     fn test_coverage_stats() {
         let registry = ApiRegistry::new();
         let stats = registry.coverage_stats();
-        
+
         assert!(stats.total > 0);
         assert!(stats.implemented > 0);
         assert!(stats.coverage_percentage() > 0.0);
@@ -1129,7 +1092,7 @@ mod tests {
     fn test_coverage_stats_by_category() {
         let registry = ApiRegistry::new();
         let stats = registry.coverage_stats();
-        
+
         // GIL functions should have high coverage
         let gil_stats = stats.by_category.get(&ApiCategory::GIL).unwrap();
         assert!(gil_stats.coverage_percentage() > 50.0);
@@ -1140,7 +1103,7 @@ mod tests {
         let registry = ApiRegistry::new();
         let stats = registry.coverage_stats();
         let md = stats.to_markdown();
-        
+
         assert!(md.contains("CPython API Coverage Report"));
         assert!(md.contains("Coverage by Priority"));
         assert!(md.contains("Coverage by Category"));
@@ -1149,11 +1112,11 @@ mod tests {
     #[test]
     fn test_usage_tracking() {
         let registry = ApiRegistry::new();
-        
+
         registry.record_usage("Py_IncRef", "numpy");
         registry.record_usage("Py_IncRef", "pandas");
         registry.record_usage("Py_DecRef", "numpy");
-        
+
         let users = registry.get_users("Py_IncRef");
         assert_eq!(users.len(), 2);
         assert!(users.contains(&"numpy".to_string()));
@@ -1164,15 +1127,15 @@ mod tests {
     fn test_coverage_history() {
         let registry = ApiRegistry::new();
         let mut history = CoverageHistory::new();
-        
+
         // Add first snapshot
         let stats1 = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.1.0", stats1));
-        
+
         // Add second snapshot
         let stats2 = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.2.0", stats2));
-        
+
         assert_eq!(history.snapshots.len(), 2);
         assert!(history.latest().is_some());
         assert!(history.trend().is_some());
@@ -1182,11 +1145,11 @@ mod tests {
     fn test_trend_report() {
         let registry = ApiRegistry::new();
         let mut history = CoverageHistory::new();
-        
+
         let stats = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
         history.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
-        
+
         let report = history.trend_report();
         assert!(report.contains("Coverage Trend Report"));
         assert!(report.contains("Historical Snapshots"));
@@ -1198,7 +1161,7 @@ mod tests {
             total: 10,
             implemented: 7,
         };
-        
+
         assert_eq!(stats.coverage_percentage(), 70.0);
     }
 
@@ -1208,7 +1171,7 @@ mod tests {
             total: 0,
             implemented: 0,
         };
-        
+
         assert_eq!(stats.coverage_percentage(), 100.0);
     }
 
@@ -1222,11 +1185,11 @@ mod tests {
     fn test_history_json_serialization() {
         let registry = ApiRegistry::new();
         let mut history = CoverageHistory::new();
-        
+
         let stats = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
         history.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
-        
+
         let json = history.to_json();
         assert!(json.contains("\"snapshots\""));
         assert!(json.contains("\"version\": \"0.1.0\""));
@@ -1237,14 +1200,14 @@ mod tests {
     fn test_history_json_deserialization() {
         let registry = ApiRegistry::new();
         let mut original = CoverageHistory::new();
-        
+
         let stats = registry.coverage_stats();
         original.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
         original.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
-        
+
         let json = original.to_json();
         let loaded = CoverageHistory::from_json(&json).unwrap();
-        
+
         assert_eq!(loaded.snapshots.len(), 2);
         assert_eq!(loaded.snapshots[0].version, "0.1.0");
         assert_eq!(loaded.snapshots[1].version, "0.2.0");
@@ -1253,27 +1216,27 @@ mod tests {
     #[test]
     fn test_history_file_roundtrip() {
         use std::path::PathBuf;
-        
+
         let registry = ApiRegistry::new();
         let mut history = CoverageHistory::new();
-        
+
         let stats = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
         history.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
-        
+
         // Use temp file in current directory
         let temp_path = PathBuf::from("coverage_history_test.json");
-        
+
         // Save
         history.save_to_file(&temp_path).unwrap();
-        
+
         // Load
         let loaded = CoverageHistory::load_from_file(&temp_path).unwrap();
-        
+
         assert_eq!(loaded.snapshots.len(), 2);
         assert_eq!(loaded.snapshots[0].version, "0.1.0");
         assert_eq!(loaded.snapshots[1].version, "0.2.0");
-        
+
         // Cleanup
         let _ = std::fs::remove_file(&temp_path);
     }

@@ -93,9 +93,7 @@ impl AotCacheHeader {
     /// Validate the header
     pub fn validate(&self) -> Result<(), AotError> {
         if self.magic != AOT_MAGIC {
-            return Err(AotError::InvalidCacheFile(
-                "Invalid magic number".to_string(),
-            ));
+            return Err(AotError::InvalidCacheFile("Invalid magic number".to_string()));
         }
         if self.version != AOT_VERSION {
             return Err(AotError::VersionMismatch {
@@ -123,9 +121,7 @@ impl AotCacheHeader {
     /// Deserialize header from bytes
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AotError> {
         if bytes.len() < std::mem::size_of::<Self>() {
-            return Err(AotError::InvalidCacheFile(
-                "Header too short".to_string(),
-            ));
+            return Err(AotError::InvalidCacheFile("Header too short".to_string()));
         }
 
         let mut magic = [0u8; 4];
@@ -195,9 +191,7 @@ impl Relocation {
     /// Deserialize relocation from bytes
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AotError> {
         if bytes.len() < 16 {
-            return Err(AotError::InvalidCacheFile(
-                "Relocation entry too short".to_string(),
-            ));
+            return Err(AotError::InvalidCacheFile("Relocation entry too short".to_string()));
         }
 
         let offset = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
@@ -205,13 +199,15 @@ impl Relocation {
             0 => RelocationType::Abs64,
             1 => RelocationType::Rel32,
             2 => RelocationType::RuntimeHelper,
-            _ => return Err(AotError::InvalidCacheFile(
-                format!("Unknown relocation type: {}", bytes[4]),
-            )),
+            _ => {
+                return Err(AotError::InvalidCacheFile(format!(
+                    "Unknown relocation type: {}",
+                    bytes[4]
+                )))
+            }
         };
         let addend = i64::from_le_bytes([
-            bytes[8], bytes[9], bytes[10], bytes[11],
-            bytes[12], bytes[13], bytes[14], bytes[15],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
         ]);
 
         Ok(Self {
@@ -249,17 +245,22 @@ impl CachedCode {
     }
 
     /// Apply relocations to make code executable at the given base address
-    /// 
+    ///
     /// # Safety
     /// The code buffer must be writable and the base_addr must be the actual
     /// address where the code will be executed.
-    pub fn apply_relocations(&mut self, base_addr: usize, helper_table: &RuntimeHelperTable) -> Result<(), AotError> {
+    pub fn apply_relocations(
+        &mut self,
+        base_addr: usize,
+        helper_table: &RuntimeHelperTable,
+    ) -> Result<(), AotError> {
         for reloc in &self.relocations {
             let offset = reloc.offset as usize;
             if offset + 8 > self.code.len() {
-                return Err(AotError::InvalidCacheFile(
-                    format!("Relocation offset {} out of bounds", offset),
-                ));
+                return Err(AotError::InvalidCacheFile(format!(
+                    "Relocation offset {} out of bounds",
+                    offset
+                )));
             }
 
             match reloc.reloc_type {
@@ -277,10 +278,13 @@ impl CachedCode {
                 }
                 RelocationType::RuntimeHelper => {
                     // Look up runtime helper address
-                    let helper_addr = helper_table.get_helper(reloc.addend as usize)
-                        .ok_or_else(|| AotError::InvalidCacheFile(
-                            format!("Unknown runtime helper index: {}", reloc.addend),
-                        ))?;
+                    let helper_addr =
+                        helper_table.get_helper(reloc.addend as usize).ok_or_else(|| {
+                            AotError::InvalidCacheFile(format!(
+                                "Unknown runtime helper index: {}",
+                                reloc.addend
+                            ))
+                        })?;
                     self.code[offset..offset + 8].copy_from_slice(&helper_addr.to_le_bytes());
                 }
             }
@@ -395,13 +399,11 @@ impl AotCache {
             .unwrap_or_else(|_| PathBuf::from("."));
 
         #[cfg(not(target_os = "windows"))]
-        let base = std::env::var("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| {
-                std::env::var("HOME")
-                    .map(|h| PathBuf::from(h).join(".cache"))
-                    .unwrap_or_else(|_| PathBuf::from("."))
-            });
+        let base = std::env::var("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|_| {
+            std::env::var("HOME")
+                .map(|h| PathBuf::from(h).join(".cache"))
+                .unwrap_or_else(|_| PathBuf::from("."))
+        });
 
         Ok(base.join("dx-py").join("aot"))
     }
@@ -495,7 +497,11 @@ impl AotCache {
     }
 
     /// Load cached code from disk
-    fn load_from_disk(&self, path: &Path, expected_hash: &[u8; 32]) -> Result<CachedCode, AotError> {
+    fn load_from_disk(
+        &self,
+        path: &Path,
+        expected_hash: &[u8; 32],
+    ) -> Result<CachedCode, AotError> {
         let mut file = File::open(path)?;
         let mut data = Vec::new();
         file.read_to_end(&mut data)?;
@@ -513,9 +519,7 @@ impl AotCache {
         let code_start = header.code_offset as usize;
         let code_end = code_start + header.code_size as usize;
         if code_end > data.len() {
-            return Err(AotError::InvalidCacheFile(
-                "Code section extends beyond file".to_string(),
-            ));
+            return Err(AotError::InvalidCacheFile("Code section extends beyond file".to_string()));
         }
         let code = data[code_start..code_end].to_vec();
 
@@ -614,7 +618,13 @@ fn hex_encode(bytes: &[u8]) -> String {
 
 fn sanitize_name(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -623,17 +633,17 @@ pub fn hash_source(source: &str) -> [u8; 32] {
     // Simple hash implementation - in production would use blake3 crate
     let mut hash = [0u8; 32];
     let bytes = source.as_bytes();
-    
+
     if bytes.is_empty() {
         return hash;
     }
-    
+
     // Use FNV-1a hash with better mixing
     let mut h1: u64 = 0xcbf29ce484222325;
     let mut h2: u64 = 0x84222325cbf29ce4;
     let mut h3: u64 = 0x22325cbf29ce4842;
     let mut h4: u64 = 0x325cbf29ce484222;
-    
+
     for (i, &byte) in bytes.iter().enumerate() {
         let b = byte as u64;
         h1 ^= b;
@@ -645,16 +655,15 @@ pub fn hash_source(source: &str) -> [u8; 32] {
         h4 ^= b ^ ((i as u64) << 8);
         h4 = h4.wrapping_mul(0x100000000001b3);
     }
-    
+
     // Spread the hash values across 32 bytes
     hash[0..8].copy_from_slice(&h1.to_le_bytes());
     hash[8..16].copy_from_slice(&h2.to_le_bytes());
     hash[16..24].copy_from_slice(&h3.to_le_bytes());
     hash[24..32].copy_from_slice(&h4.to_le_bytes());
-    
+
     hash
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -665,10 +674,10 @@ mod tests {
     fn test_header_roundtrip() {
         let source_hash = [0x42u8; 32];
         let header = AotCacheHeader::new(source_hash);
-        
+
         let bytes = header.to_bytes();
         let parsed = AotCacheHeader::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(parsed.magic, AOT_MAGIC);
         assert_eq!(parsed.version, AOT_VERSION);
         assert_eq!(parsed.source_hash, source_hash);
@@ -678,10 +687,10 @@ mod tests {
     fn test_header_validation() {
         let mut header = AotCacheHeader::new([0u8; 32]);
         assert!(header.validate().is_ok());
-        
+
         header.magic = [0, 0, 0, 0];
         assert!(header.validate().is_err());
-        
+
         header.magic = AOT_MAGIC;
         header.version = 999;
         assert!(header.validate().is_err());
@@ -694,10 +703,10 @@ mod tests {
             reloc_type: RelocationType::Abs64,
             addend: -42,
         };
-        
+
         let bytes = reloc.to_bytes();
         let parsed = Relocation::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(parsed.offset, reloc.offset);
         assert_eq!(parsed.reloc_type, reloc.reloc_type);
         assert_eq!(parsed.addend, reloc.addend);
@@ -707,12 +716,12 @@ mod tests {
     fn test_cache_put_get() {
         let temp_dir = TempDir::new().unwrap();
         let mut cache = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
-        
+
         let source_hash = hash_source("def foo(): return 42");
         let code = CachedCode::new(vec![0x90, 0x90, 0xC3], source_hash);
-        
+
         cache.put(&source_hash, "foo", &code).unwrap();
-        
+
         let loaded = cache.get(&source_hash, "foo").unwrap();
         assert_eq!(loaded.code, code.code);
         assert_eq!(loaded.source_hash, source_hash);
@@ -722,15 +731,15 @@ mod tests {
     fn test_cache_invalidate() {
         let temp_dir = TempDir::new().unwrap();
         let mut cache = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
-        
+
         let source_hash = hash_source("def bar(): return 1");
         let code = CachedCode::new(vec![0x90], source_hash);
-        
+
         cache.put(&source_hash, "bar", &code).unwrap();
         assert!(cache.get(&source_hash, "bar").is_some());
-        
+
         cache.invalidate(&source_hash).unwrap();
-        
+
         // Create new cache instance to test disk invalidation
         let mut cache2 = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
         assert!(cache2.get(&source_hash, "bar").is_none());
@@ -740,15 +749,15 @@ mod tests {
     fn test_cache_clear() {
         let temp_dir = TempDir::new().unwrap();
         let mut cache = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
-        
+
         let hash1 = hash_source("def a(): pass");
         let hash2 = hash_source("def b(): pass");
-        
+
         cache.put(&hash1, "a", &CachedCode::new(vec![1], hash1)).unwrap();
         cache.put(&hash2, "b", &CachedCode::new(vec![2], hash2)).unwrap();
-        
+
         cache.clear().unwrap();
-        
+
         assert!(cache.get(&hash1, "a").is_none());
         assert!(cache.get(&hash2, "b").is_none());
     }
@@ -758,7 +767,7 @@ mod tests {
         let hash1 = hash_source("def foo(): return 1");
         let hash2 = hash_source("def foo(): return 2");
         let hash3 = hash_source("def foo(): return 1");
-        
+
         assert_ne!(hash1, hash2);
         assert_eq!(hash1, hash3);
     }
@@ -767,14 +776,14 @@ mod tests {
     fn test_cache_stats() {
         let temp_dir = TempDir::new().unwrap();
         let mut cache = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
-        
+
         let stats = cache.stats();
         assert_eq!(stats.file_count, 0);
         assert_eq!(stats.loaded_count, 0);
-        
+
         let hash = hash_source("test");
         cache.put(&hash, "test", &CachedCode::new(vec![0x90; 100], hash)).unwrap();
-        
+
         let stats = cache.stats();
         assert_eq!(stats.file_count, 1);
         assert!(stats.total_size > 0);
@@ -793,7 +802,7 @@ mod tests {
     fn test_cached_code_with_relocations() {
         let temp_dir = TempDir::new().unwrap();
         let mut cache = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
-        
+
         let source_hash = hash_source("def with_relocs(): pass");
         let mut code = CachedCode::new(vec![0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xC3], source_hash);
         code.add_relocation(Relocation {
@@ -801,12 +810,12 @@ mod tests {
             reloc_type: RelocationType::Abs64,
             addend: 0x12345678,
         });
-        
+
         cache.put(&source_hash, "with_relocs", &code).unwrap();
-        
+
         // Clear in-memory cache and reload from disk
         cache.loaded.clear();
-        
+
         let loaded = cache.get(&source_hash, "with_relocs").unwrap();
         assert_eq!(loaded.code, code.code);
         assert_eq!(loaded.relocations.len(), 1);

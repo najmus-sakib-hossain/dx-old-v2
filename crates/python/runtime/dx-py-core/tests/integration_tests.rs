@@ -5,8 +5,8 @@
 //!
 //! Requirements: 12.1, 12.2, 12.3, 12.4, 12.5
 
-use std::process::Command;
 use std::fs;
+use std::process::Command;
 use tempfile::TempDir;
 
 /// Result of executing a Python script
@@ -27,7 +27,7 @@ impl ExecutionResult {
     pub fn contains(&self, s: &str) -> bool {
         self.stdout.contains(s) || self.stderr.contains(s)
     }
-    
+
     /// Get combined output (stdout + stderr)
     pub fn output(&self) -> String {
         if self.stderr.is_empty() {
@@ -56,7 +56,7 @@ fn find_python_executable() -> Option<String> {
     } else {
         vec!["python3", "python"]
     };
-    
+
     for candidate in candidates {
         // Handle "py -3" specially on Windows
         let (cmd, args) = if candidate.contains(' ') {
@@ -65,14 +65,16 @@ fn find_python_executable() -> Option<String> {
         } else {
             (candidate, vec!["--version"])
         };
-        
-        if let Ok(output) = Command::new(cmd).args(&args[..args.len()-1]).arg("--version").output() {
+
+        if let Ok(output) =
+            Command::new(cmd).args(&args[..args.len() - 1]).arg("--version").output()
+        {
             if output.status.success() {
                 return Some(candidate.to_string());
             }
         }
     }
-    
+
     None
 }
 
@@ -95,7 +97,7 @@ pub fn execute_python_script(script: &str, _runtime: PythonRuntime) -> Execution
             };
         }
     };
-    
+
     let temp_dir = match TempDir::new() {
         Ok(d) => d,
         Err(e) => {
@@ -107,7 +109,7 @@ pub fn execute_python_script(script: &str, _runtime: PythonRuntime) -> Execution
             };
         }
     };
-    
+
     let script_path = temp_dir.path().join("test_script.py");
     if let Err(e) = fs::write(&script_path, script) {
         return ExecutionResult {
@@ -117,7 +119,7 @@ pub fn execute_python_script(script: &str, _runtime: PythonRuntime) -> Execution
             success: false,
         };
     }
-    
+
     // Handle "py -3" specially on Windows
     let (executable, mut args) = if python.contains(' ') {
         let parts: Vec<&str> = python.split_whitespace().collect();
@@ -126,12 +128,9 @@ pub fn execute_python_script(script: &str, _runtime: PythonRuntime) -> Execution
         (python, vec![])
     };
     args.push(script_path.to_string_lossy().to_string());
-    
-    let result = Command::new(&executable)
-        .args(&args)
-        .current_dir(temp_dir.path())
-        .output();
-    
+
+    let result = Command::new(&executable).args(&args).current_dir(temp_dir.path()).output();
+
     match result {
         Ok(output) => ExecutionResult {
             stdout: String::from_utf8_lossy(&output.stdout).to_string(),
@@ -161,7 +160,7 @@ pub fn execute_python_command(command: &str, _runtime: PythonRuntime) -> Executi
             };
         }
     };
-    
+
     // Handle "py -3" specially on Windows
     let (executable, mut args) = if python.contains(' ') {
         let parts: Vec<&str> = python.split_whitespace().collect();
@@ -171,11 +170,9 @@ pub fn execute_python_command(command: &str, _runtime: PythonRuntime) -> Executi
     };
     args.push("-c".to_string());
     args.push(command.to_string());
-    
-    let result = Command::new(&executable)
-        .args(&args)
-        .output();
-    
+
+    let result = Command::new(&executable).args(&args).output();
+
     match result {
         Ok(output) => ExecutionResult {
             stdout: String::from_utf8_lossy(&output.stdout).to_string(),
@@ -198,9 +195,11 @@ pub fn is_package_installed(package: &str) -> bool {
         "import importlib.util; print('installed' if importlib.util.find_spec('{}') else 'not_installed')",
         package.split('[').next().unwrap_or(package)
     );
-    
+
     let result = execute_python_command(&check_script, PythonRuntime::CPython);
-    result.success && result.stdout.contains("installed") && !result.stdout.contains("not_installed")
+    result.success
+        && result.stdout.contains("installed")
+        && !result.stdout.contains("not_installed")
 }
 
 // =============================================================================
@@ -279,7 +278,6 @@ sys.exit(42)
     assert_eq!(result.exit_code, 42, "Exit code not captured correctly");
 }
 
-
 // =============================================================================
 // Flask Integration Tests (Requirements: 12.2)
 // =============================================================================
@@ -308,8 +306,11 @@ print(f'App name: {app.name}')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "Flask hello world failed: {}", result.output());
-    assert!(result.stdout.contains("Flask app created successfully"), 
-            "Flask app creation message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("Flask app created successfully"),
+        "Flask app creation message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -347,8 +348,11 @@ print('Flask routing works correctly')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "Flask routing test failed: {}", result.output());
-    assert!(result.stdout.contains("Flask routing works correctly"),
-            "Flask routing message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("Flask routing works correctly"),
+        "Flask routing message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -377,8 +381,11 @@ with app.test_client() as client:
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "Flask templates test failed: {}", result.output());
-    assert!(result.stdout.contains("Flask templates work correctly"),
-            "Flask templates message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("Flask templates work correctly"),
+        "Flask templates message not found: {}",
+        result.stdout
+    );
 }
 
 // =============================================================================
@@ -410,8 +417,11 @@ except requests.exceptions.RequestException as e:
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "requests GET test failed: {}", result.output());
-    assert!(result.stdout.contains("requests GET works correctly"),
-            "requests GET message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("requests GET works correctly"),
+        "requests GET message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -443,8 +453,11 @@ except requests.exceptions.RequestException as e:
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "requests POST test failed: {}", result.output());
-    assert!(result.stdout.contains("requests POST works correctly"),
-            "requests POST message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("requests POST works correctly"),
+        "requests POST message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -478,10 +491,12 @@ finally:
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "requests Session test failed: {}", result.output());
-    assert!(result.stdout.contains("requests Session works correctly"),
-            "requests Session message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("requests Session works correctly"),
+        "requests Session message not found: {}",
+        result.stdout
+    );
 }
-
 
 // =============================================================================
 // Click Integration Tests (Requirements: 12.4)
@@ -521,8 +536,11 @@ print('click basic command works correctly')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "click basic command test failed: {}", result.output());
-    assert!(result.stdout.contains("click basic command works correctly"),
-            "click basic command message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("click basic command works correctly"),
+        "click basic command message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -567,8 +585,11 @@ print('click group works correctly')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "click group test failed: {}", result.output());
-    assert!(result.stdout.contains("click group works correctly"),
-            "click group message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("click group works correctly"),
+        "click group message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -615,8 +636,11 @@ print('click options work correctly')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "click options test failed: {}", result.output());
-    assert!(result.stdout.contains("click options work correctly"),
-            "click options message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("click options work correctly"),
+        "click options message not found: {}",
+        result.stdout
+    );
 }
 
 // =============================================================================
@@ -666,8 +690,11 @@ print('NumPy array creation works correctly')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "NumPy array creation test failed: {}", result.output());
-    assert!(result.stdout.contains("NumPy array creation works correctly"),
-            "NumPy array creation message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("NumPy array creation works correctly"),
+        "NumPy array creation message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -715,8 +742,11 @@ print('NumPy basic operations work correctly')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "NumPy basic operations test failed: {}", result.output());
-    assert!(result.stdout.contains("NumPy basic operations work correctly"),
-            "NumPy basic operations message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("NumPy basic operations work correctly"),
+        "NumPy basic operations message not found: {}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -759,8 +789,11 @@ print('NumPy matrix operations work correctly')
 
     let result = execute_python_script(script, PythonRuntime::CPython);
     assert!(result.success, "NumPy matrix operations test failed: {}", result.output());
-    assert!(result.stdout.contains("NumPy matrix operations work correctly"),
-            "NumPy matrix operations message not found: {}", result.stdout);
+    assert!(
+        result.stdout.contains("NumPy matrix operations work correctly"),
+        "NumPy matrix operations message not found: {}",
+        result.stdout
+    );
 }
 
 // =============================================================================
@@ -770,7 +803,7 @@ print('NumPy matrix operations work correctly')
 #[test]
 fn test_integration_summary() {
     println!("\n=== Integration Test Summary ===\n");
-    
+
     // Check Python availability first
     if !is_python_available() {
         println!("⚠ Python not found on system");
@@ -779,19 +812,19 @@ fn test_integration_summary() {
         println!("\n================================\n");
         return;
     }
-    
+
     println!("✓ Python found on system\n");
-    
+
     let packages = [
         ("flask", "Flask web framework"),
         ("requests", "HTTP client library"),
         ("click", "CLI framework"),
         ("numpy", "Numerical computing"),
     ];
-    
+
     let mut available = 0;
     let total = packages.len();
-    
+
     for (package, description) in &packages {
         let status = if is_package_installed(package) {
             available += 1;
@@ -801,9 +834,372 @@ fn test_integration_summary() {
         };
         println!("{:12} ({:25}) - {}", package, description, status);
     }
-    
+
     println!("\n{}/{} packages available for integration testing", available, total);
     println!("\nTo run integration tests:");
     println!("  cargo test --package dx-py-core --test integration_tests -- --ignored");
     println!("\n================================\n");
+}
+
+// =============================================================================
+// Standard Library Integration Tests (Requirements: 11.1, 11.2, 11.3, 11.4)
+// =============================================================================
+
+// JSON Module Tests (Requirements: 11.1)
+
+#[test]
+fn test_json_import() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+import json
+print('json module imported successfully')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "Failed to import json module: {}", result.stderr);
+    assert!(result.stdout.contains("json module imported successfully"));
+}
+
+#[test]
+fn test_json_dumps_basic() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+import json
+
+# Test basic dict serialization
+result = json.dumps({"a": 1})
+assert result == '{"a": 1}', f"Expected '{{\"a\": 1}}', got {result}"
+print(f'json.dumps({{"a": 1}}) = {result}')
+print('json.dumps basic test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "json.dumps basic test failed: {}", result.output());
+    assert!(result.stdout.contains("json.dumps basic test passed"));
+}
+
+#[test]
+fn test_json_roundtrip() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+import json
+
+# Test round-trip serialization
+original = {
+    "string": "hello",
+    "number": 42,
+    "float": 3.14,
+    "bool": True,
+    "null": None,
+    "array": [1, 2, 3],
+    "object": {"nested": "value"}
+}
+
+serialized = json.dumps(original)
+deserialized = json.loads(serialized)
+assert deserialized == original, f"Round-trip failed: {deserialized} != {original}"
+print('JSON round-trip test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "json roundtrip test failed: {}", result.output());
+    assert!(result.stdout.contains("JSON round-trip test passed"));
+}
+
+// OS and Sys Module Tests (Requirements: 11.2)
+
+#[test]
+fn test_os_import() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+import os
+print('os module imported successfully')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "Failed to import os module: {}", result.stderr);
+    assert!(result.stdout.contains("os module imported successfully"));
+}
+
+#[test]
+fn test_os_getcwd() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+import os
+
+cwd = os.getcwd()
+assert isinstance(cwd, str), f"getcwd should return str, got {type(cwd)}"
+assert len(cwd) > 0, "getcwd should return non-empty string"
+print(f'Current working directory: {cwd}')
+print('os.getcwd test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "os.getcwd test failed: {}", result.output());
+    assert!(result.stdout.contains("os.getcwd test passed"));
+}
+
+#[test]
+fn test_sys_import() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+import sys
+print('sys module imported successfully')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "Failed to import sys module: {}", result.stderr);
+    assert!(result.stdout.contains("sys module imported successfully"));
+}
+
+#[test]
+fn test_sys_version() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+import sys
+
+# Test sys.version
+assert isinstance(sys.version, str), f"sys.version should be str, got {type(sys.version)}"
+assert len(sys.version) > 0, "sys.version should not be empty"
+print(f'Python version: {sys.version.split()[0]}')
+print('sys.version test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "sys.version test failed: {}", result.output());
+    assert!(result.stdout.contains("sys.version test passed"));
+}
+
+// Pathlib Module Tests (Requirements: 11.3)
+
+#[test]
+fn test_pathlib_import() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+from pathlib import Path
+print('pathlib module imported successfully')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "Failed to import pathlib module: {}", result.stderr);
+    assert!(result.stdout.contains("pathlib module imported successfully"));
+}
+
+#[test]
+fn test_pathlib_exists() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+from pathlib import Path
+
+# Test Path.exists()
+p = Path(".")
+assert p.exists(), "Current directory should exist"
+
+nonexistent = Path("nonexistent_path_12345")
+assert not nonexistent.exists(), "Nonexistent path should not exist"
+print('pathlib exists test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "pathlib exists test failed: {}", result.output());
+    assert!(result.stdout.contains("pathlib exists test passed"));
+}
+
+#[test]
+fn test_pathlib_joinpath() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+from pathlib import Path
+
+# Test path joining with /
+p = Path("a") / "b" / "c"
+assert str(p) in ["a/b/c", "a\\b\\c"], f"Unexpected path: {p}"
+print(f'Joined path: {p}')
+
+# Test joinpath method
+p2 = Path("x").joinpath("y", "z")
+assert str(p2) in ["x/y/z", "x\\y\\z"], f"Unexpected path: {p2}"
+print(f'Joinpath result: {p2}')
+print('pathlib joinpath test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "pathlib joinpath test failed: {}", result.output());
+    assert!(result.stdout.contains("pathlib joinpath test passed"));
+}
+
+// Collections Module Tests (Requirements: 11.4)
+
+#[test]
+fn test_collections_import() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+from collections import defaultdict
+print('collections module imported successfully')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "Failed to import collections module: {}", result.stderr);
+    assert!(result.stdout.contains("collections module imported successfully"));
+}
+
+#[test]
+fn test_collections_defaultdict() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+from collections import defaultdict
+
+# Test defaultdict with int factory
+d = defaultdict(int)
+d['a'] += 1
+d['b'] += 2
+d['a'] += 3
+assert d['a'] == 4, f"Expected 4, got {d['a']}"
+assert d['b'] == 2, f"Expected 2, got {d['b']}"
+assert d['c'] == 0, f"Expected 0 for missing key, got {d['c']}"
+print(f'defaultdict(int): {dict(d)}')
+print('collections defaultdict test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "collections defaultdict test failed: {}", result.output());
+    assert!(result.stdout.contains("collections defaultdict test passed"));
+}
+
+#[test]
+fn test_collections_counter() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+from collections import Counter
+
+# Test Counter
+c = Counter('abracadabra')
+assert c['a'] == 5, f"Expected 5 'a's, got {c['a']}"
+assert c['b'] == 2, f"Expected 2 'b's, got {c['b']}"
+assert c['r'] == 2, f"Expected 2 'r's, got {c['r']}"
+print(f'Counter: {dict(c)}')
+print('collections Counter test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "collections Counter test failed: {}", result.output());
+    assert!(result.stdout.contains("collections Counter test passed"));
+}
+
+#[test]
+fn test_collections_deque() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+from collections import deque
+
+# Test deque
+d = deque([1, 2, 3])
+d.append(4)
+d.appendleft(0)
+assert list(d) == [0, 1, 2, 3, 4], f"Expected [0, 1, 2, 3, 4], got {list(d)}"
+
+# Test popleft
+first = d.popleft()
+assert first == 0, f"Expected 0, got {first}"
+print(f'deque: {list(d)}')
+print('collections deque test passed')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "collections deque test failed: {}", result.output());
+    assert!(result.stdout.contains("collections deque test passed"));
+}
+
+// Stdlib Integration Summary Test
+
+#[test]
+fn test_stdlib_integration_summary() {
+    if !is_python_available() {
+        println!("Skipping test: Python not available");
+        return;
+    }
+
+    let script = r#"
+# Test all standard library modules together
+import json
+import os
+import sys
+from pathlib import Path
+from collections import defaultdict, Counter, deque
+
+# Quick functionality check
+json_ok = json.dumps({"test": 1}) == '{"test": 1}'
+os_ok = os.getcwd() is not None
+sys_ok = sys.version is not None
+pathlib_ok = Path(".").exists()
+collections_ok = defaultdict(int)['x'] == 0
+
+all_ok = json_ok and os_ok and sys_ok and pathlib_ok and collections_ok
+print(f'json: {"OK" if json_ok else "FAIL"}')
+print(f'os: {"OK" if os_ok else "FAIL"}')
+print(f'sys: {"OK" if sys_ok else "FAIL"}')
+print(f'pathlib: {"OK" if pathlib_ok else "FAIL"}')
+print(f'collections: {"OK" if collections_ok else "FAIL"}')
+print(f'All stdlib modules: {"OK" if all_ok else "FAIL"}')
+"#;
+
+    let result = execute_python_script(script, PythonRuntime::CPython);
+    assert!(result.success, "stdlib integration summary failed: {}", result.output());
+    assert!(result.stdout.contains("All stdlib modules: OK"));
 }

@@ -37,10 +37,10 @@ pub use registry::{
     RegistryCredentials, RegistryManager, ReleaseFile, SslConfig,
 };
 pub use resolver::{
-    CircularDependencyDetector, compare_versions_pep440, ConflictExplanation, CycleHandling,
-    Dependency, DependencyCycle, DependencyGraph, ExtrasResolver, HintCache, InMemoryProvider, 
-    is_prerelease, normalize_package_name, PackageWithExtras, parse_dependency_with_extras, 
-    PreReleaseFilter, PreReleasePolicy, PubGrubResolver, PyPiResolver, Resolution, 
-    ResolutionSnapshot, ResolvedPackage, Resolver, SemanticVersion, VersionConstraint, 
+    compare_versions_pep440, is_prerelease, normalize_package_name, parse_dependency_with_extras,
+    CircularDependencyDetector, ConflictExplanation, CycleHandling, Dependency, DependencyCycle,
+    DependencyGraph, ExtrasResolver, HintCache, InMemoryProvider, PackageWithExtras,
+    PreReleaseFilter, PreReleasePolicy, PubGrubResolver, PyPiResolver, Resolution,
+    ResolutionSnapshot, ResolvedPackage, Resolver, SemanticVersion, VersionConstraint,
     VersionProvider,
 };

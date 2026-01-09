@@ -91,7 +91,7 @@ impl ObjectFlags {
     pub const ITERABLE: Self = Self(1 << 2);
     pub const CALLABLE: Self = Self(1 << 3);
     pub const AWAITABLE: Self = Self(1 << 4);
-    pub const FINALIZED: Self = Self(1 << 5);  // Object has been finalized (__del__ called)
+    pub const FINALIZED: Self = Self(1 << 5); // Object has been finalized (__del__ called)
     pub const GC_TRACKED: Self = Self(1 << 6);
     pub const GC_MARKED: Self = Self(1 << 7);
 

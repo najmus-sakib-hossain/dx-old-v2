@@ -8,6 +8,7 @@
 
 #![allow(non_snake_case)]
 #![allow(non_camel_case_types)]
+#![allow(clippy::unnecessary_cast)]
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::{c_char, c_int, c_void};
@@ -41,10 +42,7 @@ impl ApiUsageTracker {
     pub fn record_call(&self, function: &str, extension: &str) {
         self.total_calls.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut usage) = self.usage.write() {
-            usage
-                .entry(function.to_string())
-                .or_default()
-                .insert(extension.to_string());
+            usage.entry(function.to_string()).or_default().insert(extension.to_string());
         }
     }
 
@@ -79,11 +77,7 @@ impl ApiUsageTracker {
 
     /// Check if any unsupported functions were called
     pub fn has_unsupported_calls(&self) -> bool {
-        self.unsupported_calls
-            .read()
-            .ok()
-            .map(|u| !u.is_empty())
-            .unwrap_or(false)
+        self.unsupported_calls.read().ok().map(|u| !u.is_empty()).unwrap_or(false)
     }
 }
 
@@ -94,14 +88,13 @@ impl Default for ApiUsageTracker {
 }
 
 /// C API function table for extensions
-/// 
+///
 /// This struct provides function pointers that C extensions can use
 /// to interact with the DX-Py runtime.
 pub struct CApiTable {
     // =========================================================================
     // Core Object Functions (Implemented)
     // =========================================================================
-    
     /// Increment reference count
     pub Py_IncRef: unsafe extern "C" fn(*mut PyObject),
     /// Decrement reference count
@@ -110,28 +103,29 @@ pub struct CApiTable {
     pub Py_REFCNT: unsafe extern "C" fn(*const PyObject) -> isize,
     /// Get type object
     pub Py_TYPE: unsafe extern "C" fn(*const PyObject) -> *mut PyObject,
-    
+
     // =========================================================================
     // Attribute Access (Implemented)
     // =========================================================================
-    
     /// Get attribute by string name
     pub PyObject_GetAttrString: unsafe extern "C" fn(*mut PyObject, *const c_char) -> *mut PyObject,
     /// Set attribute by string name
-    pub PyObject_SetAttrString: unsafe extern "C" fn(*mut PyObject, *const c_char, *mut PyObject) -> c_int,
+    pub PyObject_SetAttrString:
+        unsafe extern "C" fn(*mut PyObject, *const c_char, *mut PyObject) -> c_int,
     /// Check if attribute exists
     pub PyObject_HasAttrString: unsafe extern "C" fn(*mut PyObject, *const c_char) -> c_int,
     /// Get attribute by PyObject name
     pub PyObject_GetAttr: unsafe extern "C" fn(*mut PyObject, *mut PyObject) -> *mut PyObject,
     /// Set attribute by PyObject name
-    pub PyObject_SetAttr: unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> c_int,
-    
+    pub PyObject_SetAttr:
+        unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> c_int,
+
     // =========================================================================
     // Object Operations (Implemented)
     // =========================================================================
-    
     /// Call object
-    pub PyObject_Call: unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> *mut PyObject,
+    pub PyObject_Call:
+        unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> *mut PyObject,
     /// Get repr string
     pub PyObject_Repr: unsafe extern "C" fn(*mut PyObject) -> *mut PyObject,
     /// Get str string
@@ -141,12 +135,12 @@ pub struct CApiTable {
     /// Check truthiness
     pub PyObject_IsTrue: unsafe extern "C" fn(*mut PyObject) -> c_int,
     /// Rich comparison
-    pub PyObject_RichCompare: unsafe extern "C" fn(*mut PyObject, *mut PyObject, c_int) -> *mut PyObject,
+    pub PyObject_RichCompare:
+        unsafe extern "C" fn(*mut PyObject, *mut PyObject, c_int) -> *mut PyObject,
 
     // =========================================================================
     // Buffer Protocol (Implemented)
     // =========================================================================
-    
     /// Get buffer from object
     pub PyObject_GetBuffer: unsafe extern "C" fn(*mut PyObject, *mut c_void, c_int) -> c_int,
     /// Release buffer
@@ -155,22 +149,20 @@ pub struct CApiTable {
     pub PyObject_CheckBuffer: unsafe extern "C" fn(*mut PyObject) -> c_int,
     /// Check if buffer is contiguous
     pub PyBuffer_IsContiguous: unsafe extern "C" fn(*const c_void, c_char) -> c_int,
-    
+
     // =========================================================================
     // GIL Functions (Implemented)
     // =========================================================================
-    
     /// Ensure GIL is held
     pub PyGILState_Ensure: extern "C" fn() -> c_int,
     /// Release GIL
     pub PyGILState_Release: extern "C" fn(c_int),
     /// Check if GIL is held
     pub PyGILState_Check: extern "C" fn() -> c_int,
-    
+
     // =========================================================================
     // Type System (Stubs - to be implemented)
     // =========================================================================
-    
     /// Create int from long
     pub PyLong_FromLong: unsafe extern "C" fn(i64) -> *mut PyObject,
     /// Get long from int
@@ -183,11 +175,10 @@ pub struct CApiTable {
     pub PyUnicode_FromString: unsafe extern "C" fn(*const c_char) -> *mut PyObject,
     /// Get UTF-8 from string
     pub PyUnicode_AsUTF8: unsafe extern "C" fn(*mut PyObject) -> *const c_char,
-    
+
     // =========================================================================
     // List Functions (Stubs)
     // =========================================================================
-    
     /// Create new list
     pub PyList_New: unsafe extern "C" fn(isize) -> *mut PyObject,
     /// Get list size
@@ -202,7 +193,6 @@ pub struct CApiTable {
     // =========================================================================
     // Dict Functions (Stubs)
     // =========================================================================
-    
     /// Create new dict
     pub PyDict_New: unsafe extern "C" fn() -> *mut PyObject,
     /// Get dict size
@@ -214,12 +204,12 @@ pub struct CApiTable {
     /// Get dict item by string key
     pub PyDict_GetItemString: unsafe extern "C" fn(*mut PyObject, *const c_char) -> *mut PyObject,
     /// Set dict item by string key
-    pub PyDict_SetItemString: unsafe extern "C" fn(*mut PyObject, *const c_char, *mut PyObject) -> c_int,
-    
+    pub PyDict_SetItemString:
+        unsafe extern "C" fn(*mut PyObject, *const c_char, *mut PyObject) -> c_int,
+
     // =========================================================================
     // Tuple Functions (Stubs)
     // =========================================================================
-    
     /// Create new tuple
     pub PyTuple_New: unsafe extern "C" fn(isize) -> *mut PyObject,
     /// Get tuple size
@@ -228,22 +218,20 @@ pub struct CApiTable {
     pub PyTuple_GetItem: unsafe extern "C" fn(*mut PyObject, isize) -> *mut PyObject,
     /// Set tuple item
     pub PyTuple_SetItem: unsafe extern "C" fn(*mut PyObject, isize, *mut PyObject) -> c_int,
-    
+
     // =========================================================================
     // Error Handling (Stubs)
     // =========================================================================
-    
     /// Set exception with message
     pub PyErr_SetString: unsafe extern "C" fn(*mut PyObject, *const c_char),
     /// Check if exception is set
     pub PyErr_Occurred: unsafe extern "C" fn() -> *mut PyObject,
     /// Clear exception
     pub PyErr_Clear: unsafe extern "C" fn(),
-    
+
     // =========================================================================
     // Memory Allocation (Stubs)
     // =========================================================================
-    
     /// Allocate memory
     pub PyMem_Malloc: unsafe extern "C" fn(usize) -> *mut c_void,
     /// Free memory
@@ -294,7 +282,11 @@ unsafe extern "C" fn stub_PyList_GetItem(_list: *mut PyObject, _index: isize) ->
     ptr::null_mut()
 }
 
-unsafe extern "C" fn stub_PyList_SetItem(_list: *mut PyObject, _index: isize, _item: *mut PyObject) -> c_int {
+unsafe extern "C" fn stub_PyList_SetItem(
+    _list: *mut PyObject,
+    _index: isize,
+    _item: *mut PyObject,
+) -> c_int {
     -1
 }
 
@@ -311,19 +303,33 @@ unsafe extern "C" fn stub_PyDict_Size(_dict: *mut PyObject) -> isize {
     0
 }
 
-unsafe extern "C" fn stub_PyDict_GetItem(_dict: *mut PyObject, _key: *mut PyObject) -> *mut PyObject {
+unsafe extern "C" fn stub_PyDict_GetItem(
+    _dict: *mut PyObject,
+    _key: *mut PyObject,
+) -> *mut PyObject {
     ptr::null_mut()
 }
 
-unsafe extern "C" fn stub_PyDict_SetItem(_dict: *mut PyObject, _key: *mut PyObject, _value: *mut PyObject) -> c_int {
+unsafe extern "C" fn stub_PyDict_SetItem(
+    _dict: *mut PyObject,
+    _key: *mut PyObject,
+    _value: *mut PyObject,
+) -> c_int {
     -1
 }
 
-unsafe extern "C" fn stub_PyDict_GetItemString(_dict: *mut PyObject, _key: *const c_char) -> *mut PyObject {
+unsafe extern "C" fn stub_PyDict_GetItemString(
+    _dict: *mut PyObject,
+    _key: *const c_char,
+) -> *mut PyObject {
     ptr::null_mut()
 }
 
-unsafe extern "C" fn stub_PyDict_SetItemString(_dict: *mut PyObject, _key: *const c_char, _value: *mut PyObject) -> c_int {
+unsafe extern "C" fn stub_PyDict_SetItemString(
+    _dict: *mut PyObject,
+    _key: *const c_char,
+    _value: *mut PyObject,
+) -> c_int {
     -1
 }
 
@@ -340,7 +346,11 @@ unsafe extern "C" fn stub_PyTuple_GetItem(_tuple: *mut PyObject, _index: isize) 
     ptr::null_mut()
 }
 
-unsafe extern "C" fn stub_PyTuple_SetItem(_tuple: *mut PyObject, _index: isize, _item: *mut PyObject) -> c_int {
+unsafe extern "C" fn stub_PyTuple_SetItem(
+    _tuple: *mut PyObject,
+    _index: isize,
+    _item: *mut PyObject,
+) -> c_int {
     -1
 }
 
@@ -398,17 +408,25 @@ unsafe extern "C" fn impl_Py_REFCNT(obj: *const PyObject) -> isize {
 }
 
 unsafe extern "C" fn impl_Py_TYPE(obj: *const PyObject) -> *mut PyObject {
-    dx_py_ffi::cpython_compat::Py_TYPE(obj as *const dx_py_ffi::cpython_compat::PyObject) as *mut PyObject
+    dx_py_ffi::cpython_compat::Py_TYPE(obj as *const dx_py_ffi::cpython_compat::PyObject)
+        as *mut PyObject
 }
 
-unsafe extern "C" fn impl_PyObject_GetAttrString(obj: *mut PyObject, name: *const c_char) -> *mut PyObject {
+unsafe extern "C" fn impl_PyObject_GetAttrString(
+    obj: *mut PyObject,
+    name: *const c_char,
+) -> *mut PyObject {
     dx_py_ffi::cpython_compat::PyObject_GetAttrString(
         obj as *mut dx_py_ffi::cpython_compat::PyObject,
         name,
     ) as *mut PyObject
 }
 
-unsafe extern "C" fn impl_PyObject_SetAttrString(obj: *mut PyObject, name: *const c_char, value: *mut PyObject) -> c_int {
+unsafe extern "C" fn impl_PyObject_SetAttrString(
+    obj: *mut PyObject,
+    name: *const c_char,
+    value: *mut PyObject,
+) -> c_int {
     dx_py_ffi::cpython_compat::PyObject_SetAttrString(
         obj as *mut dx_py_ffi::cpython_compat::PyObject,
         name,
@@ -423,14 +441,21 @@ unsafe extern "C" fn impl_PyObject_HasAttrString(obj: *mut PyObject, name: *cons
     )
 }
 
-unsafe extern "C" fn impl_PyObject_GetAttr(obj: *mut PyObject, name: *mut PyObject) -> *mut PyObject {
+unsafe extern "C" fn impl_PyObject_GetAttr(
+    obj: *mut PyObject,
+    name: *mut PyObject,
+) -> *mut PyObject {
     dx_py_ffi::cpython_compat::PyObject_GetAttr(
         obj as *mut dx_py_ffi::cpython_compat::PyObject,
         name as *mut dx_py_ffi::cpython_compat::PyObject,
     ) as *mut PyObject
 }
 
-unsafe extern "C" fn impl_PyObject_SetAttr(obj: *mut PyObject, name: *mut PyObject, value: *mut PyObject) -> c_int {
+unsafe extern "C" fn impl_PyObject_SetAttr(
+    obj: *mut PyObject,
+    name: *mut PyObject,
+    value: *mut PyObject,
+) -> c_int {
     dx_py_ffi::cpython_compat::PyObject_SetAttr(
         obj as *mut dx_py_ffi::cpython_compat::PyObject,
         name as *mut dx_py_ffi::cpython_compat::PyObject,
@@ -438,7 +463,11 @@ unsafe extern "C" fn impl_PyObject_SetAttr(obj: *mut PyObject, name: *mut PyObje
     )
 }
 
-unsafe extern "C" fn impl_PyObject_Call(callable: *mut PyObject, args: *mut PyObject, kwargs: *mut PyObject) -> *mut PyObject {
+unsafe extern "C" fn impl_PyObject_Call(
+    callable: *mut PyObject,
+    args: *mut PyObject,
+    kwargs: *mut PyObject,
+) -> *mut PyObject {
     dx_py_ffi::cpython_compat::PyObject_Call(
         callable as *mut dx_py_ffi::cpython_compat::PyObject,
         args as *mut dx_py_ffi::cpython_compat::PyObject,
@@ -447,11 +476,13 @@ unsafe extern "C" fn impl_PyObject_Call(callable: *mut PyObject, args: *mut PyOb
 }
 
 unsafe extern "C" fn impl_PyObject_Repr(obj: *mut PyObject) -> *mut PyObject {
-    dx_py_ffi::cpython_compat::PyObject_Repr(obj as *mut dx_py_ffi::cpython_compat::PyObject) as *mut PyObject
+    dx_py_ffi::cpython_compat::PyObject_Repr(obj as *mut dx_py_ffi::cpython_compat::PyObject)
+        as *mut PyObject
 }
 
 unsafe extern "C" fn impl_PyObject_Str(obj: *mut PyObject) -> *mut PyObject {
-    dx_py_ffi::cpython_compat::PyObject_Str(obj as *mut dx_py_ffi::cpython_compat::PyObject) as *mut PyObject
+    dx_py_ffi::cpython_compat::PyObject_Str(obj as *mut dx_py_ffi::cpython_compat::PyObject)
+        as *mut PyObject
 }
 
 unsafe extern "C" fn impl_PyObject_Hash(obj: *mut PyObject) -> isize {
@@ -462,7 +493,11 @@ unsafe extern "C" fn impl_PyObject_IsTrue(obj: *mut PyObject) -> c_int {
     dx_py_ffi::cpython_compat::PyObject_IsTrue(obj as *mut dx_py_ffi::cpython_compat::PyObject)
 }
 
-unsafe extern "C" fn impl_PyObject_RichCompare(obj1: *mut PyObject, obj2: *mut PyObject, op: c_int) -> *mut PyObject {
+unsafe extern "C" fn impl_PyObject_RichCompare(
+    obj1: *mut PyObject,
+    obj2: *mut PyObject,
+    op: c_int,
+) -> *mut PyObject {
     dx_py_ffi::cpython_compat::PyObject_RichCompare(
         obj1 as *mut dx_py_ffi::cpython_compat::PyObject,
         obj2 as *mut dx_py_ffi::cpython_compat::PyObject,
@@ -471,7 +506,11 @@ unsafe extern "C" fn impl_PyObject_RichCompare(obj1: *mut PyObject, obj2: *mut P
 }
 
 // Buffer protocol wrappers
-unsafe extern "C" fn impl_PyObject_GetBuffer(obj: *mut PyObject, view: *mut c_void, flags: c_int) -> c_int {
+unsafe extern "C" fn impl_PyObject_GetBuffer(
+    obj: *mut PyObject,
+    view: *mut c_void,
+    flags: c_int,
+) -> c_int {
     dx_py_ffi::cpython_compat::PyObject_GetBuffer(
         obj as *mut dx_py_ffi::cpython_compat::PyObject,
         view as *mut dx_py_ffi::cpython_compat::Py_buffer,
@@ -525,14 +564,14 @@ impl CApiTable {
             Py_DecRef: impl_Py_DecRef,
             Py_REFCNT: impl_Py_REFCNT,
             Py_TYPE: impl_Py_TYPE,
-            
+
             // Attribute access (implemented)
             PyObject_GetAttrString: impl_PyObject_GetAttrString,
             PyObject_SetAttrString: impl_PyObject_SetAttrString,
             PyObject_HasAttrString: impl_PyObject_HasAttrString,
             PyObject_GetAttr: impl_PyObject_GetAttr,
             PyObject_SetAttr: impl_PyObject_SetAttr,
-            
+
             // Object operations (implemented)
             PyObject_Call: impl_PyObject_Call,
             PyObject_Repr: impl_PyObject_Repr,
@@ -540,13 +579,13 @@ impl CApiTable {
             PyObject_Hash: impl_PyObject_Hash,
             PyObject_IsTrue: impl_PyObject_IsTrue,
             PyObject_RichCompare: impl_PyObject_RichCompare,
-            
+
             // Buffer protocol (implemented)
             PyObject_GetBuffer: impl_PyObject_GetBuffer,
             PyBuffer_Release: impl_PyBuffer_Release,
             PyObject_CheckBuffer: impl_PyObject_CheckBuffer,
             PyBuffer_IsContiguous: impl_PyBuffer_IsContiguous,
-            
+
             // GIL functions (implemented)
             PyGILState_Ensure: impl_PyGILState_Ensure,
             PyGILState_Release: impl_PyGILState_Release,
@@ -559,14 +598,14 @@ impl CApiTable {
             PyFloat_AsDouble: stub_PyFloat_AsDouble,
             PyUnicode_FromString: stub_PyUnicode_FromString,
             PyUnicode_AsUTF8: stub_PyUnicode_AsUTF8,
-            
+
             // List functions (stubs)
             PyList_New: stub_PyList_New,
             PyList_Size: stub_PyList_Size,
             PyList_GetItem: stub_PyList_GetItem,
             PyList_SetItem: stub_PyList_SetItem,
             PyList_Append: stub_PyList_Append,
-            
+
             // Dict functions (stubs)
             PyDict_New: stub_PyDict_New,
             PyDict_Size: stub_PyDict_Size,
@@ -574,49 +613,83 @@ impl CApiTable {
             PyDict_SetItem: stub_PyDict_SetItem,
             PyDict_GetItemString: stub_PyDict_GetItemString,
             PyDict_SetItemString: stub_PyDict_SetItemString,
-            
+
             // Tuple functions (stubs)
             PyTuple_New: stub_PyTuple_New,
             PyTuple_Size: stub_PyTuple_Size,
             PyTuple_GetItem: stub_PyTuple_GetItem,
             PyTuple_SetItem: stub_PyTuple_SetItem,
-            
+
             // Error handling (stubs)
             PyErr_SetString: stub_PyErr_SetString,
             PyErr_Occurred: stub_PyErr_Occurred,
             PyErr_Clear: stub_PyErr_Clear,
-            
+
             // Memory allocation (stubs)
             PyMem_Malloc: stub_PyMem_Malloc,
             PyMem_Free: stub_PyMem_Free,
             PyMem_Realloc: stub_PyMem_Realloc,
         }
     }
-    
+
     /// Get a list of implemented functions
     pub fn implemented_functions() -> Vec<&'static str> {
         vec![
-            "Py_IncRef", "Py_DecRef", "Py_REFCNT", "Py_TYPE",
-            "PyObject_GetAttrString", "PyObject_SetAttrString", "PyObject_HasAttrString",
-            "PyObject_GetAttr", "PyObject_SetAttr",
-            "PyObject_Call", "PyObject_Repr", "PyObject_Str", "PyObject_Hash",
-            "PyObject_IsTrue", "PyObject_RichCompare",
-            "PyObject_GetBuffer", "PyBuffer_Release", "PyObject_CheckBuffer", "PyBuffer_IsContiguous",
-            "PyGILState_Ensure", "PyGILState_Release", "PyGILState_Check",
+            "Py_IncRef",
+            "Py_DecRef",
+            "Py_REFCNT",
+            "Py_TYPE",
+            "PyObject_GetAttrString",
+            "PyObject_SetAttrString",
+            "PyObject_HasAttrString",
+            "PyObject_GetAttr",
+            "PyObject_SetAttr",
+            "PyObject_Call",
+            "PyObject_Repr",
+            "PyObject_Str",
+            "PyObject_Hash",
+            "PyObject_IsTrue",
+            "PyObject_RichCompare",
+            "PyObject_GetBuffer",
+            "PyBuffer_Release",
+            "PyObject_CheckBuffer",
+            "PyBuffer_IsContiguous",
+            "PyGILState_Ensure",
+            "PyGILState_Release",
+            "PyGILState_Check",
         ]
     }
-    
+
     /// Get a list of stub (unimplemented) functions
     pub fn stub_functions() -> Vec<&'static str> {
         vec![
-            "PyLong_FromLong", "PyLong_AsLong", "PyFloat_FromDouble", "PyFloat_AsDouble",
-            "PyUnicode_FromString", "PyUnicode_AsUTF8",
-            "PyList_New", "PyList_Size", "PyList_GetItem", "PyList_SetItem", "PyList_Append",
-            "PyDict_New", "PyDict_Size", "PyDict_GetItem", "PyDict_SetItem",
-            "PyDict_GetItemString", "PyDict_SetItemString",
-            "PyTuple_New", "PyTuple_Size", "PyTuple_GetItem", "PyTuple_SetItem",
-            "PyErr_SetString", "PyErr_Occurred", "PyErr_Clear",
-            "PyMem_Malloc", "PyMem_Free", "PyMem_Realloc",
+            "PyLong_FromLong",
+            "PyLong_AsLong",
+            "PyFloat_FromDouble",
+            "PyFloat_AsDouble",
+            "PyUnicode_FromString",
+            "PyUnicode_AsUTF8",
+            "PyList_New",
+            "PyList_Size",
+            "PyList_GetItem",
+            "PyList_SetItem",
+            "PyList_Append",
+            "PyDict_New",
+            "PyDict_Size",
+            "PyDict_GetItem",
+            "PyDict_SetItem",
+            "PyDict_GetItemString",
+            "PyDict_SetItemString",
+            "PyTuple_New",
+            "PyTuple_Size",
+            "PyTuple_GetItem",
+            "PyTuple_SetItem",
+            "PyErr_SetString",
+            "PyErr_Occurred",
+            "PyErr_Clear",
+            "PyMem_Malloc",
+            "PyMem_Free",
+            "PyMem_Realloc",
         ]
     }
 }
@@ -663,23 +736,23 @@ mod tests {
     #[test]
     fn test_api_usage_tracker() {
         let tracker = ApiUsageTracker::new();
-        
+
         tracker.record_call("Py_IncRef", "numpy");
         tracker.record_call("Py_DecRef", "numpy");
         tracker.record_call("Py_IncRef", "pandas");
-        
+
         assert_eq!(tracker.total_calls(), 3);
     }
 
     #[test]
     fn test_unsupported_tracking() {
         let tracker = ApiUsageTracker::new();
-        
+
         tracker.record_unsupported("PyLong_FromLong", "test_ext");
         tracker.record_unsupported("PyList_New", "test_ext");
-        
+
         assert!(tracker.has_unsupported_calls());
-        
+
         let unsupported = tracker.get_unsupported_for_extension("test_ext");
         assert!(unsupported.contains(&"PyLong_FromLong".to_string()));
         assert!(unsupported.contains(&"PyList_New".to_string()));

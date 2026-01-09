@@ -1,6 +1,6 @@
 //! Password hashing compatible with Django's password hashers
+use sha2::{Digest, Sha256};
 use thiserror::Error;
-use sha2::{Sha256, Digest};
 
 #[derive(Debug, Error)]
 pub enum PasswordError {
@@ -38,8 +38,12 @@ impl Default for PasswordHasher {
 }
 
 impl PasswordHasher {
-    pub fn new() -> Self { Self::default() }
-    pub fn bcrypt() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn bcrypt() -> Self {
+        Self::default()
+    }
 
     pub fn hash(&self, password: &str) -> Result<String, PasswordError> {
         let mut hasher = Sha256::new();
@@ -51,12 +55,12 @@ impl PasswordHasher {
     }
 
     pub fn verify(&self, password: &str, hash: &str) -> Result<bool, PasswordError> {
-        let bcrypt_hash = hash.strip_prefix("bcrypt_sha256$")
+        let bcrypt_hash = hash
+            .strip_prefix("bcrypt_sha256$")
             .ok_or_else(|| PasswordError::InvalidFormat("Invalid".into()))?;
         let mut hasher = Sha256::new();
         hasher.update(password.as_bytes());
         let prehash = format!("{:x}", hasher.finalize());
-        bcrypt::verify(&prehash, bcrypt_hash)
-            .map_err(|e| PasswordError::HashError(e.to_string()))
+        bcrypt::verify(&prehash, bcrypt_hash).map_err(|e| PasswordError::HashError(e.to_string()))
     }
 }

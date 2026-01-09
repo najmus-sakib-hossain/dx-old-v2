@@ -4,6 +4,8 @@
 //! type feedback to generate specialized code without type checks for
 //! monomorphic sites.
 
+#![allow(clippy::fn_to_numeric_cast)]
+
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, MemFlags, UserFuncName, Value};
 use cranelift_codegen::settings::{self, Configurable};
@@ -849,11 +851,16 @@ impl OptimizingCompiler {
 
     /// Emit string comparison via runtime helper
     /// Calls rt_string_compare and converts result to boolean based on comparison type
-    fn emit_string_compare(builder: &mut FunctionBuilder, a: Value, b: Value, int_cc: IntCC) -> Value {
+    fn emit_string_compare(
+        builder: &mut FunctionBuilder,
+        a: Value,
+        b: Value,
+        int_cc: IntCC,
+    ) -> Value {
         // Call rt_string_compare runtime helper
         // Returns -1 if a < b, 0 if a == b, 1 if a > b
         let helper_addr = builder.ins().iconst(types::I64, rt_string_compare as i64);
-        
+
         // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> i64
         let sig = cranelift_codegen::ir::Signature {
             params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -861,11 +868,11 @@ impl OptimizingCompiler {
             call_conv: cranelift_codegen::isa::CallConv::SystemV,
         };
         let sig_ref = builder.import_signature(sig);
-        
+
         // Call the runtime helper
         let call = builder.ins().call_indirect(sig_ref, helper_addr, &[a, b]);
         let cmp_result = builder.inst_results(call)[0];
-        
+
         // Convert comparison result to boolean based on the comparison type
         let zero = builder.ins().iconst(types::I64, 0);
         let cmp = builder.ins().icmp(int_cc, cmp_result, zero);
@@ -917,7 +924,7 @@ impl OptimizingCompiler {
     fn emit_string_concat(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         // Call rt_string_concat runtime helper for string concatenation
         let helper_addr = builder.ins().iconst(types::I64, rt_string_concat as i64);
-        
+
         // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> PyObjectPtr
         let sig = cranelift_codegen::ir::Signature {
             params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -925,7 +932,7 @@ impl OptimizingCompiler {
             call_conv: cranelift_codegen::isa::CallConv::SystemV,
         };
         let sig_ref = builder.import_signature(sig);
-        
+
         // Call the runtime helper
         let call = builder.ins().call_indirect(sig_ref, helper_addr, &[a, b]);
         builder.inst_results(call)[0]
@@ -1016,7 +1023,7 @@ impl OptimizingCompiler {
     fn emit_string_repeat(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         // Call rt_string_repeat runtime helper for string repetition
         let helper_addr = builder.ins().iconst(types::I64, rt_string_repeat as i64);
-        
+
         // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> PyObjectPtr
         let sig = cranelift_codegen::ir::Signature {
             params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -1024,7 +1031,7 @@ impl OptimizingCompiler {
             call_conv: cranelift_codegen::isa::CallConv::SystemV,
         };
         let sig_ref = builder.import_signature(sig);
-        
+
         // Call the runtime helper (string, count)
         let call = builder.ins().call_indirect(sig_ref, helper_addr, &[a, b]);
         builder.inst_results(call)[0]
@@ -1167,10 +1174,10 @@ impl OptimizingCompiler {
             // Check if the exponent might be a small constant
             // For now, we'll use the runtime helper for all cases
             // but the structure is here for future constant folding
-            
+
             // Call rt_power runtime helper
             let helper_addr = builder.ins().iconst(types::I64, rt_power as i64);
-            
+
             // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> PyObjectPtr
             let sig = cranelift_codegen::ir::Signature {
                 params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -1178,12 +1185,12 @@ impl OptimizingCompiler {
                 call_conv: cranelift_codegen::isa::CallConv::SystemV,
             };
             let sig_ref = builder.import_signature(sig);
-            
+
             // Call the runtime helper
             let call = builder.ins().call_indirect(sig_ref, helper_addr, &[base, exp]);
             let result = builder.inst_results(call)[0];
             state.push(result);
-            
+
             // Reference code to avoid unused warning
             let _ = code;
         }

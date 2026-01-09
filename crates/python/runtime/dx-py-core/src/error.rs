@@ -278,7 +278,6 @@ pub enum RuntimeError {
 /// Result type for runtime operations
 pub type RuntimeResult<T> = Result<T, RuntimeError>;
 
-
 impl RuntimeError {
     /// Create a type error
     pub fn type_error(expected: impl Into<String>, actual: impl Into<String>) -> Self {
@@ -402,7 +401,8 @@ impl RuntimeError {
         for similar in similar_modules {
             ctx.suggestions.push(format!("Did you mean '{}'?", similar));
         }
-        ctx.notes.push("Make sure the module is installed and in your PYTHONPATH".to_string());
+        ctx.notes
+            .push("Make sure the module is installed and in your PYTHONPATH".to_string());
 
         Self::WithContext {
             error: Box::new(Self::ImportError {
@@ -617,8 +617,7 @@ mod tests {
 
     #[test]
     fn test_error_with_context() {
-        let err = RuntimeError::name_error("undefined_var")
-            .with_location("test.py", 42);
+        let err = RuntimeError::name_error("undefined_var").with_location("test.py", 42);
 
         let msg = err.to_string();
         assert!(msg.contains("undefined_var"));
@@ -656,10 +655,7 @@ mod tests {
 
     #[test]
     fn test_import_error_with_suggestions() {
-        let err = RuntimeError::import_error_with_suggestions(
-            "numpyy",
-            vec!["numpy".to_string()],
-        );
+        let err = RuntimeError::import_error_with_suggestions("numpyy", vec!["numpy".to_string()]);
 
         let msg = err.to_string();
         assert!(msg.contains("numpyy"));
@@ -669,9 +665,8 @@ mod tests {
 
     #[test]
     fn test_inner_error() {
-        let err = RuntimeError::name_error("test")
-            .with_location("file.py", 10);
-        
+        let err = RuntimeError::name_error("test").with_location("file.py", 10);
+
         assert!(matches!(err.inner(), RuntimeError::NameError { .. }));
     }
 }

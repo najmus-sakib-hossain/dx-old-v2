@@ -255,7 +255,7 @@ impl BoundMethod {
     /// For instance methods, prepends the instance to the args.
     /// For class methods, prepends the class to the args.
     /// For static methods, passes args unchanged.
-    /// 
+    ///
     /// Returns the full argument list to be passed to the underlying function.
     pub fn prepare_call_args(&self, args: Vec<PyValue>) -> Vec<PyValue> {
         match self {

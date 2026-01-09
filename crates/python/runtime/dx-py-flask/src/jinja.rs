@@ -13,16 +13,16 @@ use thiserror::Error;
 pub enum JinjaError {
     #[error("Template syntax error: {0}")]
     SyntaxError(String),
-    
+
     #[error("Template not found: {0}")]
     NotFound(String),
-    
+
     #[error("Undefined variable: {0}")]
     UndefinedVariable(String),
-    
+
     #[error("Filter not found: {0}")]
     FilterNotFound(String),
-    
+
     #[error("Render error: {0}")]
     RenderError(String),
 }
@@ -67,9 +67,8 @@ impl JinjaValue {
                 format!("[{}]", items.join(", "))
             }
             JinjaValue::Dict(d) => {
-                let items: Vec<String> = d.iter()
-                    .map(|(k, v)| format!("{}: {}", k, v.to_output()))
-                    .collect();
+                let items: Vec<String> =
+                    d.iter().map(|(k, v)| format!("{}: {}", k, v.to_output())).collect();
                 format!("{{{}}}", items.join(", "))
             }
         }
@@ -236,8 +235,12 @@ impl JinjaTemplate {
         let name = name.into();
         let source = source.into();
         let nodes = Self::parse_nodes(&source)?;
-        
-        Ok(Self { name, source, nodes })
+
+        Ok(Self {
+            name,
+            source,
+            nodes,
+        })
     }
 
     /// Parse template source into nodes
@@ -245,17 +248,17 @@ impl JinjaTemplate {
         let mut nodes = Vec::new();
         let mut pos = 0;
         let chars: Vec<char> = source.chars().collect();
-        
+
         while pos < chars.len() {
             // Look for template tags
             if pos + 1 < chars.len() {
-                let two_chars: String = chars[pos..pos+2].iter().collect();
-                
+                let two_chars: String = chars[pos..pos + 2].iter().collect();
+
                 match two_chars.as_str() {
                     "{{" => {
                         // Variable output
                         if let Some(end) = Self::find_closing(&chars, pos + 2, "}}") {
-                            let expr: String = chars[pos+2..end].iter().collect();
+                            let expr: String = chars[pos + 2..end].iter().collect();
                             nodes.push(TemplateNode::Output(expr.trim().to_string()));
                             pos = end + 2;
                             continue;
@@ -264,12 +267,12 @@ impl JinjaTemplate {
                     "{%" => {
                         // Control tag
                         if let Some(end) = Self::find_closing(&chars, pos + 2, "%}") {
-                            let tag: String = chars[pos+2..end].iter().collect();
+                            let tag: String = chars[pos + 2..end].iter().collect();
                             let tag = tag.trim();
-                            
+
                             if tag.starts_with("if ") {
                                 let condition = tag.strip_prefix("if ").unwrap().trim().to_string();
-                                let (then_nodes, else_nodes, new_pos) = 
+                                let (then_nodes, else_nodes, new_pos) =
                                     Self::parse_if_block(&chars, end + 2)?;
                                 nodes.push(TemplateNode::If {
                                     condition,
@@ -279,8 +282,8 @@ impl JinjaTemplate {
                                 pos = new_pos;
                                 continue;
                             } else if tag.starts_with("for ") {
-                                let parts: Vec<&str> = tag.strip_prefix("for ").unwrap()
-                                    .split(" in ").collect();
+                                let parts: Vec<&str> =
+                                    tag.strip_prefix("for ").unwrap().split(" in ").collect();
                                 if parts.len() == 2 {
                                     let var_name = parts[0].trim().to_string();
                                     let iterable = parts[1].trim().to_string();
@@ -294,7 +297,8 @@ impl JinjaTemplate {
                                     continue;
                                 }
                             } else if tag.starts_with("block ") {
-                                let block_name = tag.strip_prefix("block ").unwrap().trim().to_string();
+                                let block_name =
+                                    tag.strip_prefix("block ").unwrap().trim().to_string();
                                 let (content, new_pos) = Self::parse_block(&chars, end + 2)?;
                                 nodes.push(TemplateNode::Block {
                                     name: block_name,
@@ -303,7 +307,7 @@ impl JinjaTemplate {
                                 pos = new_pos;
                                 continue;
                             }
-                            
+
                             pos = end + 2;
                             continue;
                         }
@@ -318,12 +322,12 @@ impl JinjaTemplate {
                     _ => {}
                 }
             }
-            
+
             // Regular text
             let mut text = String::new();
             while pos < chars.len() {
                 if pos + 1 < chars.len() {
-                    let two: String = chars[pos..pos+2].iter().collect();
+                    let two: String = chars[pos..pos + 2].iter().collect();
                     if two == "{{" || two == "{%" || two == "{#" {
                         break;
                     }
@@ -335,32 +339,36 @@ impl JinjaTemplate {
                 nodes.push(TemplateNode::Text(text));
             }
         }
-        
+
         Ok(nodes)
     }
 
     /// Find closing tag
     fn find_closing(chars: &[char], start: usize, closing: &str) -> Option<usize> {
         let closing_chars: Vec<char> = closing.chars().collect();
-        (start..chars.len() - closing_chars.len() + 1).find(|&i| chars[i..i + closing_chars.len()] == closing_chars[..])
+        (start..chars.len() - closing_chars.len() + 1)
+            .find(|&i| chars[i..i + closing_chars.len()] == closing_chars[..])
     }
 
     /// Parse if block - collects content until {% endif %}
-    fn parse_if_block(chars: &[char], start: usize) -> Result<(Vec<TemplateNode>, Vec<TemplateNode>, usize), JinjaError> {
+    fn parse_if_block(
+        chars: &[char],
+        start: usize,
+    ) -> Result<(Vec<TemplateNode>, Vec<TemplateNode>, usize), JinjaError> {
         let mut then_nodes = Vec::new();
         let mut else_nodes = Vec::new();
         let mut pos = start;
         let mut in_else = false;
-        
+
         while pos < chars.len() {
             // Check for control tags
             if pos + 1 < chars.len() {
-                let two: String = chars[pos..pos+2].iter().collect();
+                let two: String = chars[pos..pos + 2].iter().collect();
                 if two == "{%" {
                     if let Some(end) = Self::find_closing(chars, pos + 2, "%}") {
-                        let tag: String = chars[pos+2..end].iter().collect();
+                        let tag: String = chars[pos + 2..end].iter().collect();
                         let tag = tag.trim();
-                        
+
                         if tag == "endif" {
                             return Ok((then_nodes, else_nodes, end + 2));
                         } else if tag == "else" {
@@ -372,7 +380,7 @@ impl JinjaTemplate {
                 } else if two == "{{" {
                     // Variable output
                     if let Some(end) = Self::find_closing(chars, pos + 2, "}}") {
-                        let expr: String = chars[pos+2..end].iter().collect();
+                        let expr: String = chars[pos + 2..end].iter().collect();
                         let node = TemplateNode::Output(expr.trim().to_string());
                         if in_else {
                             else_nodes.push(node);
@@ -384,12 +392,12 @@ impl JinjaTemplate {
                     }
                 }
             }
-            
+
             // Collect text until next tag
             let mut text = String::new();
             while pos < chars.len() {
                 if pos + 1 < chars.len() {
-                    let two: String = chars[pos..pos+2].iter().collect();
+                    let two: String = chars[pos..pos + 2].iter().collect();
                     if two == "{{" || two == "{%" {
                         break;
                     }
@@ -406,33 +414,36 @@ impl JinjaTemplate {
                 }
             }
         }
-        
+
         Ok((then_nodes, else_nodes, pos))
     }
 
     /// Parse for block
-    fn parse_for_block(chars: &[char], start: usize) -> Result<(Vec<TemplateNode>, usize), JinjaError> {
+    fn parse_for_block(
+        chars: &[char],
+        start: usize,
+    ) -> Result<(Vec<TemplateNode>, usize), JinjaError> {
         let mut body = Vec::new();
         let mut pos = start;
-        
+
         while pos < chars.len() {
             if pos + 1 < chars.len() {
-                let two: String = chars[pos..pos+2].iter().collect();
+                let two: String = chars[pos..pos + 2].iter().collect();
                 if two == "{%" {
                     if let Some(end) = Self::find_closing(chars, pos + 2, "%}") {
-                        let tag: String = chars[pos+2..end].iter().collect();
+                        let tag: String = chars[pos + 2..end].iter().collect();
                         if tag.trim() == "endfor" {
                             return Ok((body, end + 2));
                         }
                     }
                 }
             }
-            
+
             // Collect text until next tag
             let mut text = String::new();
             while pos < chars.len() {
                 if pos + 1 < chars.len() {
-                    let two: String = chars[pos..pos+2].iter().collect();
+                    let two: String = chars[pos..pos + 2].iter().collect();
                     if two == "{{" || two == "{%" {
                         break;
                     }
@@ -443,20 +454,20 @@ impl JinjaTemplate {
             if !text.is_empty() {
                 body.push(TemplateNode::Text(text));
             }
-            
+
             // Handle variable output
             if pos + 1 < chars.len() {
-                let two: String = chars[pos..pos+2].iter().collect();
+                let two: String = chars[pos..pos + 2].iter().collect();
                 if two == "{{" {
                     if let Some(end) = Self::find_closing(chars, pos + 2, "}}") {
-                        let expr: String = chars[pos+2..end].iter().collect();
+                        let expr: String = chars[pos + 2..end].iter().collect();
                         body.push(TemplateNode::Output(expr.trim().to_string()));
                         pos = end + 2;
                     }
                 }
             }
         }
-        
+
         Ok((body, pos))
     }
 
@@ -464,24 +475,24 @@ impl JinjaTemplate {
     fn parse_block(chars: &[char], start: usize) -> Result<(Vec<TemplateNode>, usize), JinjaError> {
         let mut content = Vec::new();
         let mut pos = start;
-        
+
         while pos < chars.len() {
             if pos + 1 < chars.len() {
-                let two: String = chars[pos..pos+2].iter().collect();
+                let two: String = chars[pos..pos + 2].iter().collect();
                 if two == "{%" {
                     if let Some(end) = Self::find_closing(chars, pos + 2, "%}") {
-                        let tag: String = chars[pos+2..end].iter().collect();
+                        let tag: String = chars[pos + 2..end].iter().collect();
                         if tag.trim() == "endblock" || tag.trim().starts_with("endblock ") {
                             return Ok((content, end + 2));
                         }
                     }
                 }
             }
-            
+
             let mut text = String::new();
             while pos < chars.len() {
                 if pos + 1 < chars.len() {
-                    let two: String = chars[pos..pos+2].iter().collect();
+                    let two: String = chars[pos..pos + 2].iter().collect();
                     if two == "{{" || two == "{%" {
                         break;
                     }
@@ -493,7 +504,7 @@ impl JinjaTemplate {
                 content.push(TemplateNode::Text(text));
             }
         }
-        
+
         Ok((content, pos))
     }
 
@@ -503,9 +514,13 @@ impl JinjaTemplate {
     }
 
     /// Render a list of nodes
-    fn render_nodes(&self, nodes: &[TemplateNode], context: &JinjaContext) -> Result<String, JinjaError> {
+    fn render_nodes(
+        &self,
+        nodes: &[TemplateNode],
+        context: &JinjaContext,
+    ) -> Result<String, JinjaError> {
         let mut output = String::new();
-        
+
         for node in nodes {
             match node {
                 TemplateNode::Text(text) => {
@@ -515,7 +530,11 @@ impl JinjaTemplate {
                     let value = self.evaluate_expr(expr, context)?;
                     output.push_str(&Self::escape_html(&value.to_output()));
                 }
-                TemplateNode::If { condition, then_nodes, else_nodes } => {
+                TemplateNode::If {
+                    condition,
+                    then_nodes,
+                    else_nodes,
+                } => {
                     let value = self.evaluate_expr(condition, context)?;
                     if value.is_truthy() {
                         output.push_str(&self.render_nodes(then_nodes, context)?);
@@ -523,7 +542,11 @@ impl JinjaTemplate {
                         output.push_str(&self.render_nodes(else_nodes, context)?);
                     }
                 }
-                TemplateNode::For { var_name, iterable, body } => {
+                TemplateNode::For {
+                    var_name,
+                    iterable,
+                    body,
+                } => {
                     let items = self.evaluate_expr(iterable, context)?;
                     if let JinjaValue::List(list) = items {
                         for item in list {
@@ -538,14 +561,14 @@ impl JinjaTemplate {
                 }
             }
         }
-        
+
         Ok(output)
     }
 
     /// Evaluate an expression
     fn evaluate_expr(&self, expr: &str, context: &JinjaContext) -> Result<JinjaValue, JinjaError> {
         let expr = expr.trim();
-        
+
         // Check for filter: expr|filter
         if let Some(pipe_pos) = expr.find('|') {
             let base_expr = &expr[..pipe_pos].trim();
@@ -553,7 +576,7 @@ impl JinjaTemplate {
             let value = self.evaluate_expr(base_expr, context)?;
             return self.apply_filter(&value, filter);
         }
-        
+
         // Check for attribute access: obj.attr
         if expr.contains('.') {
             let parts: Vec<&str> = expr.splitn(2, '.').collect();
@@ -563,13 +586,14 @@ impl JinjaTemplate {
             }
             return Err(JinjaError::UndefinedVariable(expr.to_string()));
         }
-        
+
         // String literal
-        if (expr.starts_with('"') && expr.ends_with('"')) ||
-           (expr.starts_with('\'') && expr.ends_with('\'')) {
-            return Ok(JinjaValue::String(expr[1..expr.len()-1].to_string()));
+        if (expr.starts_with('"') && expr.ends_with('"'))
+            || (expr.starts_with('\'') && expr.ends_with('\''))
+        {
+            return Ok(JinjaValue::String(expr[1..expr.len() - 1].to_string()));
         }
-        
+
         // Number literal
         if let Ok(i) = expr.parse::<i64>() {
             return Ok(JinjaValue::Int(i));
@@ -577,7 +601,7 @@ impl JinjaTemplate {
         if let Ok(f) = expr.parse::<f64>() {
             return Ok(JinjaValue::Float(f));
         }
-        
+
         // Boolean literal
         if expr == "true" || expr == "True" {
             return Ok(JinjaValue::Bool(true));
@@ -585,9 +609,10 @@ impl JinjaTemplate {
         if expr == "false" || expr == "False" {
             return Ok(JinjaValue::Bool(false));
         }
-        
+
         // Variable lookup
-        context.get(expr)
+        context
+            .get(expr)
             .cloned()
             .ok_or_else(|| JinjaError::UndefinedVariable(expr.to_string()))
     }
@@ -595,15 +620,12 @@ impl JinjaTemplate {
     /// Apply a filter to a value
     fn apply_filter(&self, value: &JinjaValue, filter: &str) -> Result<JinjaValue, JinjaError> {
         match filter {
-            "upper" => {
-                Ok(JinjaValue::String(value.to_output().to_uppercase()))
-            }
-            "lower" => {
-                Ok(JinjaValue::String(value.to_output().to_lowercase()))
-            }
+            "upper" => Ok(JinjaValue::String(value.to_output().to_uppercase())),
+            "lower" => Ok(JinjaValue::String(value.to_output().to_lowercase())),
             "title" => {
                 let s = value.to_output();
-                let titled: String = s.split_whitespace()
+                let titled: String = s
+                    .split_whitespace()
                     .map(|word| {
                         let mut chars = word.chars();
                         match chars.next() {
@@ -669,7 +691,11 @@ impl JinjaEngine {
     }
 
     /// Add a template
-    pub fn add_template(&mut self, name: impl Into<String>, source: impl Into<String>) -> Result<(), JinjaError> {
+    pub fn add_template(
+        &mut self,
+        name: impl Into<String>,
+        source: impl Into<String>,
+    ) -> Result<(), JinjaError> {
         let name = name.into();
         let template = JinjaTemplate::parse(&name, source)?;
         self.templates.insert(name, template);
@@ -683,13 +709,17 @@ impl JinjaEngine {
 
     /// Render a template by name
     pub fn render(&self, name: &str, context: &JinjaContext) -> Result<String, JinjaError> {
-        let template = self.templates.get(name)
-            .ok_or_else(|| JinjaError::NotFound(name.to_string()))?;
+        let template =
+            self.templates.get(name).ok_or_else(|| JinjaError::NotFound(name.to_string()))?;
         template.render(context)
     }
 
     /// Render a template string directly
-    pub fn render_string(&self, source: &str, context: &JinjaContext) -> Result<String, JinjaError> {
+    pub fn render_string(
+        &self,
+        source: &str,
+        context: &JinjaContext,
+    ) -> Result<String, JinjaError> {
         let template = JinjaTemplate::parse("_inline_", source)?;
         template.render(context)
     }
@@ -717,24 +747,28 @@ mod tests {
     #[test]
     fn test_if_statement() {
         let template = JinjaTemplate::parse("test", "{% if show %}Visible{% endif %}").unwrap();
-        
+
         let mut ctx = JinjaContext::new();
         ctx.set("show", true);
         assert_eq!(template.render(&ctx).unwrap(), "Visible");
-        
+
         ctx.set("show", false);
         assert_eq!(template.render(&ctx).unwrap(), "");
     }
 
     #[test]
     fn test_for_loop() {
-        let template = JinjaTemplate::parse("test", "{% for item in items %}{{ item }}{% endfor %}").unwrap();
+        let template =
+            JinjaTemplate::parse("test", "{% for item in items %}{{ item }}{% endfor %}").unwrap();
         let mut ctx = JinjaContext::new();
-        ctx.set("items", vec![
-            JinjaValue::String("a".to_string()),
-            JinjaValue::String("b".to_string()),
-            JinjaValue::String("c".to_string()),
-        ]);
+        ctx.set(
+            "items",
+            vec![
+                JinjaValue::String("a".to_string()),
+                JinjaValue::String("b".to_string()),
+                JinjaValue::String("c".to_string()),
+            ],
+        );
         let result = template.render(&ctx).unwrap();
         assert_eq!(result, "abc");
     }
@@ -761,10 +795,10 @@ mod tests {
     fn test_engine() {
         let mut engine = JinjaEngine::new();
         engine.add_template("hello", "Hello, {{ name }}!").unwrap();
-        
+
         let mut ctx = JinjaContext::new();
         ctx.set("name", "World");
-        
+
         let result = engine.render("hello", &ctx).unwrap();
         assert_eq!(result, "Hello, World!");
     }

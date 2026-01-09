@@ -3,7 +3,9 @@
 //! This crate manages a pool of pre-warmed Python interpreters
 //! for fast test execution with real Python code execution.
 
-pub use dx_py_core::{AssertionStats, AssertionFailure, DaemonError, TestCase, TestId, TestResult, TestStatus};
+pub use dx_py_core::{
+    AssertionFailure, AssertionStats, DaemonError, TestCase, TestId, TestResult, TestStatus,
+};
 
 use crossbeam::channel::{bounded, Receiver, Sender};
 use std::collections::HashSet;
@@ -528,10 +530,7 @@ impl DaemonPool {
         if restart_count > self.config.max_restart_attempts {
             return Err(DaemonError::WorkerCrash(format!(
                 "Worker {} crashed {} times (max: {}). Last crash reason: {}",
-                worker_id,
-                restart_count,
-                self.config.max_restart_attempts,
-                crash_reason
+                worker_id, restart_count, self.config.max_restart_attempts, crash_reason
             )));
         }
 
@@ -554,18 +553,14 @@ impl DaemonPool {
                 #[cfg(debug_assertions)]
                 eprintln!(
                     "[DAEMON INFO] Worker {} restarted successfully (attempt {}/{})",
-                    worker_id,
-                    restart_count,
-                    self.config.max_restart_attempts
+                    worker_id, restart_count, self.config.max_restart_attempts
                 );
                 Ok(())
             }
-            Err(e) => {
-                Err(DaemonError::WorkerCrash(format!(
-                    "Failed to restart worker {} after crash: {}. Original crash reason: {}",
-                    worker_id, e, crash_reason
-                )))
-            }
+            Err(e) => Err(DaemonError::WorkerCrash(format!(
+                "Failed to restart worker {} after crash: {}. Original crash reason: {}",
+                worker_id, e, crash_reason
+            ))),
         }
     }
 

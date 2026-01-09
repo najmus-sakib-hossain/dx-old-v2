@@ -101,7 +101,7 @@ impl ExtrasResolver {
     /// Parse extras from a dependency string (e.g., "requests[security,socks]")
     pub fn parse_extras(spec: &str) -> Result<(String, Vec<String>)> {
         let spec = spec.trim();
-        
+
         if let Some(bracket_start) = spec.find('[') {
             if let Some(bracket_end) = spec.find(']') {
                 if bracket_end > bracket_start {
@@ -116,7 +116,7 @@ impl ExtrasResolver {
                 }
             }
         }
-        
+
         Ok((normalize_package_name(spec), Vec::new()))
     }
 
@@ -152,7 +152,7 @@ impl ExtrasResolver {
                     return false;
                 }
             }
-            
+
             // Evaluate the full marker expression
             let extras_vec: Vec<String> = active_extras.iter().cloned().collect();
             dx_py_compat::markers::MarkerEvaluator::evaluate(markers, marker_env, &extras_vec)
@@ -170,13 +170,13 @@ impl ExtrasResolver {
     /// - `(extra == 'security')`
     fn extract_extra_from_marker(&self, marker: &str) -> Option<String> {
         let marker = marker.trim();
-        
+
         // Simple pattern matching for common cases
         // Pattern: extra == 'name' or extra == "name"
         if let Some(idx) = marker.find("extra") {
-            let after_extra = &marker[idx + 5..].trim_start();
-            if after_extra.starts_with("==") {
-                let after_eq = after_extra[2..].trim_start();
+            let after_extra = marker[idx + 5..].trim_start();
+            if let Some(after_eq) = after_extra.strip_prefix("==") {
+                let after_eq = after_eq.trim_start();
                 // Extract quoted string
                 if let Some(quote_char) = after_eq.chars().next() {
                     if quote_char == '\'' || quote_char == '"' {
@@ -187,7 +187,7 @@ impl ExtrasResolver {
                 }
             }
         }
-        
+
         None
     }
 
@@ -203,14 +203,14 @@ impl ExtrasResolver {
     ) -> HashSet<String> {
         let package = normalize_package_name(package);
         let mut resolved = HashSet::new();
-        let mut to_process: Vec<String> = requested_extras.iter().cloned().collect();
-        
+        let mut to_process: Vec<String> = requested_extras.to_vec();
+
         while let Some(extra) = to_process.pop() {
             if resolved.contains(&extra) {
                 continue;
             }
             resolved.insert(extra.clone());
-            
+
             // Check if this extra has dependencies that require other extras
             for dep in all_deps {
                 if let Some(ref markers) = dep.markers {
@@ -228,10 +228,10 @@ impl ExtrasResolver {
                 }
             }
         }
-        
+
         // Cache the result
         self.extras_cache.insert(package, resolved.clone());
-        
+
         resolved
     }
 
@@ -241,19 +241,19 @@ impl ExtrasResolver {
     /// in marker expressions.
     pub fn get_available_extras(deps: &[DependencySpec]) -> HashSet<String> {
         let mut extras = HashSet::new();
-        
+
         for dep in deps {
             if let Some(ref markers) = dep.markers {
                 // Look for extra == 'name' patterns
                 let marker = markers.to_lowercase();
                 let mut search_from = 0;
-                
+
                 while let Some(idx) = marker[search_from..].find("extra") {
                     let abs_idx = search_from + idx;
-                    let after_extra = &marker[abs_idx + 5..].trim_start();
-                    
-                    if after_extra.starts_with("==") {
-                        let after_eq = after_extra[2..].trim_start();
+                    let after_extra = marker[abs_idx + 5..].trim_start();
+
+                    if let Some(after_eq) = after_extra.strip_prefix("==") {
+                        let after_eq = after_eq.trim_start();
                         // Extract quoted string
                         if let Some(quote_char) = after_eq.chars().next() {
                             if quote_char == '\'' || quote_char == '"' {
@@ -263,28 +263,25 @@ impl ExtrasResolver {
                             }
                         }
                     }
-                    
+
                     search_from = abs_idx + 5;
                 }
             }
         }
-        
+
         extras
     }
 
     /// Validate that requested extras are available for a package
-    pub fn validate_extras(
-        requested: &[String],
-        available: &HashSet<String>,
-    ) -> Result<()> {
+    pub fn validate_extras(requested: &[String], available: &HashSet<String>) -> Result<()> {
         let mut invalid = Vec::new();
-        
+
         for extra in requested {
             if !available.contains(&extra.to_lowercase()) {
                 invalid.push(extra.clone());
             }
         }
-        
+
         if !invalid.is_empty() {
             return Err(Error::InvalidExtra(format!(
                 "Unknown extras: {}. Available: {}",
@@ -292,7 +289,7 @@ impl ExtrasResolver {
                 available.iter().cloned().collect::<Vec<_>>().join(", ")
             )));
         }
-        
+
         Ok(())
     }
 }
@@ -302,6 +299,9 @@ pub fn normalize_package_name(name: &str) -> String {
     name.to_lowercase().replace(['-', '.'], "_")
 }
 
+/// Parsed dependency result type
+pub type ParsedDependency = (String, Vec<String>, Option<String>, Option<String>);
+
 /// Parse a dependency specification with extras
 ///
 /// Handles formats like:
@@ -309,14 +309,9 @@ pub fn normalize_package_name(name: &str) -> String {
 /// - `requests[security]`
 /// - `requests[security,socks]>=2.0`
 /// - `requests[security]>=2.0; python_version >= '3.8'`
-pub fn parse_dependency_with_extras(spec: &str) -> Result<(String, Vec<String>, Option<String>, Option<String>)> {
+pub fn parse_dependency_with_extras(spec: &str) -> Result<ParsedDependency> {
     let dep_spec = DependencySpec::parse(spec)?;
-    Ok((
-        dep_spec.name,
-        dep_spec.extras,
-        dep_spec.version_constraint,
-        dep_spec.markers,
-    ))
+    Ok((dep_spec.name, dep_spec.extras, dep_spec.version_constraint, dep_spec.markers))
 }
 
 #[cfg(test)]
@@ -363,21 +358,15 @@ mod tests {
     #[test]
     fn test_extract_extra_from_marker() {
         let resolver = ExtrasResolver::new();
-        
+
         assert_eq!(
             resolver.extract_extra_from_marker("extra == 'security'"),
             Some("security".to_string())
         );
-        
-        assert_eq!(
-            resolver.extract_extra_from_marker("extra == \"dev\""),
-            Some("dev".to_string())
-        );
-        
-        assert_eq!(
-            resolver.extract_extra_from_marker("python_version >= '3.8'"),
-            None
-        );
+
+        assert_eq!(resolver.extract_extra_from_marker("extra == \"dev\""), Some("dev".to_string()));
+
+        assert_eq!(resolver.extract_extra_from_marker("python_version >= '3.8'"), None);
     }
 
     #[test]
@@ -408,7 +397,7 @@ mod tests {
                 path: None,
             },
         ];
-        
+
         let available = ExtrasResolver::get_available_extras(&deps);
         assert!(available.contains("security"));
         assert!(available.contains("socks"));
@@ -419,7 +408,7 @@ mod tests {
     fn test_filter_dependencies_by_extras() {
         let resolver = ExtrasResolver::new();
         let marker_env = dx_py_compat::markers::MarkerEnvironment::current();
-        
+
         let deps = vec![
             DependencySpec {
                 name: "urllib3".to_string(),
@@ -438,13 +427,13 @@ mod tests {
                 path: None,
             },
         ];
-        
+
         // Without security extra
         let no_extras: HashSet<String> = HashSet::new();
         let filtered = resolver.filter_dependencies_by_extras(&deps, &no_extras, &marker_env);
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].name, "urllib3");
-        
+
         // With security extra
         let with_security: HashSet<String> = ["security".to_string()].into_iter().collect();
         let filtered = resolver.filter_dependencies_by_extras(&deps, &with_security, &marker_env);
@@ -453,15 +442,17 @@ mod tests {
 
     #[test]
     fn test_validate_extras() {
-        let available: HashSet<String> = ["security", "socks", "dev"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        
+        let available: HashSet<String> =
+            ["security", "socks", "dev"].iter().map(|s| s.to_string()).collect();
+
         // Valid extras
         assert!(ExtrasResolver::validate_extras(&["security".to_string()], &available).is_ok());
-        assert!(ExtrasResolver::validate_extras(&["security".to_string(), "socks".to_string()], &available).is_ok());
-        
+        assert!(ExtrasResolver::validate_extras(
+            &["security".to_string(), "socks".to_string()],
+            &available
+        )
+        .is_ok());
+
         // Invalid extras
         assert!(ExtrasResolver::validate_extras(&["unknown".to_string()], &available).is_err());
     }

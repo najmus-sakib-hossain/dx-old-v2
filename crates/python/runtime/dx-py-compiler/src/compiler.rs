@@ -659,7 +659,7 @@ impl SourceCompiler {
         }
 
         let gen = &generators[depth];
-        
+
         // Compile the iterator expression
         self.compile_expression(&gen.iter)?;
         self.emitter().emit(DpbOpcode::GetIter);
@@ -746,7 +746,7 @@ impl SourceCompiler {
         }
 
         let gen = &generators[depth];
-        
+
         // Compile the iterator expression
         self.compile_expression(&gen.iter)?;
         self.emitter().emit(DpbOpcode::GetIter);
@@ -838,7 +838,7 @@ impl SourceCompiler {
         }
 
         self.emitter().emit_arg(DpbOpcode::Call, 1);
-        
+
         // Note: The element expression compilation is handled by the generator's
         // internal bytecode when the generator is iterated
         let _ = elt;
@@ -1488,35 +1488,35 @@ impl SourceCompiler {
         // 1. Store __exit__ for later use (swap and store)
         // 2. Store or pop enter_result based on 'as' clause
         // 3. Set up exception handling to call __exit__ on exceptions
-        
+
         // Track the temporary local indices for __exit__ methods
         let mut exit_locals: Vec<u16> = Vec::new();
-        
+
         // Create labels for exception handling
         let finally_label = self.emitter().new_label();
         let end_label = self.emitter().new_label();
-        
+
         for (i, item) in items.iter().enumerate() {
             // Compile the context expression (pushes context_manager)
             self.compile_expression(&item.context_expr)?;
-            
+
             // BEFORE_WITH: pops context_manager, pushes [__exit__, enter_result]
             self.emitter().emit_arg(DpbOpcode::BeforeWith, 0);
-            
+
             // Stack is now: [..., __exit__, enter_result]
             // We need to save __exit__ to a local variable
-            
+
             // Allocate a temporary local for __exit__
             let exit_local_name = format!("__exit__{}", i);
             let exit_local = self.emitter().add_local(&exit_local_name);
             exit_locals.push(exit_local);
-            
+
             // Swap to get __exit__ on top: [..., enter_result, __exit__]
             self.emitter().emit(DpbOpcode::Swap);
-            
+
             // Store __exit__ to local: [..., enter_result]
             self.emitter().emit_arg(DpbOpcode::StoreFast, exit_local);
-            
+
             // Now handle enter_result
             if let Some(vars) = &item.optional_vars {
                 // Store enter_result to the target variable
@@ -1544,35 +1544,35 @@ impl SourceCompiler {
         for exit_local in exit_locals.iter().rev() {
             // Load __exit__ from local
             self.emitter().emit_arg(DpbOpcode::LoadFast, *exit_local);
-            
+
             // Push None, None, None for normal exit
             let none_idx = self.emitter().add_constant(Constant::None);
             self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
             self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
             self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
-            
+
             // Call __exit__(None, None, None)
             self.emitter().emit_arg(DpbOpcode::Call, 3);
-            
+
             // Pop the result (we don't care about it for normal exit)
             self.emitter().emit(DpbOpcode::PopTop);
         }
-        
+
         // Jump past the finally block
         self.emitter().emit_jump(DpbOpcode::Jump, end_label);
 
         // Finally block - handles exceptions
         self.emitter().define_label(finally_label);
-        
+
         // The exception info is on the stack when we get here
         // We need to call __exit__ with the exception info and check if it returns True
         // to suppress the exception
-        
+
         // Exit context managers with exception info (in reverse order)
         for exit_local in exit_locals.iter().rev() {
             // Load __exit__ from local
             self.emitter().emit_arg(DpbOpcode::LoadFast, *exit_local);
-            
+
             // For a complete implementation, we would extract exception info from the stack
             // and pass it to __exit__. For now, we pass None, None, None (simplified)
             // A full implementation would use PushExcInfo and WithExceptStart opcodes
@@ -1580,33 +1580,33 @@ impl SourceCompiler {
             self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
             self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
             self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
-            
+
             // Call __exit__(exc_type, exc_value, exc_tb)
             self.emitter().emit_arg(DpbOpcode::Call, 3);
-            
+
             // Check if __exit__ returned True (suppress exception)
             // Create labels for suppression check
             let suppress_label = self.emitter().new_label();
             let continue_label = self.emitter().new_label();
-            
+
             // If __exit__ returned truthy, jump to suppress
             self.emitter().emit_jump(DpbOpcode::JumpIfTrue, suppress_label);
-            
+
             // Not suppressed - pop the result and continue to re-raise
             self.emitter().emit(DpbOpcode::PopTop);
             self.emitter().emit_jump(DpbOpcode::Jump, continue_label);
-            
+
             // Suppressed - pop the result and jump to end (skip re-raise)
             self.emitter().define_label(suppress_label);
             self.emitter().emit(DpbOpcode::PopTop);
             self.emitter().emit_jump(DpbOpcode::Jump, end_label);
-            
+
             self.emitter().define_label(continue_label);
         }
-        
+
         // Re-raise the exception (only reached if not suppressed)
         self.emitter().emit(DpbOpcode::Reraise);
-        
+
         // End label - normal exit continues here
         self.emitter().define_label(end_label);
 

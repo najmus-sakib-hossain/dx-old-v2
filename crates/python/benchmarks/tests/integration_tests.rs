@@ -477,9 +477,10 @@ fn test_benchmark_runner_function() {
     assert_eq!(result.timings.len(), 30, "Should have 30 timing measurements");
     assert!(!result.timed_out, "Should not time out");
 
-    // All timings should be non-negative (may be zero on very fast systems)
+    // All timings should be valid durations (may be zero on very fast systems)
     for timing in &result.timings {
-        assert!(timing.as_nanos() >= 0, "Timing should be non-negative");
+        // Duration is always non-negative by construction, just verify it's a valid duration
+        let _ = timing.as_nanos(); // Ensure timing is accessible
     }
 }
 

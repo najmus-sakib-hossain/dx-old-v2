@@ -79,7 +79,6 @@ impl Default for RuntimeHelpers {
     }
 }
 
-
 // =============================================================================
 // String Operation Helpers
 // =============================================================================
@@ -142,7 +141,6 @@ pub extern "C" fn rt_string_compare(a: PyObjectPtr, b: PyObjectPtr) -> i64 {
     }
 }
 
-
 // =============================================================================
 // Power Operation Helper
 // =============================================================================
@@ -192,7 +190,11 @@ pub extern "C" fn rt_contains_list(container: PyObjectPtr, item: PyObjectPtr) ->
     unsafe {
         let list = &*(container as *const PyList);
         let item_val = PyValue::Int(item as i64);
-        if list.contains(&item_val) { 1 } else { 0 }
+        if list.contains(&item_val) {
+            1
+        } else {
+            0
+        }
     }
 }
 
@@ -205,7 +207,11 @@ pub extern "C" fn rt_contains_dict(container: PyObjectPtr, key: PyObjectPtr) -> 
     unsafe {
         let dict = &*(container as *const PyDict);
         let key_val = PyKey::Int(key as i64);
-        if dict.contains(&key_val) { 1 } else { 0 }
+        if dict.contains(&key_val) {
+            1
+        } else {
+            0
+        }
     }
 }
 
@@ -218,7 +224,11 @@ pub extern "C" fn rt_contains_string(haystack: PyObjectPtr, needle: PyObjectPtr)
     unsafe {
         let str_haystack = &*(haystack as *const PyStr);
         let str_needle = &*(needle as *const PyStr);
-        if str_haystack.contains(str_needle) { 1 } else { 0 }
+        if str_haystack.contains(str_needle) {
+            1
+        } else {
+            0
+        }
     }
 }
 
@@ -231,17 +241,24 @@ pub extern "C" fn rt_contains(container: PyObjectPtr, _item: PyObjectPtr) -> i64
     0 // Default - type dispatch would happen in production
 }
 
-
 // =============================================================================
 // Internal Helper Functions
 // =============================================================================
 
 /// Compute integer power with overflow handling
 pub fn int_power(base: i64, exp: u64) -> (i64, bool) {
-    if exp == 0 { return (1, false); }
-    if base == 0 { return (0, false); }
-    if base == 1 { return (1, false); }
-    if base == -1 { return (if exp % 2 == 0 { 1 } else { -1 }, false); }
+    if exp == 0 {
+        return (1, false);
+    }
+    if base == 0 {
+        return (0, false);
+    }
+    if base == 1 {
+        return (1, false);
+    }
+    if base == -1 {
+        return (if exp.is_multiple_of(2) { 1 } else { -1 }, false);
+    }
 
     let mut result: i64 = 1;
     let mut b = base;
@@ -293,7 +310,6 @@ pub fn string_contains_internal(haystack: &str, needle: &str) -> bool {
     haystack.contains(needle)
 }
 
-
 // =============================================================================
 // Safe Wrapper Functions for Testing
 // =============================================================================
@@ -333,7 +349,6 @@ pub fn safe_dict_contains(dict: &PyDict, key: &PyKey) -> bool {
 pub fn safe_string_contains(haystack: &PyStr, needle: &PyStr) -> bool {
     haystack.contains(needle)
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -461,11 +476,7 @@ mod tests {
 
     #[test]
     fn test_safe_list_contains() {
-        let list = PyList::from_values(vec![
-            PyValue::Int(1),
-            PyValue::Int(2),
-            PyValue::Int(3),
-        ]);
+        let list = PyList::from_values(vec![PyValue::Int(1), PyValue::Int(2), PyValue::Int(3)]);
         assert!(safe_list_contains(&list, &PyValue::Int(2)));
         assert!(!safe_list_contains(&list, &PyValue::Int(5)));
     }
@@ -485,7 +496,7 @@ mod tests {
         let b = PyStr::new(" wörld");
         let result = safe_string_concat(&a, &b);
         assert_eq!(result.as_str(), "héllo wörld");
-        
+
         let emoji = PyStr::new("🎉");
         let repeated = safe_string_repeat(&emoji, 3);
         assert_eq!(repeated.as_str(), "🎉🎉🎉");
@@ -495,7 +506,7 @@ mod tests {
     fn test_empty_string_edge_cases() {
         let empty = PyStr::new("");
         let non_empty = PyStr::new("test");
-        
+
         assert_eq!(safe_string_concat(&empty, &non_empty).as_str(), "test");
         assert_eq!(safe_string_concat(&non_empty, &empty).as_str(), "test");
         assert_eq!(safe_string_concat(&empty, &empty).as_str(), "");

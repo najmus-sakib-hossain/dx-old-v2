@@ -292,9 +292,14 @@ fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::erro
 
             // Convert constants from bytecode format to PyValue
             let constants: Vec<PyValue> = code.constants.iter().map(constant_to_pyvalue).collect();
-            
+
             // Execute the bytecode with the correct number of locals
-            match vm.execute_bytecode_with_locals(code.code, constants, code.names, code.nlocals as usize) {
+            match vm.execute_bytecode_with_locals(
+                code.code,
+                constants,
+                code.names,
+                code.nlocals as usize,
+            ) {
                 Ok(result) => {
                     if !matches!(result, PyValue::None) {
                         println!("{}", format_value(&result));
@@ -329,8 +334,8 @@ fn constant_to_pyvalue(constant: &dx_py_bytecode::Constant) -> PyValue {
             PyValue::Tuple(std::sync::Arc::new(dx_py_core::PyTuple::from_values(values)))
         }
         Constant::FrozenSet(_) => PyValue::None, // FrozenSet not supported yet
-        Constant::Code(_) => PyValue::None, // Code objects not supported yet
-        Constant::Ellipsis => PyValue::None, // Ellipsis not supported yet
+        Constant::Code(_) => PyValue::None,      // Code objects not supported yet
+        Constant::Ellipsis => PyValue::None,     // Ellipsis not supported yet
     }
 }
 
@@ -366,8 +371,13 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
             // Execute the compiled bytecode
             let vm = VirtualMachine::new();
             let constants: Vec<PyValue> = code.constants.iter().map(constant_to_pyvalue).collect();
-            
-            match vm.execute_bytecode_with_locals(code.code, constants, code.names, code.nlocals as usize) {
+
+            match vm.execute_bytecode_with_locals(
+                code.code,
+                constants,
+                code.names,
+                code.nlocals as usize,
+            ) {
                 Ok(result) => {
                     if verbose && !matches!(result, PyValue::None) {
                         println!("Result: {}", format_value(&result));
@@ -528,5 +538,16 @@ fn format_value(value: &PyValue) -> String {
         PyValue::Builtin(b) => format!("<built-in function {}>", b.name),
         PyValue::Function(f) => format!("<function {}>", f.name),
         PyValue::Iterator(_) => "<iterator>".to_string(),
+        PyValue::Set(s) => {
+            let items: Vec<String> = s.to_vec().iter().map(format_value).collect();
+            format!("{{{}}}", items.join(", "))
+        }
+        PyValue::Module(m) => format!("<module '{}'>", m.name),
+        PyValue::Code(c) => format!("<code object {} at {:p}>", c.name, c),
+        PyValue::Cell(c) => format!("<cell: {}>", format_value(&c.get())),
+        PyValue::Super(_) => "<super>".to_string(),
+        PyValue::Property(_) => "<property>".to_string(),
+        PyValue::StaticMethod(_) => "<staticmethod>".to_string(),
+        PyValue::ClassMethod(_) => "<classmethod>".to_string(),
     }
 }

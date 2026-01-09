@@ -12,10 +12,10 @@ use thiserror::Error;
 pub enum WsgiError {
     #[error("Invalid WSGI environ: {0}")]
     InvalidEnviron(String),
-    
+
     #[error("Application error: {0}")]
     ApplicationError(String),
-    
+
     #[error("Response error: {0}")]
     ResponseError(String),
 }
@@ -88,33 +88,34 @@ impl WsgiEnviron {
         let mut environ = Self::new();
         environ.request_method = request.method.as_str().to_string();
         environ.path_info = request.path.clone();
-        
+
         // Build query string
         if !request.query_params.is_empty() {
-            environ.query_string = request.query_params
+            environ.query_string = request
+                .query_params
                 .iter()
                 .map(|(k, v)| format!("{}={}", k, v))
                 .collect::<Vec<_>>()
                 .join("&");
         }
-        
+
         environ.content_type = request.content_type.clone();
         environ.content_length = Some(request.body.len());
         environ.input = request.body.clone();
-        
+
         // Convert headers to HTTP_* format
         for (key, value) in &request.headers {
             let http_key = format!("HTTP_{}", key.to_uppercase().replace('-', "_"));
             environ.http_headers.insert(http_key, value.clone());
         }
-        
+
         environ
     }
 
     /// Convert to a dictionary representation
     pub fn to_dict(&self) -> HashMap<String, String> {
         let mut dict = HashMap::new();
-        
+
         dict.insert("REQUEST_METHOD".to_string(), self.request_method.clone());
         dict.insert("SCRIPT_NAME".to_string(), self.script_name.clone());
         dict.insert("PATH_INFO".to_string(), self.path_info.clone());
@@ -123,18 +124,18 @@ impl WsgiEnviron {
         dict.insert("SERVER_PORT".to_string(), self.server_port.to_string());
         dict.insert("SERVER_PROTOCOL".to_string(), self.server_protocol.clone());
         dict.insert("wsgi.url_scheme".to_string(), self.url_scheme.clone());
-        
+
         if let Some(ref ct) = self.content_type {
             dict.insert("CONTENT_TYPE".to_string(), ct.clone());
         }
         if let Some(cl) = self.content_length {
             dict.insert("CONTENT_LENGTH".to_string(), cl.to_string());
         }
-        
+
         for (key, value) in &self.http_headers {
             dict.insert(key.clone(), value.clone());
         }
-        
+
         dict
     }
 
@@ -201,11 +202,9 @@ impl WsgiResponse {
     /// Create from a Response
     pub fn from_response(response: &Response) -> Self {
         let status = format!("{} {}", response.status_code, response.status_text());
-        let headers: Vec<(String, String)> = response.headers
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        
+        let headers: Vec<(String, String)> =
+            response.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+
         Self {
             status,
             headers,
@@ -232,9 +231,7 @@ impl WsgiResponse {
 
     /// Get status code
     pub fn status_code(&self) -> Option<u16> {
-        self.status.split_whitespace()
-            .next()
-            .and_then(|s| s.parse().ok())
+        self.status.split_whitespace().next().and_then(|s| s.parse().ok())
     }
 
     /// Convert to Response
@@ -322,7 +319,7 @@ mod tests {
         let request = Request::new(HttpMethod::Post, "/api/users")
             .with_content_type("application/json")
             .with_body(b"{\"name\": \"test\"}".to_vec());
-        
+
         let environ = WsgiEnviron::from_request(&request);
         assert_eq!(environ.request_method, "POST");
         assert_eq!(environ.path_info, "/api/users");
@@ -337,7 +334,7 @@ mod tests {
             .with_path("/test")
             .with_query("foo=bar")
             .with_header("Content-Type", "application/json");
-        
+
         assert_eq!(environ.request_method, "POST");
         assert_eq!(environ.path_info, "/test");
         assert_eq!(environ.query_string, "foo=bar");
@@ -349,7 +346,7 @@ mod tests {
         let response = WsgiResponse::new("200 OK")
             .with_header("Content-Type", "text/plain")
             .with_body(b"Hello, World!".to_vec());
-        
+
         assert_eq!(response.status, "200 OK");
         assert_eq!(response.status_code(), Some(200));
         assert_eq!(response.get_body(), b"Hello, World!");
@@ -359,7 +356,7 @@ mod tests {
     fn test_wsgi_response_from_response() {
         let response = Response::ok().with_text("Hello");
         let wsgi_response = WsgiResponse::from_response(&response);
-        
+
         assert_eq!(wsgi_response.status, "200 OK");
         assert_eq!(wsgi_response.get_body(), b"Hello");
     }
@@ -369,7 +366,7 @@ mod tests {
         let app = SimpleWsgiApp::new(|_environ| {
             Ok(WsgiResponse::new("200 OK").with_body(b"Hello".to_vec()))
         });
-        
+
         let environ = WsgiEnviron::new();
         let response = app.call(&environ).unwrap();
         assert_eq!(response.status, "200 OK");
@@ -377,10 +374,8 @@ mod tests {
 
     #[test]
     fn test_environ_to_dict() {
-        let environ = WsgiEnviron::new()
-            .with_method("GET")
-            .with_path("/test");
-        
+        let environ = WsgiEnviron::new().with_method("GET").with_path("/test");
+
         let dict = environ.to_dict();
         assert_eq!(dict.get("REQUEST_METHOD"), Some(&"GET".to_string()));
         assert_eq!(dict.get("PATH_INFO"), Some(&"/test".to_string()));

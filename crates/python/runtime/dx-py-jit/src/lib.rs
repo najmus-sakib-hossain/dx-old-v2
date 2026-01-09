@@ -70,11 +70,11 @@ pub mod profile;
 pub mod tier;
 
 pub use aot::{
-    AotCache, AotCacheHeader, AotError, CacheStats, CachedCode, Relocation, RelocationType,
-    RuntimeHelperTable, hash_source, helper_indices, AOT_MAGIC, AOT_VERSION,
+    hash_source, helper_indices, AotCache, AotCacheHeader, AotError, CacheStats, CachedCode,
+    Relocation, RelocationType, RuntimeHelperTable, AOT_MAGIC, AOT_VERSION,
 };
 pub use baseline::{BaselineCompiler, CompiledCode, JitError, TranslationState};
-pub use compiler::{CompiledFunction, CompilationFailure, ExecutionMode, FunctionId, TieredJit};
+pub use compiler::{CompilationFailure, CompiledFunction, ExecutionMode, FunctionId, TieredJit};
 pub use deopt::{
     DeoptFrameBuilder, DeoptFrameState, DeoptManager, DeoptMetadata, DeoptResult, DeoptStatistics,
     DeoptValue, ValueLocation,

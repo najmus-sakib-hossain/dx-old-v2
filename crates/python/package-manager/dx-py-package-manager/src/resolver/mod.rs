@@ -23,8 +23,10 @@ pub mod prerelease;
 pub mod pubgrub_resolver;
 
 pub use circular::{CircularDependencyDetector, CycleHandling, DependencyCycle, DependencyGraph};
-pub use extras::{ExtrasResolver, PackageWithExtras, normalize_package_name, parse_dependency_with_extras};
-pub use prerelease::{PreReleaseFilter, PreReleasePolicy, compare_versions_pep440, is_prerelease};
+pub use extras::{
+    normalize_package_name, parse_dependency_with_extras, ExtrasResolver, PackageWithExtras,
+};
+pub use prerelease::{compare_versions_pep440, is_prerelease, PreReleaseFilter, PreReleasePolicy};
 pub use pubgrub_resolver::{ConflictExplanation, PubGrubResolver, SemanticVersion};
 
 /// Version constraint for dependency resolution

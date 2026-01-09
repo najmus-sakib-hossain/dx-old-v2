@@ -92,16 +92,15 @@ impl ExtensionLoader {
 
     /// Check compatibility of an extension before loading
     pub fn check_compatibility(&self, path: &Path) -> ExtensionResult<AbiCompatibility> {
-        let filename = path
-            .file_name()
-            .and_then(|s| s.to_str())
-            .ok_or_else(|| ExtensionError::InvalidExtension {
+        let filename = path.file_name().and_then(|s| s.to_str()).ok_or_else(|| {
+            ExtensionError::InvalidExtension {
                 path: path.to_path_buf(),
                 reason: "Invalid filename".to_string(),
-            })?;
+            }
+        })?;
 
         let ext_abi = AbiVersion::from_filename(filename);
-        
+
         match ext_abi {
             Some(abi) => Ok(self.abi_version.is_compatible_with(&abi)),
             None => {
@@ -126,10 +125,10 @@ impl ExtensionLoader {
         // Check ABI compatibility
         let compatibility = self.check_compatibility(&path)?;
         if !compatibility.can_load() {
-            let ext_abi = AbiVersion::from_filename(
-                path.file_name().and_then(|s| s.to_str()).unwrap_or("")
-            ).unwrap_or_default();
-            
+            let ext_abi =
+                AbiVersion::from_filename(path.file_name().and_then(|s| s.to_str()).unwrap_or(""))
+                    .unwrap_or_default();
+
             return Err(ExtensionError::AbiMismatch {
                 name: name.to_string(),
                 expected: self.abi_version,
@@ -140,9 +139,9 @@ impl ExtensionLoader {
         // Load the extension
         let extension = self.load_from_path(name, &path)?;
         let extension = Arc::new(extension);
-        
+
         self.loaded.insert(name.to_string(), Arc::clone(&extension));
-        
+
         Ok(extension)
     }
 
@@ -162,26 +161,26 @@ impl ExtensionLoader {
         // component of the dotted name (e.g., numpy.core._multiarray_umath -> _multiarray_umath)
         let module_base_name = name.split('.').next_back().unwrap_or(name);
         let init_func_name = format!("PyInit_{}", module_base_name);
-        
+
         // Try to find the init function
         let init_func: Symbol<PyModInitFunction> = unsafe {
             library.get(init_func_name.as_bytes()).map_err(|e| {
                 // Provide helpful error message with suggestions
                 let mut reason = format!("Could not find symbol '{}': {}", init_func_name, e);
-                
+
                 // Check for common alternative names
                 let alt_names = [
                     format!("PyInit_{}", name.replace('.', "_")),
                     format!("init{}", module_base_name), // Python 2 style
                 ];
-                
+
                 for alt in &alt_names {
                     if library.get::<PyModInitFunction>(alt.as_bytes()).is_ok() {
                         reason.push_str(&format!(". Found alternative: '{}'", alt));
                         break;
                     }
                 }
-                
+
                 ExtensionError::InitFailure {
                     name: name.to_string(),
                     reason,
@@ -195,16 +194,15 @@ impl ExtensionLoader {
             if ptr.is_null() {
                 return Err(ExtensionError::InitFailure {
                     name: name.to_string(),
-                    reason: "PyInit function returned NULL (module initialization failed)".to_string(),
+                    reason: "PyInit function returned NULL (module initialization failed)"
+                        .to_string(),
                 });
             }
             ptr
         };
 
         // Initialize API usage tracking for this module
-        self.api_usage
-            .write()
-            .insert(name.to_string(), HashSet::new());
+        self.api_usage.write().insert(name.to_string(), HashSet::new());
 
         Ok(LoadedExtension {
             name: name.to_string(),
@@ -212,15 +210,19 @@ impl ExtensionLoader {
             library,
             module,
             abi_version: AbiVersion::from_filename(
-                path.file_name().and_then(|s| s.to_str()).unwrap_or("")
+                path.file_name().and_then(|s| s.to_str()).unwrap_or(""),
             ),
         })
     }
 
     /// Load an extension directly from a path (bypassing discovery)
-    pub fn load_from_file<P: AsRef<Path>>(&self, name: &str, path: P) -> ExtensionResult<Arc<LoadedExtension>> {
+    pub fn load_from_file<P: AsRef<Path>>(
+        &self,
+        name: &str,
+        path: P,
+    ) -> ExtensionResult<Arc<LoadedExtension>> {
         let path = path.as_ref();
-        
+
         // Check if already loaded
         if let Some(ext) = self.loaded.get(name) {
             return Ok(Arc::clone(&ext));
@@ -229,10 +231,10 @@ impl ExtensionLoader {
         // Check ABI compatibility
         let compatibility = self.check_compatibility(path)?;
         if !compatibility.can_load() {
-            let ext_abi = AbiVersion::from_filename(
-                path.file_name().and_then(|s| s.to_str()).unwrap_or("")
-            ).unwrap_or_default();
-            
+            let ext_abi =
+                AbiVersion::from_filename(path.file_name().and_then(|s| s.to_str()).unwrap_or(""))
+                    .unwrap_or_default();
+
             return Err(ExtensionError::AbiMismatch {
                 name: name.to_string(),
                 expected: self.abi_version,
@@ -243,9 +245,9 @@ impl ExtensionLoader {
         // Load the extension
         let extension = self.load_from_path(name, path)?;
         let extension = Arc::new(extension);
-        
+
         self.loaded.insert(name.to_string(), Arc::clone(&extension));
-        
+
         Ok(extension)
     }
 
@@ -272,11 +274,11 @@ impl ExtensionLoader {
     }
 
     /// Check if an extension uses any unsupported API functions
-    /// 
+    ///
     /// Returns an error if unsupported functions were called
     pub fn check_unsupported_apis(&self, name: &str) -> ExtensionResult<()> {
         let unsupported = self.api_tracker.get_unsupported_for_extension(name);
-        
+
         if unsupported.is_empty() {
             return Ok(());
         }
@@ -298,10 +300,10 @@ impl ExtensionLoader {
     pub fn api_usage_report(&self) -> ApiUsageReport {
         let implemented = CApiTable::implemented_functions();
         let stubs = CApiTable::stub_functions();
-        
+
         let mut used_implemented = Vec::new();
         let mut used_stubs = Vec::new();
-        
+
         let usage = self.api_usage.read();
         for (module, funcs) in usage.iter() {
             for func in funcs {
@@ -345,14 +347,14 @@ impl ApiUsageReport {
     /// Generate a markdown report
     pub fn to_markdown(&self) -> String {
         let mut md = String::new();
-        
+
         md.push_str("# API Usage Report\n\n");
         md.push_str(&format!("**Total Extensions:** {}\n\n", self.total_extensions));
-        
+
         if self.has_unsupported {
             md.push_str("⚠️ **Warning:** Some extensions use unsupported API functions.\n\n");
         }
-        
+
         md.push_str("## Implemented Functions Used\n\n");
         if self.implemented_functions_used.is_empty() {
             md.push_str("_None_\n\n");
@@ -362,7 +364,7 @@ impl ApiUsageReport {
             }
             md.push('\n');
         }
-        
+
         md.push_str("## Stub Functions Used\n\n");
         if self.stub_functions_used.is_empty() {
             md.push_str("_None_\n\n");
@@ -372,7 +374,7 @@ impl ApiUsageReport {
             }
             md.push('\n');
         }
-        
+
         md
     }
 }
@@ -398,7 +400,7 @@ impl LoadedExtension {
     }
 
     /// Get a symbol from the library
-    /// 
+    ///
     /// # Safety
     /// The caller must ensure the symbol type matches the actual symbol.
     pub unsafe fn get_symbol<T>(&self, name: &[u8]) -> Option<Symbol<'_, T>> {
@@ -406,7 +408,7 @@ impl LoadedExtension {
     }
 
     /// Get a symbol by string name
-    /// 
+    ///
     /// # Safety
     /// The caller must ensure the symbol type matches the actual symbol.
     pub unsafe fn get_symbol_by_name<T>(&self, name: &str) -> Option<Symbol<'_, T>> {
@@ -415,11 +417,7 @@ impl LoadedExtension {
 
     /// Check if the extension has a specific symbol
     pub fn has_symbol(&self, name: &str) -> bool {
-        unsafe {
-            self.library
-                .get::<*const c_void>(name.as_bytes())
-                .is_ok()
-        }
+        unsafe { self.library.get::<*const c_void>(name.as_bytes()).is_ok() }
     }
 
     /// List all exported symbols (platform-dependent, may not work on all platforms)
@@ -460,7 +458,7 @@ mod tests {
     fn test_extension_loader_search_paths() {
         let mut loader = ExtensionLoader::default();
         loader.add_search_path("/usr/lib/python3.11");
-        
+
         assert_eq!(loader.discovery().search_paths().len(), 1);
     }
 
@@ -468,20 +466,20 @@ mod tests {
     fn test_extension_not_found() {
         let loader = ExtensionLoader::default();
         let result = loader.load("nonexistent_module");
-        
+
         assert!(matches!(result, Err(ExtensionError::NotFound { .. })));
     }
 
     #[test]
     fn test_api_usage_tracking() {
         let loader = ExtensionLoader::default();
-        
+
         // Manually insert a module for testing
         loader.api_usage.write().insert("test_module".to_string(), HashSet::new());
-        
+
         loader.record_api_call("test_module", "PyArg_ParseTuple");
         loader.record_api_call("test_module", "Py_BuildValue");
-        
+
         let usage = loader.api_usage("test_module").unwrap();
         assert!(usage.contains("PyArg_ParseTuple"));
         assert!(usage.contains("Py_BuildValue"));

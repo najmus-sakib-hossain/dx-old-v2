@@ -752,6 +752,17 @@ impl Repl {
             PyValue::Builtin(b) => format!("<built-in function {}>", b.name),
             PyValue::Function(f) => format!("<function {}>", f.name),
             PyValue::Iterator(_) => "<iterator>".to_string(),
+            PyValue::Set(s) => {
+                let items: Vec<String> = s.to_vec().iter().map(|v| self.format_value(v)).collect();
+                format!("{{{}}}", items.join(", "))
+            }
+            PyValue::Module(m) => format!("<module '{}'>", m.name),
+            PyValue::Code(c) => format!("<code object {} at {:p}>", c.name, c),
+            PyValue::Cell(c) => format!("<cell: {}>", self.format_value(&c.get())),
+            PyValue::Super(_) => "<super>".to_string(),
+            PyValue::Property(_) => "<property>".to_string(),
+            PyValue::StaticMethod(_) => "<staticmethod>".to_string(),
+            PyValue::ClassMethod(_) => "<classmethod>".to_string(),
         }
     }
 }

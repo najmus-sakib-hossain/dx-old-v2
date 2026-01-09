@@ -308,7 +308,7 @@ impl TieredJit {
     }
 
     /// Compile a function with fallback to interpreter on failure
-    /// 
+    ///
     /// This is the recommended entry point for compilation as it handles
     /// all error cases gracefully and ensures the function can still execute.
     pub fn compile_with_fallback(
@@ -331,8 +331,7 @@ impl TieredJit {
         }
 
         // Determine target tier based on profile
-        let target_tier = self.check_promotion(func_id)
-            .unwrap_or(CompilationTier::BaselineJit);
+        let target_tier = self.check_promotion(func_id).unwrap_or(CompilationTier::BaselineJit);
 
         // Attempt compilation
         match self.compile_code_object(func_id, target_tier, code) {

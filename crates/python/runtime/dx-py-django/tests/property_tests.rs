@@ -3,14 +3,14 @@
 //! **Feature: dx-py-game-changer, Property 5: Django Subsystem Correctness**
 //! **Validates: Requirements 3.2, 3.3, 3.4, 3.6**
 
+use dx_py_django::{
+    database::{DatabaseAdapter, DbRow, DbValue, PostgresAdapter, SqliteAdapter},
+    json::{ujson, JsonParser},
+    password::PasswordHasher,
+    template::{escape_html, Context, ContextValue, Markup, TemplateCompiler, TemplateRenderer},
+};
 use proptest::prelude::*;
 use proptest::test_runner::Config as ProptestConfig;
-use dx_py_django::{
-    json::{JsonParser, ujson},
-    password::PasswordHasher,
-    database::{SqliteAdapter, PostgresAdapter, DatabaseAdapter, DbValue, DbRow},
-    template::{TemplateCompiler, TemplateRenderer, Context, ContextValue, escape_html, Markup},
-};
 
 // ============================================================================
 // JSON Subsystem Properties
@@ -24,11 +24,11 @@ proptest! {
     fn json_roundtrip(
         s in "[a-zA-Z0-9 ]{0,50}",
         n in -1000000i64..1000000i64,
-        f in -1000.0f64..1000.0f64,
+        _f in -1000.0f64..1000.0f64,
         b in any::<bool>(),
     ) {
         let parser = JsonParser::new();
-        
+
         // Test string roundtrip
         let json_str = format!(r#"{{"key": "{}"}}"#, s.replace('\\', "\\\\").replace('"', "\\\""));
         if let Ok(parsed) = parser.parse(&json_str) {
@@ -36,14 +36,14 @@ proptest! {
             let reparsed = parser.parse(&serialized).unwrap();
             prop_assert_eq!(parsed, reparsed);
         }
-        
+
         // Test integer roundtrip
         let json_int = format!(r#"{{"num": {}}}"#, n);
         let parsed = parser.parse(&json_int).unwrap();
         let serialized = parser.serialize(&parsed).unwrap();
         let reparsed = parser.parse(&serialized).unwrap();
         prop_assert_eq!(parsed, reparsed);
-        
+
         // Test boolean roundtrip
         let json_bool = format!(r#"{{"flag": {}}}"#, b);
         let parsed = parser.parse(&json_bool).unwrap();
@@ -74,7 +74,7 @@ proptest! {
 // Password hashing tests use fewer iterations due to bcrypt's intentional slowness
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(10))]
-    
+
     /// **Property 5.3: Password Hash Verification**
     /// *For any* password, hashing and then verifying with the same password
     /// should return true.
@@ -82,10 +82,10 @@ proptest! {
     fn password_hash_verify(password in "[a-zA-Z0-9!@#$%^&*]{8,32}") {
         let hasher = PasswordHasher::new();
         let hash = hasher.hash(&password).unwrap();
-        
+
         // Hash should start with algorithm identifier
         prop_assert!(hash.starts_with("bcrypt_sha256$"));
-        
+
         // Verification should succeed
         let verified = hasher.verify(&password, &hash).unwrap();
         prop_assert!(verified);
@@ -99,10 +99,10 @@ proptest! {
         let hasher = PasswordHasher::new();
         let hash1 = hasher.hash(&password).unwrap();
         let hash2 = hasher.hash(&password).unwrap();
-        
+
         // Hashes should be different (different salts)
         prop_assert_ne!(&hash1, &hash2);
-        
+
         // But both should verify correctly
         prop_assert!(hasher.verify(&password, &hash1).unwrap());
         prop_assert!(hasher.verify(&password, &hash2).unwrap());
@@ -117,10 +117,10 @@ proptest! {
         password2 in "[a-zA-Z0-9]{8,16}",
     ) {
         prop_assume!(password1 != password2);
-        
+
         let hasher = PasswordHasher::new();
         let hash = hasher.hash(&password1).unwrap();
-        
+
         let verified = hasher.verify(&password2, &hash).unwrap();
         prop_assert!(!verified);
     }
@@ -137,8 +137,8 @@ proptest! {
     #[test]
     fn db_connection_state(ops in prop::collection::vec(any::<bool>(), 1..10)) {
         let mut adapter = SqliteAdapter::new();
-        let mut expected_connected = false;
-        
+        let mut expected_connected;
+
         for should_connect in ops {
             if should_connect {
                 let _ = adapter.connect(":memory:");
@@ -157,15 +157,15 @@ proptest! {
     fn db_transaction_isolation(commit in any::<bool>()) {
         let mut adapter = SqliteAdapter::new();
         adapter.connect(":memory:").unwrap();
-        
+
         adapter.begin_transaction().unwrap();
-        
+
         if commit {
             adapter.commit().unwrap();
         } else {
             adapter.rollback().unwrap();
         }
-        
+
         // After commit/rollback, should not be in transaction
         // (begin_transaction should succeed again)
         prop_assert!(adapter.begin_transaction().is_ok());
@@ -176,17 +176,17 @@ proptest! {
     #[test]
     fn db_value_type_preservation(
         i in any::<i64>(),
-        f in any::<f64>(),
+        _f in any::<f64>(),
         s in "[a-zA-Z0-9]{0,20}",
     ) {
         let int_val = DbValue::Integer(i);
         prop_assert_eq!(int_val.as_integer(), Some(i));
         prop_assert_eq!(int_val.type_name(), "int");
-        
+
         let text_val = DbValue::Text(s.clone());
         prop_assert_eq!(text_val.as_text(), Some(s));
         prop_assert_eq!(text_val.type_name(), "str");
-        
+
         let null_val = DbValue::Null;
         prop_assert!(null_val.is_null());
         prop_assert_eq!(null_val.type_name(), "NoneType");
@@ -203,13 +203,13 @@ proptest! {
             vec![col_name.clone()],
             vec![DbValue::Integer(value)],
         );
-        
+
         // Access by exact name
         prop_assert_eq!(row.get(&col_name), Some(&DbValue::Integer(value)));
-        
+
         // Access by uppercase
         prop_assert_eq!(row.get(&col_name.to_uppercase()), Some(&DbValue::Integer(value)));
-        
+
         // Access by lowercase
         prop_assert_eq!(row.get(&col_name.to_lowercase()), Some(&DbValue::Integer(value)));
     }
@@ -239,11 +239,11 @@ proptest! {
     ) {
         // Test each dangerous character
         let dangerous = ['<', '>', '&', '"', '\''];
-        
+
         for c in dangerous {
             let input = format!("{}{}{}", prefix, c, suffix);
             let escaped = escape_html(&input);
-            
+
             // The escaped string should not contain the raw dangerous char
             // (except & which is used in entities)
             if c != '&' {
@@ -261,13 +261,13 @@ proptest! {
     ) {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
-        
+
         let template_src = format!("Hello, {{{{ {} }}}}!", var_name);
         let template = compiler.compile("test", &template_src).unwrap();
-        
+
         let mut ctx = Context::new().with_autoescape(false);
         ctx.set(&var_name, ContextValue::String(var_value.clone()));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
         prop_assert_eq!(result, format!("Hello, {}!", var_value));
     }
@@ -278,15 +278,15 @@ proptest! {
     fn template_filter_chain(s in "[a-zA-Z]{1,20}") {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
-        
+
         // Test upper filter
         let template = compiler.compile("test", "{{ name|upper }}").unwrap();
         let mut ctx = Context::new().with_autoescape(false);
         ctx.set("name", ContextValue::String(s.clone()));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
         prop_assert_eq!(result, s.to_uppercase());
-        
+
         // Test lower filter
         let template = compiler.compile("test", "{{ name|lower }}").unwrap();
         let result = renderer.render(&template, &ctx).unwrap();
@@ -302,17 +302,17 @@ proptest! {
     ) {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
-        
+
         let template = compiler.compile("test", "{{ content }}").unwrap();
-        
+
         // Create potentially dangerous content
         let dangerous = format!("{}<script>alert('xss')</script>{}", prefix, suffix);
-        
+
         let mut ctx = Context::new();  // autoescape on by default
         ctx.set("content", ContextValue::String(dangerous));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
-        
+
         // Result should not contain raw <script> tag
         prop_assert!(!result.contains("<script>"));
         prop_assert!(result.contains("&lt;script&gt;"));
@@ -325,7 +325,7 @@ proptest! {
         let markup = Markup::new(&s);
         prop_assert_eq!(markup.as_str(), &s);
         prop_assert_eq!(markup.len(), s.len());
-        
+
         // Concatenation should work
         let markup2 = Markup::new("!");
         let combined = markup.concat(&markup2);
@@ -350,10 +350,10 @@ proptest! {
         let parser = JsonParser::new();
         let json_input = format!(r#"{{"name": "{}", "age": {}}}"#, name, age);
         let parsed = parser.parse(&json_input).unwrap();
-        
+
         prop_assert_eq!(parsed["name"].as_str().unwrap(), &name);
         prop_assert_eq!(parsed["age"].as_i64().unwrap(), age);
-        
+
         // 2. Store in database
         let mut db = SqliteAdapter::new();
         db.connect(":memory:").unwrap();
@@ -362,16 +362,16 @@ proptest! {
             DbValue::Integer(age),
         ]).unwrap();
         prop_assert!(rowid > 0);
-        
+
         // 3. Render template
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
         let template = compiler.compile("user", "User: {{ name }}, Age: {{ age }}").unwrap();
-        
+
         let mut ctx = Context::new().with_autoescape(false);
         ctx.set("name", ContextValue::String(name.clone()));
         ctx.set("age", ContextValue::Int(age));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
         prop_assert!(result.contains(&name));
         prop_assert!(result.contains(&age.to_string()));
@@ -405,10 +405,10 @@ mod unit_tests {
     fn test_password_format() {
         let hasher = PasswordHasher::new();
         let hash = hasher.hash("testpassword123").unwrap();
-        
+
         // Should have Django-compatible format
         assert!(hash.starts_with("bcrypt_sha256$"));
-        
+
         // Should be verifiable
         assert!(hasher.verify("testpassword123", &hash).unwrap());
         assert!(!hasher.verify("wrongpassword", &hash).unwrap());
@@ -420,9 +420,9 @@ mod unit_tests {
             .with_param("host", "localhost")
             .with_param("port", "5432")
             .with_param("dbname", "test");
-        
+
         adapter.connect("user=postgres").unwrap();
-        
+
         assert_eq!(adapter.get_param("host"), Some(&"localhost".to_string()));
         assert_eq!(adapter.get_param("port"), Some(&"5432".to_string()));
         assert_eq!(adapter.get_param("user"), Some(&"postgres".to_string()));
@@ -432,11 +432,11 @@ mod unit_tests {
     fn test_template_comment_removal() {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
-        
+
         let template = compiler.compile("test", "Hello{# this is a comment #}World").unwrap();
         let ctx = Context::new();
         let result = renderer.render(&template, &ctx).unwrap();
-        
+
         assert_eq!(result, "HelloWorld");
     }
 
@@ -444,10 +444,10 @@ mod unit_tests {
     fn test_template_missing_variable() {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
-        
+
         let template = compiler.compile("test", "Hello, {{ name }}!").unwrap();
         let ctx = Context::new().with_autoescape(false);
-        
+
         // Missing variable should render as empty
         let result = renderer.render(&template, &ctx).unwrap();
         assert_eq!(result, "Hello, !");

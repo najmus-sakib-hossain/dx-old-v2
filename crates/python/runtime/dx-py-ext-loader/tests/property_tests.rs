@@ -14,9 +14,8 @@ use dx_py_ext_loader::loader::ExtensionLoader;
 
 /// Generate valid ABI versions (Python 3.x where x is 0-15)
 fn arb_abi_version() -> impl Strategy<Value = AbiVersion> {
-    (3u32..=3u32, 0u32..=15u32, 0u32..=7u32).prop_map(|(major, minor, flags)| {
-        AbiVersion::new(major, minor, flags)
-    })
+    (3u32..=3u32, 0u32..=15u32, 0u32..=7u32)
+        .prop_map(|(major, minor, flags)| AbiVersion::new(major, minor, flags))
 }
 
 /// Generate valid Python 3 minor versions
@@ -248,14 +247,14 @@ proptest! {
 #[test]
 fn test_extension_loader_deterministic_not_found() {
     let loader = ExtensionLoader::default();
-    
+
     // Loading a non-existent module should always fail the same way
     let result1 = loader.load("nonexistent_module_xyz");
     let result2 = loader.load("nonexistent_module_xyz");
-    
+
     assert!(result1.is_err());
     assert!(result2.is_err());
-    
+
     // Both should be NotFound errors
     match (result1, result2) {
         (Err(e1), Err(e2)) => {
@@ -268,11 +267,11 @@ fn test_extension_loader_deterministic_not_found() {
 #[test]
 fn test_discovery_deterministic_search() {
     let discovery = ExtensionDiscovery::default();
-    
+
     // Searching for the same module should always return the same result
     let result1 = discovery.find_extension("nonexistent");
     let result2 = discovery.find_extension("nonexistent");
-    
+
     assert!(result1.is_err());
     assert!(result2.is_err());
 }
@@ -280,9 +279,9 @@ fn test_discovery_deterministic_search() {
 #[test]
 fn test_abi_version_display_deterministic() {
     let abi = AbiVersion::new(3, 11, 0);
-    
+
     let display1 = format!("{}", abi);
     let display2 = format!("{}", abi);
-    
+
     assert_eq!(display1, display2);
 }

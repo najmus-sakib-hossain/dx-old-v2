@@ -38,6 +38,7 @@ pub enum CycleHandling {
 
 impl CycleHandling {
     /// Parse from string (for CLI flags)
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
             "error" | "strict" | "fail" => Some(CycleHandling::Error),
@@ -71,7 +72,7 @@ impl DependencyCycle {
         if self.packages.is_empty() {
             return format!("{} -> {}", self.closing_edge.0, self.closing_edge.1);
         }
-        
+
         let mut desc = self.packages.join(" -> ");
         desc.push_str(&format!(" -> {}", self.closing_edge.1));
         desc
@@ -135,34 +136,34 @@ impl CircularDependencyDetector {
     /// Returns an error if a cycle is detected and handling is set to Error.
     pub fn enter(&mut self, package: &str) -> Result<bool> {
         let package = package.to_lowercase();
-        
+
         // Check if we're creating a cycle
         if self.path_set.contains(&package) {
             return self.handle_cycle(&package);
         }
-        
+
         // Check if already fully visited
         if self.visited.contains(&package) {
             return Ok(false); // Skip, already processed
         }
-        
+
         // Add to current path
         self.path.push(package.clone());
         self.path_set.insert(package);
-        
+
         Ok(true) // Continue traversal
     }
 
     /// Leave a package after processing its dependencies
     pub fn leave(&mut self, package: &str) {
         let package = package.to_lowercase();
-        
+
         // Remove from path
         if let Some(pos) = self.path.iter().position(|p| p == &package) {
             self.path.truncate(pos);
             self.path_set.remove(&package);
         }
-        
+
         // Mark as fully visited
         self.visited.insert(package);
     }
@@ -172,18 +173,13 @@ impl CircularDependencyDetector {
         // Find where the cycle starts
         let cycle_start = self.path.iter().position(|p| p == package).unwrap_or(0);
         let cycle_path: Vec<String> = self.path[cycle_start..].to_vec();
-        
-        let closing_edge = (
-            self.path.last().cloned().unwrap_or_default(),
-            package.to_string(),
-        );
-        
+
+        let closing_edge = (self.path.last().cloned().unwrap_or_default(), package.to_string());
+
         let cycle = DependencyCycle::new(cycle_path, closing_edge.clone());
-        
+
         match self.handling {
-            CycleHandling::Error => {
-                Err(Error::CircularDependency(cycle.description()))
-            }
+            CycleHandling::Error => Err(Error::CircularDependency(cycle.description())),
             CycleHandling::Warn => {
                 // Log warning (in real implementation, use proper logging)
                 eprintln!("Warning: {}", cycle);
@@ -257,7 +253,7 @@ impl DependencyGraph {
     pub fn add_edge(&mut self, from: &str, to: &str) {
         let from = from.to_lowercase();
         let to = to.to_lowercase();
-        
+
         self.edges.entry(from.clone()).or_default().insert(to.clone());
         self.reverse_edges.entry(to).or_default().insert(from);
     }
@@ -286,19 +282,13 @@ impl DependencyGraph {
         let mut visited = HashSet::new();
         let mut rec_stack = HashSet::new();
         let mut path = Vec::new();
-        
+
         for package in self.edges.keys() {
             if !visited.contains(package) {
-                self.find_cycles_dfs(
-                    package,
-                    &mut visited,
-                    &mut rec_stack,
-                    &mut path,
-                    &mut cycles,
-                );
+                self.find_cycles_dfs(package, &mut visited, &mut rec_stack, &mut path, &mut cycles);
             }
         }
-        
+
         cycles
     }
 
@@ -314,7 +304,7 @@ impl DependencyGraph {
         visited.insert(package.to_string());
         rec_stack.insert(package.to_string());
         path.push(package.to_string());
-        
+
         if let Some(deps) = self.edges.get(package) {
             for dep in deps {
                 if !visited.contains(dep) {
@@ -328,7 +318,7 @@ impl DependencyGraph {
                 }
             }
         }
-        
+
         path.pop();
         rec_stack.remove(package);
     }
@@ -339,18 +329,18 @@ impl DependencyGraph {
     pub fn strongly_connected_components(&self) -> Vec<Vec<String>> {
         let mut visited = HashSet::new();
         let mut finish_order = Vec::new();
-        
+
         // First DFS to get finish order
         for package in self.edges.keys() {
             if !visited.contains(package) {
                 self.dfs_finish_order(package, &mut visited, &mut finish_order);
             }
         }
-        
+
         // Second DFS on reverse graph in reverse finish order
         let mut visited = HashSet::new();
         let mut sccs = Vec::new();
-        
+
         for package in finish_order.into_iter().rev() {
             if !visited.contains(&package) {
                 let mut scc = Vec::new();
@@ -358,7 +348,7 @@ impl DependencyGraph {
                 sccs.push(scc);
             }
         }
-        
+
         sccs
     }
 
@@ -370,7 +360,7 @@ impl DependencyGraph {
         finish_order: &mut Vec<String>,
     ) {
         visited.insert(package.to_string());
-        
+
         if let Some(deps) = self.edges.get(package) {
             for dep in deps {
                 if !visited.contains(dep) {
@@ -378,20 +368,15 @@ impl DependencyGraph {
                 }
             }
         }
-        
+
         finish_order.push(package.to_string());
     }
 
     /// DFS on reverse graph
-    fn dfs_reverse(
-        &self,
-        package: &str,
-        visited: &mut HashSet<String>,
-        scc: &mut Vec<String>,
-    ) {
+    fn dfs_reverse(&self, package: &str, visited: &mut HashSet<String>, scc: &mut Vec<String>) {
         visited.insert(package.to_string());
         scc.push(package.to_string());
-        
+
         if let Some(dependents) = self.reverse_edges.get(package) {
             for dep in dependents {
                 if !visited.contains(dep) {
@@ -404,7 +389,7 @@ impl DependencyGraph {
     /// Topological sort (returns None if graph has cycles)
     pub fn topological_sort(&self) -> Option<Vec<String>> {
         let mut in_degree: HashMap<String, usize> = HashMap::new();
-        
+
         // Initialize in-degrees
         for package in self.edges.keys() {
             in_degree.entry(package.clone()).or_insert(0);
@@ -414,19 +399,19 @@ impl DependencyGraph {
                 *in_degree.entry(dep.clone()).or_insert(0) += 1;
             }
         }
-        
+
         // Find all nodes with in-degree 0
         let mut queue: VecDeque<String> = in_degree
             .iter()
             .filter(|(_, &deg)| deg == 0)
             .map(|(pkg, _)| pkg.clone())
             .collect();
-        
+
         let mut result = Vec::new();
-        
+
         while let Some(package) = queue.pop_front() {
             result.push(package.clone());
-            
+
             if let Some(deps) = self.edges.get(&package) {
                 for dep in deps {
                     if let Some(deg) = in_degree.get_mut(dep) {
@@ -438,7 +423,7 @@ impl DependencyGraph {
                 }
             }
         }
-        
+
         // If we processed all nodes, no cycle exists
         if result.len() == in_degree.len() {
             Some(result)
@@ -470,24 +455,24 @@ mod tests {
     #[test]
     fn test_no_cycle() {
         let mut detector = CircularDependencyDetector::new(CycleHandling::Error);
-        
+
         assert!(detector.enter("a").unwrap());
         assert!(detector.enter("b").unwrap());
         assert!(detector.enter("c").unwrap());
         detector.leave("c");
         detector.leave("b");
         detector.leave("a");
-        
+
         assert!(!detector.has_cycles());
     }
 
     #[test]
     fn test_cycle_detection_error() {
         let mut detector = CircularDependencyDetector::new(CycleHandling::Error);
-        
+
         assert!(detector.enter("a").unwrap());
         assert!(detector.enter("b").unwrap());
-        
+
         // Try to enter 'a' again - should error
         let result = detector.enter("a");
         assert!(result.is_err());
@@ -496,10 +481,10 @@ mod tests {
     #[test]
     fn test_cycle_detection_warn() {
         let mut detector = CircularDependencyDetector::new(CycleHandling::Warn);
-        
+
         assert!(detector.enter("a").unwrap());
         assert!(detector.enter("b").unwrap());
-        
+
         // Try to enter 'a' again - should warn but continue
         let result = detector.enter("a");
         assert!(result.is_ok());
@@ -510,10 +495,10 @@ mod tests {
     #[test]
     fn test_cycle_detection_break() {
         let mut detector = CircularDependencyDetector::new(CycleHandling::Break);
-        
+
         assert!(detector.enter("a").unwrap());
         assert!(detector.enter("b").unwrap());
-        
+
         // Try to enter 'a' again - should break silently
         let result = detector.enter("a");
         assert!(result.is_ok());
@@ -528,10 +513,10 @@ mod tests {
         graph.add_edge("a", "b");
         graph.add_edge("b", "c");
         graph.add_edge("c", "a"); // Creates cycle
-        
+
         let cycles = graph.find_all_cycles();
         assert!(!cycles.is_empty());
-        
+
         // Topological sort should fail
         assert!(graph.topological_sort().is_none());
     }
@@ -542,10 +527,10 @@ mod tests {
         graph.add_edge("a", "b");
         graph.add_edge("b", "c");
         graph.add_edge("a", "c");
-        
+
         let cycles = graph.find_all_cycles();
         assert!(cycles.is_empty());
-        
+
         // Topological sort should succeed
         let sorted = graph.topological_sort();
         assert!(sorted.is_some());
@@ -558,9 +543,9 @@ mod tests {
         graph.add_edge("b", "c");
         graph.add_edge("c", "a"); // SCC: {a, b, c}
         graph.add_edge("c", "d"); // d is separate
-        
+
         let sccs = graph.strongly_connected_components();
-        
+
         // Should have at least one SCC with 3 nodes
         let large_scc = sccs.iter().find(|scc| scc.len() == 3);
         assert!(large_scc.is_some());
@@ -572,7 +557,7 @@ mod tests {
             vec!["a".to_string(), "b".to_string(), "c".to_string()],
             ("c".to_string(), "a".to_string()),
         );
-        
+
         let desc = cycle.description();
         assert!(desc.contains("a"));
         assert!(desc.contains("b"));
@@ -592,10 +577,10 @@ mod tests {
         let mut graph = DependencyGraph::new();
         graph.add_edge("a", "b");
         graph.add_edge("a", "c");
-        
+
         let dependents = graph.dependents("b").unwrap();
         assert!(dependents.contains("a"));
-        
+
         let dependents = graph.dependents("c").unwrap();
         assert!(dependents.contains("a"));
     }

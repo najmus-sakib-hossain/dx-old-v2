@@ -18,6 +18,14 @@
         ".\\target\\release\\dx-py-cli.exe *",
         "tail *",
         "head *",
-        "git *"
+        "git *",
+        "dir *",
+        "target/release/dx-py.exe *",
+        "python *",
+        "python3 *",
+        "where *",
+        ".venv/Scripts/python.exe *",
+        "$env:RUSTFLAGS=\"-W *",
+        "py *"
     ]
 }

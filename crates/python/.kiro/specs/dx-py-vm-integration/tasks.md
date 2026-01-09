@@ -125,7 +125,7 @@ This implementation plan wires together the existing DX-Py components into a ful
   - Test: Inheritance with method override
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 11. Implement module import system
+- [x] 11. Implement module import system
   - [x] 11.1 Add IMPORT_NAME handler
     - Look up module name from names table
     - Use import system to locate and load module
@@ -154,7 +154,7 @@ This implementation plan wires together the existing DX-Py components into a ful
     - **Property 5: List Comprehension Equivalence**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5**
 
-- [-] 13. Enhance exception handling
+- [x] 13. Enhance exception handling
   - [x] 13.1 Verify SETUP_EXCEPT pushes handler block
     - _Requirements: 6.1_
   - [x] 13.2 Implement exception matching in except clause
@@ -197,7 +197,7 @@ This implementation plan wires together the existing DX-Py components into a ful
     - **Property 8: Decorator Application Order**
     - **Validates: Requirements 8.1, 8.2, 8.3, 8.4**
 
-- [-] 17. Add missing builtin functions
+- [x] 17. Add missing builtin functions
   - [x] 17.1 Implement isinstance() and issubclass()
     - _Requirements: 9.1_
   - [x] 17.2 Implement getattr(), setattr(), hasattr(), delattr()
@@ -208,38 +208,38 @@ This implementation plan wires together the existing DX-Py components into a ful
     - _Requirements: 9.4, 9.5_
   - [x] 17.5 Verify enumerate(), zip(), map(), filter() work
     - _Requirements: 9.6_
-  - [-] 17.6 Verify sorted(), reversed(), min(), max(), sum() work
+  - [x] 17.6 Verify sorted(), reversed(), min(), max(), sum() work
     - _Requirements: 9.7_
-  - [ ] 17.7 Implement open() for file I/O
+  - [x] 17.7 Implement open() for file I/O
     - _Requirements: 9.8_
-  - [ ] 17.8 Write property test for builtin correctness
+  - [x] 17.8 Write property test for builtin correctness
     - **Property 9: Builtin Function Correctness**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8**
 
-- [ ] 18. Integration testing with test-runner
-  - [ ] 18.1 Create sample pytest test file
+- [x] 18. Integration testing with test-runner
+  - [x] 18.1 Create sample pytest test file
     - Include fixtures, assertions, parametrize
     - _Requirements: 10.1, 10.2, 10.3, 10.4_
-  - [ ] 18.2 Run test-runner against sample tests
+  - [x] 18.2 Run test-runner against sample tests
     - Verify discovery works
     - Verify execution works
     - _Requirements: 10.5_
 
-- [ ] 19. Integration testing with real packages
-  - [ ] 19.1 Test json module
+- [x] 19. Integration testing with real packages
+  - [x] 19.1 Test json module
     - `import json; json.dumps({"a": 1})`
     - _Requirements: 11.1_
-  - [ ] 19.2 Test os and sys modules
+  - [x] 19.2 Test os and sys modules
     - `import os; os.getcwd()`
     - _Requirements: 11.2_
-  - [ ] 19.3 Test pathlib module
+  - [x] 19.3 Test pathlib module
     - `from pathlib import Path; Path(".").exists()`
     - _Requirements: 11.3_
-  - [ ] 19.4 Test collections module
+  - [x] 19.4 Test collections module
     - `from collections import defaultdict`
     - _Requirements: 11.4_
 
-- [ ] 20. Final checkpoint - Full integration test
+- [x] 20. Final checkpoint - Full integration test
   - Run comprehensive test suite
   - Verify all property tests pass
   - Test real Python programs (fibonacci, factorial, etc.)

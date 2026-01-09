@@ -418,17 +418,16 @@ fn test_hint_cache_delta_resolution() {
     assert!(res2.from_cache);
 }
 
-
 // ============================================================================
 // Property 11: Dependency Resolution Correctness for PyPI Integration
 // Validates: Requirements 14.2, 14.4, 14.5
 // ============================================================================
 
-use dx_py_package_manager::resolver::{
-    CircularDependencyDetector, CycleHandling, DependencyGraph,
-    ExtrasResolver, PreReleaseFilter, PreReleasePolicy,
-};
 use dx_py_compat::markers::{MarkerEnvironment, MarkerEvaluator};
+use dx_py_package_manager::resolver::{
+    CircularDependencyDetector, CycleHandling, DependencyGraph, ExtrasResolver, PreReleaseFilter,
+    PreReleasePolicy,
+};
 
 /// Generate arbitrary marker expressions
 fn arb_marker_expr() -> impl Strategy<Value = String> {
@@ -447,11 +446,16 @@ fn arb_marker_expr() -> impl Strategy<Value = String> {
 /// Generate arbitrary pre-release version strings
 fn arb_prerelease_version() -> impl Strategy<Value = String> {
     prop_oneof![
-        (1u32..10, 0u32..10, 0u32..10).prop_map(|(maj, min, pat)| format!("{}.{}.{}", maj, min, pat)),
-        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}a{}", maj, min, pat, pre)),
-        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}b{}", maj, min, pat, pre)),
-        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}rc{}", maj, min, pat, pre)),
-        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}.dev{}", maj, min, pat, pre)),
+        (1u32..10, 0u32..10, 0u32..10)
+            .prop_map(|(maj, min, pat)| format!("{}.{}.{}", maj, min, pat)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5)
+            .prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}a{}", maj, min, pat, pre)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5)
+            .prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}b{}", maj, min, pat, pre)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5)
+            .prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}rc{}", maj, min, pat, pre)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5)
+            .prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}.dev{}", maj, min, pat, pre)),
     ]
 }
 
@@ -469,12 +473,12 @@ proptest! {
     ) {
         let env = MarkerEnvironment::current();
         let extras: Vec<String> = vec![];
-        
+
         // Evaluate multiple times
         let result1 = MarkerEvaluator::evaluate(&marker, &env, &extras);
         let result2 = MarkerEvaluator::evaluate(&marker, &env, &extras);
         let result3 = MarkerEvaluator::evaluate(&marker, &env, &extras);
-        
+
         // All evaluations should produce the same result
         prop_assert_eq!(result1, result2, "Marker evaluation inconsistent between 1 and 2");
         prop_assert_eq!(result2, result3, "Marker evaluation inconsistent between 2 and 3");
@@ -510,15 +514,15 @@ proptest! {
                 }
             })
             .collect();
-        
+
         if packed_versions.is_empty() {
             return Ok(());
         }
-        
+
         // Test Never policy
         let never_filter = PreReleaseFilter::new(PreReleasePolicy::Never);
         let never_filtered = never_filter.filter_versions("test", &packed_versions, None);
-        
+
         // All filtered versions should be stable (not pre-release)
         for (_, v) in &never_filtered {
             prop_assert!(
@@ -526,11 +530,11 @@ proptest! {
                 "Never policy should exclude pre-release: {}", v
             );
         }
-        
+
         // Test Always policy
         let always_filter = PreReleaseFilter::new(PreReleasePolicy::Always);
         let always_filtered = always_filter.filter_versions("test", &packed_versions, None);
-        
+
         // All versions should be included
         prop_assert_eq!(
             always_filtered.len(),
@@ -551,29 +555,29 @@ proptest! {
         // Create a graph based on seed
         let mut graph = DependencyGraph::new();
         let pkg_count = ((seed % 5) + 3) as usize;
-        
+
         // Add packages
         let pkg_names: Vec<String> = (0..pkg_count).map(|i| format!("pkg_{}", i)).collect();
-        
+
         // Add edges based on seed bits
         let has_cycle = (seed >> 32) % 2 == 1;
-        
+
         for i in 0..pkg_count - 1 {
             graph.add_edge(&pkg_names[i], &pkg_names[i + 1]);
         }
-        
+
         if has_cycle {
             // Add edge from last to first to create cycle
             graph.add_edge(&pkg_names[pkg_count - 1], &pkg_names[0]);
         }
-        
+
         // Detect cycles
         let cycles = graph.find_all_cycles();
         let topo_sort = graph.topological_sort();
-        
+
         if has_cycle {
             // Should detect cycle
-            prop_assert!(!cycles.is_empty() || topo_sort.is_none(), 
+            prop_assert!(!cycles.is_empty() || topo_sort.is_none(),
                 "Cycle should be detected when graph has cycle");
         } else {
             // Should not detect cycle
@@ -598,17 +602,17 @@ proptest! {
         } else {
             format!("{}[{}]", pkg_name, extras.join(","))
         };
-        
+
         // Parse multiple times
         let result1 = ExtrasResolver::parse_extras(&extras_str);
         let result2 = ExtrasResolver::parse_extras(&extras_str);
-        
+
         prop_assert!(result1.is_ok(), "Parsing should succeed");
         prop_assert!(result2.is_ok(), "Parsing should succeed");
-        
+
         let (name1, extras1) = result1.unwrap();
         let (name2, extras2) = result2.unwrap();
-        
+
         prop_assert_eq!(name1, name2, "Package names should match");
         prop_assert_eq!(&extras1, &extras2, "Extras should match");
         prop_assert_eq!(extras1.len(), extras.len(), "Extras count should match");
@@ -628,7 +632,7 @@ proptest! {
     ) {
         let mut detector = CircularDependencyDetector::new(CycleHandling::Break);
         let mut expected_path: Vec<String> = Vec::new();
-        
+
         for (pkg, is_enter) in operations {
             if is_enter {
                 let result = detector.enter(&pkg);
@@ -641,7 +645,7 @@ proptest! {
                 expected_path.pop();
             }
         }
-        
+
         // Path should match expected
         prop_assert_eq!(
             detector.current_path().len(),
@@ -665,24 +669,24 @@ proptest! {
         let alpha = format!("{}.{}.{}a1", major, minor, patch);
         let beta = format!("{}.{}.{}b1", major, minor, patch);
         let rc = format!("{}.{}.{}rc1", major, minor, patch);
-        
+
         let mut versions = vec![
             (PackedVersion::new(major, minor, patch), base.clone()),
             (PackedVersion::new(major, minor, patch), alpha.clone()),
             (PackedVersion::new(major, minor, patch), beta.clone()),
             (PackedVersion::new(major, minor, patch), rc.clone()),
         ];
-        
+
         PreReleaseFilter::sort_versions(&mut versions);
-        
+
         // Order should be: alpha < beta < rc < release
         let version_strs: Vec<&str> = versions.iter().map(|(_, v)| v.as_str()).collect();
-        
+
         let alpha_pos = version_strs.iter().position(|v| v.contains("a1"));
         let beta_pos = version_strs.iter().position(|v| v.contains("b1"));
         let rc_pos = version_strs.iter().position(|v| v.contains("rc1"));
         let release_pos = version_strs.iter().position(|v| !v.contains('a') && !v.contains('b') && !v.contains("rc"));
-        
+
         if let (Some(a), Some(b), Some(r), Some(rel)) = (alpha_pos, beta_pos, rc_pos, release_pos) {
             prop_assert!(a < b, "Alpha should come before beta");
             prop_assert!(b < r, "Beta should come before rc");
@@ -696,13 +700,13 @@ proptest! {
 #[test]
 fn test_marker_with_extras() {
     let env = MarkerEnvironment::current();
-    
+
     // Without extras
     assert!(!MarkerEvaluator::evaluate("extra == 'dev'", &env, &[]));
-    
+
     // With matching extra
     assert!(MarkerEvaluator::evaluate("extra == 'dev'", &env, &["dev".to_string()]));
-    
+
     // With non-matching extra
     assert!(!MarkerEvaluator::evaluate("extra == 'dev'", &env, &["test".to_string()]));
 }
@@ -713,7 +717,7 @@ fn test_prerelease_constraint_detection() {
     assert!(PreReleaseFilter::constraint_requests_prerelease(">=1.0.0a1"));
     assert!(PreReleaseFilter::constraint_requests_prerelease("==2.0.0b2"));
     assert!(PreReleaseFilter::constraint_requests_prerelease(">=1.0.0.dev1"));
-    
+
     // Constraints that don't request pre-releases
     assert!(!PreReleaseFilter::constraint_requests_prerelease(">=1.0.0"));
     assert!(!PreReleaseFilter::constraint_requests_prerelease("==2.0.0"));
@@ -722,10 +726,10 @@ fn test_prerelease_constraint_detection() {
 #[test]
 fn test_circular_dependency_error_mode() {
     let mut detector = CircularDependencyDetector::new(CycleHandling::Error);
-    
+
     assert!(detector.enter("a").unwrap());
     assert!(detector.enter("b").unwrap());
-    
+
     // Creating a cycle should error
     let result = detector.enter("a");
     assert!(result.is_err());
@@ -734,18 +738,18 @@ fn test_circular_dependency_error_mode() {
 #[test]
 fn test_dependency_graph_scc() {
     let mut graph = DependencyGraph::new();
-    
+
     // Create two SCCs: {a, b, c} and {d}
     graph.add_edge("a", "b");
     graph.add_edge("b", "c");
     graph.add_edge("c", "a");
     graph.add_edge("c", "d");
-    
+
     let sccs = graph.strongly_connected_components();
-    
+
     // Should have at least 2 SCCs
     assert!(sccs.len() >= 2);
-    
+
     // One SCC should have 3 nodes
     let large_scc = sccs.iter().find(|scc| scc.len() == 3);
     assert!(large_scc.is_some());
@@ -754,7 +758,7 @@ fn test_dependency_graph_scc() {
 #[test]
 fn test_extras_available_detection() {
     use dx_py_package_manager::registry::DependencySpec;
-    
+
     let deps = vec![
         DependencySpec {
             name: "pyopenssl".to_string(),
@@ -773,7 +777,7 @@ fn test_extras_available_detection() {
             path: None,
         },
     ];
-    
+
     let available = ExtrasResolver::get_available_extras(&deps);
     assert!(available.contains("security"));
     assert!(available.contains("socks"));

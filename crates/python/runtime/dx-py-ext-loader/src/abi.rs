@@ -32,7 +32,7 @@ impl AbiVersion {
     }
 
     /// Parse ABI version from extension filename
-    /// 
+    ///
     /// Extension filenames follow the pattern:
     /// - Windows: `module.cp311-win_amd64.pyd`
     /// - Linux: `module.cpython-311-x86_64-linux-gnu.so`
@@ -40,11 +40,11 @@ impl AbiVersion {
     pub fn from_filename(filename: &str) -> Option<Self> {
         // Look for cpython version tag like "cp311" or "cpython-311"
         let lower = filename.to_lowercase();
-        
+
         // Try cp{major}{minor} format (e.g., cp311, cp39)
         if let Some(pos) = lower.find("cp3") {
             let version_part = &lower[pos + 3..]; // Skip "cp3"
-            // Try two-digit minor version first (e.g., 11 from cp311)
+                                                  // Try two-digit minor version first (e.g., 11 from cp311)
             if let Some(minor_str) = version_part.get(0..2) {
                 if let Ok(minor) = minor_str.parse::<u32>() {
                     return Some(Self::new(3, minor, 0));
@@ -57,11 +57,11 @@ impl AbiVersion {
                 }
             }
         }
-        
+
         // Try cpython-{major}{minor} format (e.g., cpython-311, cpython-39)
         if let Some(pos) = lower.find("cpython-3") {
             let version_part = &lower[pos + 9..]; // Skip "cpython-3"
-            // Try two-digit minor version first
+                                                  // Try two-digit minor version first
             if let Some(minor_str) = version_part.get(0..2) {
                 if let Ok(minor) = minor_str.parse::<u32>() {
                     return Some(Self::new(3, minor, 0));
@@ -74,12 +74,12 @@ impl AbiVersion {
                 }
             }
         }
-        
+
         None
     }
 
     /// Parse ABI version from extension metadata (if available)
-    /// 
+    ///
     /// This attempts to read the extension's embedded metadata to determine
     /// the exact ABI version it was built for.
     pub fn from_extension_metadata(path: &std::path::Path) -> Option<Self> {
@@ -89,7 +89,7 @@ impl AbiVersion {
                 return Some(abi);
             }
         }
-        
+
         // Could potentially read ELF/PE headers here for more info
         // For now, return None if filename parsing fails
         None
@@ -99,10 +99,7 @@ impl AbiVersion {
     pub fn is_compatible_with(&self, other: &AbiVersion) -> AbiCompatibility {
         if self.major != other.major {
             return AbiCompatibility::Incompatible {
-                reason: format!(
-                    "Major version mismatch: {} vs {}",
-                    self.major, other.major
-                ),
+                reason: format!("Major version mismatch: {} vs {}", self.major, other.major),
             };
         }
 
@@ -128,12 +125,12 @@ impl AbiVersion {
         // Check ABI flags
         if self.abi_flags != other.abi_flags {
             let mut warnings = Vec::new();
-            
+
             // Debug flag mismatch
             if (self.abi_flags & ABI_FLAG_DEBUG) != (other.abi_flags & ABI_FLAG_DEBUG) {
                 warnings.push("Debug flag mismatch".to_string());
             }
-            
+
             if !warnings.is_empty() {
                 return AbiCompatibility::Compatible { warnings };
             }
@@ -150,10 +147,7 @@ impl AbiVersion {
         }
         #[cfg(target_os = "linux")]
         {
-            format!(
-                ".cpython-{}{}-x86_64-linux-gnu.so",
-                self.major, self.minor
-            )
+            format!(".cpython-{}{}-x86_64-linux-gnu.so", self.major, self.minor)
         }
         #[cfg(target_os = "macos")]
         {
@@ -177,7 +171,7 @@ impl AbiVersion {
     }
 
     /// Check if an extension uses the stable ABI (abi3)
-    /// 
+    ///
     /// Stable ABI extensions have filenames like:
     /// - `module.abi3.so` (Linux/macOS)
     /// - `module.pyd` with abi3 tag (Windows)
@@ -187,7 +181,7 @@ impl AbiVersion {
     }
 
     /// Verify stable ABI compatibility
-    /// 
+    ///
     /// Stable ABI extensions built for Python 3.x should work on any Python 3.y where y >= x
     pub fn verify_stable_abi_compat(&self, extension_min_version: &AbiVersion) -> AbiCompatibility {
         if self.major != extension_min_version.major {
@@ -214,11 +208,7 @@ impl AbiVersion {
 
 impl fmt::Display for AbiVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "Python {}.{} (ABI flags: 0x{:x})",
-            self.major, self.minor, self.abi_flags
-        )
+        write!(f, "Python {}.{} (ABI flags: 0x{:x})", self.major, self.minor, self.abi_flags)
     }
 }
 
@@ -279,7 +269,9 @@ mod tests {
 
     #[test]
     fn test_abi_version_from_filename_linux() {
-        let abi = AbiVersion::from_filename("numpy.core._multiarray_umath.cpython-311-x86_64-linux-gnu.so");
+        let abi = AbiVersion::from_filename(
+            "numpy.core._multiarray_umath.cpython-311-x86_64-linux-gnu.so",
+        );
         assert_eq!(abi, Some(AbiVersion::new(3, 11, 0)));
     }
 
@@ -323,7 +315,9 @@ mod tests {
     #[test]
     fn test_stable_abi_detection() {
         assert!(AbiVersion::is_stable_abi_extension("module.abi3.so"));
-        assert!(AbiVersion::is_stable_abi_extension("module.cpython-311-x86_64-linux-gnu.abi3.so"));
+        assert!(AbiVersion::is_stable_abi_extension(
+            "module.cpython-311-x86_64-linux-gnu.abi3.so"
+        ));
         assert!(!AbiVersion::is_stable_abi_extension("module.cpython-311-x86_64-linux-gnu.so"));
     }
 
@@ -331,7 +325,7 @@ mod tests {
     fn test_stable_abi_compat() {
         let runtime = AbiVersion::new(3, 11, 0);
         let ext_min = AbiVersion::new(3, 8, 0);
-        
+
         let compat = runtime.verify_stable_abi_compat(&ext_min);
         assert!(compat.can_load());
     }
@@ -340,7 +334,7 @@ mod tests {
     fn test_stable_abi_compat_too_old_runtime() {
         let runtime = AbiVersion::new(3, 7, 0);
         let ext_min = AbiVersion::new(3, 8, 0);
-        
+
         let compat = runtime.verify_stable_abi_compat(&ext_min);
         assert!(!compat.can_load());
     }

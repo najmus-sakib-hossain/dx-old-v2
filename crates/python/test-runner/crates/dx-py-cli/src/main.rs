@@ -186,7 +186,7 @@ fn run_tests(
     if watch {
         // Build dependency graph
         let mut graph = dx_py_graph::DependencyGraph::new();
-        
+
         // Register test files and their tests
         for test in &all_tests {
             graph.add_file(&test.file_path, true);
@@ -194,17 +194,10 @@ fn run_tests(
         }
 
         // Run watch mode
-        let executor_config = ExecutorConfig::default()
-            .with_workers(workers.unwrap_or(num_cpus::get()));
+        let executor_config =
+            ExecutorConfig::default().with_workers(workers.unwrap_or(num_cpus::get()));
 
-        match watch::run_watch_mode(
-            root,
-            &filter,
-            all_tests,
-            graph,
-            executor_config,
-            verbose,
-        ) {
+        match watch::run_watch_mode(root, &filter, all_tests, graph, executor_config, verbose) {
             Ok(result) => {
                 println!("\nWatch mode summary:");
                 println!("  Total runs: {}", result.total_runs);

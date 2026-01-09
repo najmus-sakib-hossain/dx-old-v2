@@ -16,7 +16,7 @@ pub enum WorkerError {
     /// Failed to spawn worker thread
     #[error("Failed to spawn worker thread {id}: {reason}")]
     SpawnFailed { id: usize, reason: String },
-    
+
     /// Worker is not running
     #[error("Worker {id} is not running")]
     NotRunning { id: usize },
@@ -56,7 +56,7 @@ impl Worker {
     }
 
     /// Start the worker thread
-    /// 
+    ///
     /// Returns an error if the thread cannot be spawned.
     pub fn start(
         &mut self,

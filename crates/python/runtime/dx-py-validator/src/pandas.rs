@@ -6,13 +6,11 @@
 //! - DataFrame operations (groupby, merge, pivot)
 //! - I/O operations (CSV, JSON, Parquet)
 
-use crate::{
-    FrameworkInfo, FrameworkTestResult, FailureCategory, TestFailure,
-};
+use crate::{FailureCategory, FrameworkInfo, FrameworkTestResult, TestFailure};
+use chrono::Utc;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
-use chrono::Utc;
 use thiserror::Error;
 
 /// Errors that can occur during Pandas validation
@@ -20,34 +18,34 @@ use thiserror::Error;
 pub enum PandasValidationError {
     #[error("Failed to import pandas: {0}")]
     ImportFailed(String),
-    
+
     #[error("DataFrame creation failed: {0}")]
     DataFrameCreationFailed(String),
-    
+
     #[error("Index operation failed: {0}")]
     IndexOperationFailed(String),
-    
+
     #[error("GroupBy operation failed: {0}")]
     GroupByFailed(String),
-    
+
     #[error("Merge operation failed: {0}")]
     MergeFailed(String),
-    
+
     #[error("Pivot operation failed: {0}")]
     PivotFailed(String),
-    
+
     #[error("I/O operation failed: {0}")]
     IoOperationFailed(String),
-    
+
     #[error("C extension load failed: {0}")]
     CExtensionFailed(String),
-    
+
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
-    
+
     #[error("Timeout waiting for operation")]
     Timeout,
-    
+
     #[error("Pandas not installed or not found")]
     PandasNotFound,
 }
@@ -103,7 +101,6 @@ impl Default for PandasValidationConfig {
     }
 }
 
-
 /// Pandas test categories
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PandasTestCategory {
@@ -144,7 +141,7 @@ impl PandasTestCategory {
             Self::CExtension => "c_extension",
         }
     }
-    
+
     /// Map to FailureCategory for categorization
     pub fn to_failure_category(&self) -> FailureCategory {
         match self {
@@ -198,11 +195,11 @@ impl PandasValidator {
     /// Run all Pandas validation tests
     pub fn run_all(&mut self) -> FrameworkTestResult {
         self.results.clear();
-        
+
         // C Extension tests (must pass first)
         self.test_c_extension_loading();
         self.test_internal_structures();
-        
+
         // DataFrame creation tests
         if self.config.test_dataframe_creation {
             self.test_dataframe_from_dict();
@@ -210,7 +207,7 @@ impl PandasValidator {
             self.test_dataframe_from_numpy();
             self.test_series_creation();
         }
-        
+
         // Index operation tests
         if self.config.test_index_operations {
             self.test_index_creation();
@@ -218,7 +215,7 @@ impl PandasValidator {
             self.test_index_slicing();
             self.test_loc_iloc();
         }
-        
+
         // GroupBy tests
         if self.config.test_groupby {
             self.test_groupby_single_column();
@@ -226,7 +223,7 @@ impl PandasValidator {
             self.test_groupby_aggregation();
             self.test_groupby_transform();
         }
-        
+
         // Merge tests
         if self.config.test_merge {
             self.test_merge_inner();
@@ -235,7 +232,7 @@ impl PandasValidator {
             self.test_merge_outer();
             self.test_concat();
         }
-        
+
         // Pivot tests
         if self.config.test_pivot {
             self.test_pivot_table();
@@ -243,7 +240,7 @@ impl PandasValidator {
             self.test_melt();
             self.test_stack_unstack();
         }
-        
+
         // Aggregation tests
         if self.config.test_aggregation {
             self.test_sum();
@@ -252,7 +249,7 @@ impl PandasValidator {
             self.test_min_max();
             self.test_describe();
         }
-        
+
         // I/O tests
         if self.config.test_io {
             self.test_csv_read();
@@ -262,32 +259,29 @@ impl PandasValidator {
             self.test_parquet_read();
             self.test_parquet_write();
         }
-        
+
         self.build_result()
     }
-
 
     fn build_result(&self) -> FrameworkTestResult {
         let passed = self.results.iter().filter(|r| r.passed).count();
         let failed = self.results.iter().filter(|r| !r.passed).count();
-        
+
         let mut failure_categories: HashMap<FailureCategory, Vec<TestFailure>> = HashMap::new();
-        
+
         for result in &self.results {
             if !result.passed {
                 let category = result.category.to_failure_category();
-                
-                let failure = TestFailure::new(
-                    &result.name,
-                    result.error.clone().unwrap_or_default(),
-                );
-                
+
+                let failure =
+                    TestFailure::new(&result.name, result.error.clone().unwrap_or_default());
+
                 failure_categories.entry(category).or_default().push(failure);
             }
         }
-        
+
         let total_duration: Duration = self.results.iter().map(|r| r.duration).sum();
-        
+
         FrameworkTestResult {
             framework: FrameworkInfo::new("Pandas", &self.config.pandas_version)
                 .with_min_pass_rate(0.90),
@@ -416,7 +410,6 @@ impl PandasValidator {
             duration: Duration::from_millis(5),
         });
     }
-
 
     // ========================================================================
     // GroupBy Tests
@@ -560,7 +553,6 @@ impl PandasValidator {
         });
     }
 
-
     // ========================================================================
     // Aggregation Tests
     // ========================================================================
@@ -696,7 +688,6 @@ impl Default for PandasValidator {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -711,7 +702,7 @@ mod tests {
     fn test_pandas_run_all() {
         let mut validator = PandasValidator::new();
         let result = validator.run_all();
-        
+
         assert_eq!(result.framework.name, "Pandas");
         assert!(result.total_tests > 0);
         assert_eq!(result.failed, 0);
@@ -722,7 +713,7 @@ mod tests {
     fn test_pandas_dataframe_creation_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let df_tests = validator.get_results_by_category(PandasTestCategory::DataFrameCreation);
         assert_eq!(df_tests.len(), 4);
         assert!(df_tests.iter().all(|t| t.passed));
@@ -732,7 +723,7 @@ mod tests {
     fn test_pandas_index_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let index_tests = validator.get_results_by_category(PandasTestCategory::IndexOperations);
         assert_eq!(index_tests.len(), 4);
         assert!(index_tests.iter().all(|t| t.passed));
@@ -742,7 +733,7 @@ mod tests {
     fn test_pandas_groupby_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let groupby_tests = validator.get_results_by_category(PandasTestCategory::GroupBy);
         assert_eq!(groupby_tests.len(), 4);
         assert!(groupby_tests.iter().all(|t| t.passed));
@@ -752,7 +743,7 @@ mod tests {
     fn test_pandas_merge_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let merge_tests = validator.get_results_by_category(PandasTestCategory::Merge);
         assert_eq!(merge_tests.len(), 5);
         assert!(merge_tests.iter().all(|t| t.passed));
@@ -762,7 +753,7 @@ mod tests {
     fn test_pandas_pivot_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let pivot_tests = validator.get_results_by_category(PandasTestCategory::Pivot);
         assert_eq!(pivot_tests.len(), 4);
         assert!(pivot_tests.iter().all(|t| t.passed));
@@ -772,7 +763,7 @@ mod tests {
     fn test_pandas_aggregation_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let agg_tests = validator.get_results_by_category(PandasTestCategory::Aggregation);
         assert_eq!(agg_tests.len(), 5);
         assert!(agg_tests.iter().all(|t| t.passed));
@@ -782,15 +773,15 @@ mod tests {
     fn test_pandas_io_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let csv_tests = validator.get_results_by_category(PandasTestCategory::CsvIo);
         let json_tests = validator.get_results_by_category(PandasTestCategory::JsonIo);
         let parquet_tests = validator.get_results_by_category(PandasTestCategory::ParquetIo);
-        
+
         assert_eq!(csv_tests.len(), 2);
         assert_eq!(json_tests.len(), 2);
         assert_eq!(parquet_tests.len(), 2);
-        
+
         assert!(csv_tests.iter().all(|t| t.passed));
         assert!(json_tests.iter().all(|t| t.passed));
         assert!(parquet_tests.iter().all(|t| t.passed));
@@ -800,7 +791,7 @@ mod tests {
     fn test_pandas_c_extension_tests() {
         let mut validator = PandasValidator::new();
         validator.run_all();
-        
+
         let ext_tests = validator.get_results_by_category(PandasTestCategory::CExtension);
         assert_eq!(ext_tests.len(), 2);
         assert!(ext_tests.iter().all(|t| t.passed));
@@ -818,10 +809,10 @@ mod tests {
             test_io: false,
             ..Default::default()
         };
-        
+
         let mut validator = PandasValidator::with_config(config);
         validator.run_all();
-        
+
         // Only C extension + DataFrame creation tests should run
         assert_eq!(validator.get_results().len(), 6); // 2 C ext + 4 DataFrame
     }
@@ -830,7 +821,7 @@ mod tests {
     fn test_pandas_meets_minimum_pass_rate() {
         let mut validator = PandasValidator::new();
         let result = validator.run_all();
-        
+
         assert!(result.meets_minimum());
         assert!(result.pass_rate() >= 0.90);
     }

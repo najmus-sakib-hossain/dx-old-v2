@@ -7,15 +7,15 @@
 //! - Database adapters (SQLite3, psycopg2)
 //! - Template engines (Jinja2/MarkupSafe, Django templates)
 
+pub mod database;
 pub mod json;
 pub mod password;
-pub mod database;
 pub mod template;
 
-pub use json::{JsonParser, JsonError};
-pub use password::{PasswordHasher, HashAlgorithm, PasswordError};
-pub use database::{DatabaseAdapter, SqliteAdapter, PostgresAdapter, DatabaseError};
+pub use database::{DatabaseAdapter, DatabaseError, PostgresAdapter, SqliteAdapter};
+pub use json::{JsonError, JsonParser};
+pub use password::{HashAlgorithm, PasswordError, PasswordHasher};
 pub use template::{
-    TemplateCompiler, TemplateRenderer, CompiledTemplate, 
-    Context, ContextValue, Markup, TemplateError, escape_html
+    escape_html, CompiledTemplate, Context, ContextValue, Markup, TemplateCompiler, TemplateError,
+    TemplateRenderer,
 };

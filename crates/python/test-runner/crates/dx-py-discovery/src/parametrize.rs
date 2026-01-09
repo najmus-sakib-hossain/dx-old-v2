@@ -389,31 +389,35 @@ impl ParametrizeExpander {
 
         // Start with first parameter set
         #[allow(clippy::type_complexity)]
-        let mut expanded: Vec<(HashMap<String, String>, Vec<String>, bool, Option<String>)> =
-            param_sets[0]
-                .values
-                .iter()
-                .enumerate()
-                .map(|(idx, vals)| {
-                    let mut params = HashMap::new();
-                    for (name, val) in param_sets[0].argnames.iter().zip(vals.iter()) {
-                        params.insert(name.clone(), val.clone());
-                    }
-                    let id_parts =
-                        vec![param_sets[0].ids[idx].clone().unwrap_or_else(|| idx.to_string())];
-                    let is_xfail = param_sets[0]
-                        .marks
-                        .get(idx)
-                        .map(|m| m.iter().any(|mark| mark == "xfail"))
-                        .unwrap_or(false);
-                    let skip_reason = param_sets[0]
-                        .marks
-                        .get(idx)
-                        .and_then(|m| m.iter().find(|mark| mark.starts_with("skip")))
-                        .map(|_| "marked to skip".to_string());
-                    (params, id_parts, is_xfail, skip_reason)
-                })
-                .collect();
+        let mut expanded: Vec<(
+            HashMap<String, String>,
+            Vec<String>,
+            bool,
+            Option<String>,
+        )> = param_sets[0]
+            .values
+            .iter()
+            .enumerate()
+            .map(|(idx, vals)| {
+                let mut params = HashMap::new();
+                for (name, val) in param_sets[0].argnames.iter().zip(vals.iter()) {
+                    params.insert(name.clone(), val.clone());
+                }
+                let id_parts =
+                    vec![param_sets[0].ids[idx].clone().unwrap_or_else(|| idx.to_string())];
+                let is_xfail = param_sets[0]
+                    .marks
+                    .get(idx)
+                    .map(|m| m.iter().any(|mark| mark == "xfail"))
+                    .unwrap_or(false);
+                let skip_reason = param_sets[0]
+                    .marks
+                    .get(idx)
+                    .and_then(|m| m.iter().find(|mark| mark.starts_with("skip")))
+                    .map(|_| "marked to skip".to_string());
+                (params, id_parts, is_xfail, skip_reason)
+            })
+            .collect();
 
         // Multiply with remaining parameter sets
         for param_set in param_sets.iter().skip(1) {

@@ -3,7 +3,7 @@
 //! Provides type hint validation for FastAPI endpoint parameters
 //! and return types.
 
-use crate::pydantic::{FieldType, PydanticModel, ModelValidator, ValidationError};
+use crate::pydantic::{FieldType, ModelValidator, PydanticModel, ValidationError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use std::collections::HashMap;
@@ -14,13 +14,13 @@ use thiserror::Error;
 pub enum EndpointValidationError {
     #[error("Parameter validation failed: {0}")]
     ParameterError(String),
-    
+
     #[error("Body validation failed: {0}")]
     BodyError(String),
-    
+
     #[error("Response validation failed: {0}")]
     ResponseError(String),
-    
+
     #[error("Type mismatch: expected {expected}, got {actual}")]
     TypeMismatch { expected: String, actual: String },
 }
@@ -75,14 +75,20 @@ impl TypeValidator {
     }
 
     /// Validate a value against a type
-    pub fn validate(&self, value: &JsonValue, field_type: &FieldType) -> Result<JsonValue, ValidationError> {
+    pub fn validate(
+        &self,
+        value: &JsonValue,
+        field_type: &FieldType,
+    ) -> Result<JsonValue, ValidationError> {
         match field_type {
             FieldType::String => self.validate_string(value),
             FieldType::Integer => self.validate_integer(value),
             FieldType::Float => self.validate_float(value),
             FieldType::Boolean => self.validate_boolean(value),
             FieldType::List(inner) => self.validate_list(value, inner),
-            FieldType::Dict(key_type, value_type) => self.validate_dict(value, key_type, value_type),
+            FieldType::Dict(key_type, value_type) => {
+                self.validate_dict(value, key_type, value_type)
+            }
             FieldType::Optional(inner) => self.validate_optional(value, inner),
             FieldType::Model(name) => self.model_validator.validate(name, value),
             FieldType::Any => Ok(value.clone()),
@@ -103,13 +109,13 @@ impl TypeValidator {
         } else if let Some(n) = value.as_f64() {
             Ok(JsonValue::Number((n as i64).into()))
         } else if let Some(s) = value.as_str() {
-            s.parse::<i64>()
-                .map(|n| JsonValue::Number(n.into()))
-                .map_err(|_| ValidationError::InvalidType {
+            s.parse::<i64>().map(|n| JsonValue::Number(n.into())).map_err(|_| {
+                ValidationError::InvalidType {
                     field: "value".to_string(),
                     expected: "integer".to_string(),
                     actual: "string".to_string(),
-                })
+                }
+            })
         } else {
             Err(ValidationError::InvalidType {
                 field: "value".to_string(),
@@ -124,7 +130,9 @@ impl TypeValidator {
             Ok(JsonValue::Number(serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into())))
         } else if let Some(s) = value.as_str() {
             s.parse::<f64>()
-                .map(|n| JsonValue::Number(serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into())))
+                .map(|n| {
+                    JsonValue::Number(serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into()))
+                })
                 .map_err(|_| ValidationError::InvalidType {
                     field: "value".to_string(),
                     expected: "float".to_string(),
@@ -163,11 +171,14 @@ impl TypeValidator {
         }
     }
 
-    fn validate_list(&self, value: &JsonValue, inner: &FieldType) -> Result<JsonValue, ValidationError> {
+    fn validate_list(
+        &self,
+        value: &JsonValue,
+        inner: &FieldType,
+    ) -> Result<JsonValue, ValidationError> {
         if let Some(arr) = value.as_array() {
-            let validated: Result<Vec<JsonValue>, _> = arr.iter()
-                .map(|v| self.validate(v, inner))
-                .collect();
+            let validated: Result<Vec<JsonValue>, _> =
+                arr.iter().map(|v| self.validate(v, inner)).collect();
             Ok(JsonValue::Array(validated?))
         } else {
             Err(ValidationError::InvalidType {
@@ -178,7 +189,12 @@ impl TypeValidator {
         }
     }
 
-    fn validate_dict(&self, value: &JsonValue, _key_type: &FieldType, value_type: &FieldType) -> Result<JsonValue, ValidationError> {
+    fn validate_dict(
+        &self,
+        value: &JsonValue,
+        _key_type: &FieldType,
+        value_type: &FieldType,
+    ) -> Result<JsonValue, ValidationError> {
         if let Some(obj) = value.as_object() {
             let mut result = serde_json::Map::new();
             for (k, v) in obj {
@@ -195,7 +211,11 @@ impl TypeValidator {
         }
     }
 
-    fn validate_optional(&self, value: &JsonValue, inner: &FieldType) -> Result<JsonValue, ValidationError> {
+    fn validate_optional(
+        &self,
+        value: &JsonValue,
+        inner: &FieldType,
+    ) -> Result<JsonValue, ValidationError> {
         if value.is_null() {
             Ok(JsonValue::Null)
         } else {
@@ -220,7 +240,6 @@ fn json_type_name(value: &JsonValue) -> &'static str {
         JsonValue::Object(_) => "object",
     }
 }
-
 
 /// Endpoint parameter definition
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -363,24 +382,28 @@ impl EndpointValidator {
 
         for param in &self.parameters {
             let raw_value = match param.source {
-                ParameterSource::Path => path_params.get(&param.name).map(|s| JsonValue::String(s.clone())),
-                ParameterSource::Query => query_params.get(&param.name).map(|s| JsonValue::String(s.clone())),
-                ParameterSource::Header => headers.get(&param.name.to_lowercase()).map(|s| JsonValue::String(s.clone())),
+                ParameterSource::Path => {
+                    path_params.get(&param.name).map(|s| JsonValue::String(s.clone()))
+                }
+                ParameterSource::Query => {
+                    query_params.get(&param.name).map(|s| JsonValue::String(s.clone()))
+                }
+                ParameterSource::Header => {
+                    headers.get(&param.name.to_lowercase()).map(|s| JsonValue::String(s.clone()))
+                }
                 ParameterSource::Body => body.cloned(),
                 ParameterSource::Cookie => None, // Not implemented yet
             };
 
             match raw_value {
-                Some(value) => {
-                    match self.type_validator.validate(&value, &param.param_type) {
-                        Ok(validated) => {
-                            values.insert(param.name.clone(), validated);
-                        }
-                        Err(e) => {
-                            errors.push(e);
-                        }
+                Some(value) => match self.type_validator.validate(&value, &param.param_type) {
+                    Ok(validated) => {
+                        values.insert(param.name.clone(), validated);
                     }
-                }
+                    Err(e) => {
+                        errors.push(e);
+                    }
+                },
                 None => {
                     if param.required {
                         if let Some(ref default) = param.default {
@@ -427,8 +450,9 @@ mod tests {
     #[test]
     fn test_type_validator_string() {
         let validator = TypeValidator::new();
-        
-        let result = validator.validate(&JsonValue::String("hello".to_string()), &FieldType::String);
+
+        let result =
+            validator.validate(&JsonValue::String("hello".to_string()), &FieldType::String);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), JsonValue::String("hello".to_string()));
     }
@@ -436,11 +460,11 @@ mod tests {
     #[test]
     fn test_type_validator_integer() {
         let validator = TypeValidator::new();
-        
+
         let result = validator.validate(&JsonValue::Number(42.into()), &FieldType::Integer);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), JsonValue::Number(42.into()));
-        
+
         // String coercion
         let result = validator.validate(&JsonValue::String("123".to_string()), &FieldType::Integer);
         assert!(result.is_ok());
@@ -450,12 +474,13 @@ mod tests {
     #[test]
     fn test_type_validator_boolean() {
         let validator = TypeValidator::new();
-        
+
         let result = validator.validate(&JsonValue::Bool(true), &FieldType::Boolean);
         assert!(result.is_ok());
-        
+
         // String coercion
-        let result = validator.validate(&JsonValue::String("true".to_string()), &FieldType::Boolean);
+        let result =
+            validator.validate(&JsonValue::String("true".to_string()), &FieldType::Boolean);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), JsonValue::Bool(true));
     }
@@ -463,7 +488,7 @@ mod tests {
     #[test]
     fn test_type_validator_list() {
         let validator = TypeValidator::new();
-        
+
         let value = serde_json::json!([1, 2, 3]);
         let result = validator.validate(&value, &FieldType::List(Box::new(FieldType::Integer)));
         assert!(result.is_ok());
@@ -471,9 +496,8 @@ mod tests {
 
     #[test]
     fn test_endpoint_parameter_path() {
-        let param = EndpointParameter::path("id", FieldType::Integer)
-            .with_description("User ID");
-        
+        let param = EndpointParameter::path("id", FieldType::Integer).with_description("User ID");
+
         assert_eq!(param.name, "id");
         assert_eq!(param.source, ParameterSource::Path);
         assert!(param.required);
@@ -483,7 +507,7 @@ mod tests {
     fn test_endpoint_parameter_query() {
         let param = EndpointParameter::query("page", FieldType::Integer)
             .with_default(JsonValue::Number(1.into()));
-        
+
         assert_eq!(param.name, "page");
         assert_eq!(param.source, ParameterSource::Query);
         assert!(!param.required);
@@ -494,17 +518,19 @@ mod tests {
     fn test_endpoint_validator() {
         let mut validator = EndpointValidator::new();
         validator.add_parameter(EndpointParameter::path("id", FieldType::Integer));
-        validator.add_parameter(EndpointParameter::query("page", FieldType::Integer)
-            .with_default(JsonValue::Number(1.into())));
-        
+        validator.add_parameter(
+            EndpointParameter::query("page", FieldType::Integer)
+                .with_default(JsonValue::Number(1.into())),
+        );
+
         let mut path_params = HashMap::new();
         path_params.insert("id".to_string(), "42".to_string());
-        
+
         let query_params = HashMap::new();
         let headers = HashMap::new();
-        
+
         let result = validator.validate_request(&path_params, &query_params, &headers, None);
-        
+
         assert!(result.valid);
         assert_eq!(result.values.get("id"), Some(&JsonValue::Number(42.into())));
         assert_eq!(result.values.get("page"), Some(&JsonValue::Number(1.into())));
@@ -514,13 +540,13 @@ mod tests {
     fn test_endpoint_validator_missing_required() {
         let mut validator = EndpointValidator::new();
         validator.add_parameter(EndpointParameter::path("id", FieldType::Integer));
-        
+
         let path_params = HashMap::new();
         let query_params = HashMap::new();
         let headers = HashMap::new();
-        
+
         let result = validator.validate_request(&path_params, &query_params, &headers, None);
-        
+
         assert!(!result.valid);
         assert!(!result.errors.is_empty());
     }

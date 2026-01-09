@@ -113,10 +113,7 @@ impl CachedArtifact {
         relocations: Vec<Relocation>,
         profile_data: Vec<u8>,
     ) -> Self {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0); // Use 0 if system time is before UNIX epoch (shouldn't happen)
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0); // Use 0 if system time is before UNIX epoch (shouldn't happen)
 
         Self {
             tier,

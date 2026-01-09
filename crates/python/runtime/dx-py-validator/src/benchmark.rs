@@ -99,9 +99,7 @@ impl BenchmarkConfig {
             ));
         }
         if self.timeout.is_zero() {
-            return Err(BenchmarkError::InvalidConfig(
-                "timeout must be > 0".to_string(),
-            ));
+            return Err(BenchmarkError::InvalidConfig("timeout must be > 0".to_string()));
         }
         Ok(())
     }
@@ -207,7 +205,6 @@ impl RealWorldBenchmark {
     }
 }
 
-
 /// Benchmark runner for real-world framework benchmarks
 pub struct BenchmarkRunner {
     config: BenchmarkConfig,
@@ -233,12 +230,7 @@ impl BenchmarkRunner {
         // Run on CPython
         let cpython_result = self.run_benchmark(&self.config.cpython_interpreter, script)?;
 
-        Ok(RealWorldBenchmark::new(
-            framework,
-            workload,
-            dxpy_result,
-            cpython_result,
-        ))
+        Ok(RealWorldBenchmark::new(framework, workload, dxpy_result, cpython_result))
     }
 
     /// Run a benchmark on a specific interpreter
@@ -317,19 +309,22 @@ impl BenchmarkRunner {
         self.config.validate()?;
 
         // Run on DX-Py
-        let dxpy_result =
-            self.run_throughput_test(&self.config.dxpy_interpreter, setup_script, request_script, num_requests)?;
+        let dxpy_result = self.run_throughput_test(
+            &self.config.dxpy_interpreter,
+            setup_script,
+            request_script,
+            num_requests,
+        )?;
 
         // Run on CPython
-        let cpython_result =
-            self.run_throughput_test(&self.config.cpython_interpreter, setup_script, request_script, num_requests)?;
+        let cpython_result = self.run_throughput_test(
+            &self.config.cpython_interpreter,
+            setup_script,
+            request_script,
+            num_requests,
+        )?;
 
-        Ok(RealWorldBenchmark::new(
-            framework,
-            workload,
-            dxpy_result,
-            cpython_result,
-        ))
+        Ok(RealWorldBenchmark::new(framework, workload, dxpy_result, cpython_result))
     }
 
     /// Run a throughput test
@@ -476,7 +471,6 @@ for _ in range(100):
         ]
     }
 }
-
 
 /// NumPy-specific benchmark suite
 pub struct NumpyBenchmarks {
@@ -722,7 +716,6 @@ for _ in range(100):
     }
 }
 
-
 /// Benchmark report generator
 pub struct BenchmarkReportGenerator {
     results: Vec<RealWorldBenchmark>,
@@ -730,7 +723,9 @@ pub struct BenchmarkReportGenerator {
 
 impl BenchmarkReportGenerator {
     pub fn new() -> Self {
-        Self { results: Vec::new() }
+        Self {
+            results: Vec::new(),
+        }
     }
 
     pub fn add_result(&mut self, result: RealWorldBenchmark) {
@@ -753,10 +748,7 @@ impl BenchmarkReportGenerator {
         // Group by framework
         let mut by_framework: HashMap<&str, Vec<&RealWorldBenchmark>> = HashMap::new();
         for result in &self.results {
-            by_framework
-                .entry(&result.framework)
-                .or_default()
-                .push(result);
+            by_framework.entry(&result.framework).or_default().push(result);
         }
 
         for (framework, results) in by_framework {
@@ -844,19 +836,17 @@ pub fn validate_benchmark_metrics(benchmark: &RealWorldBenchmark) -> BenchmarkVa
     }
 
     // Check for appropriate metrics based on framework type
-    let is_web_framework = matches!(
-        benchmark.framework.as_str(),
-        "Django" | "Flask" | "FastAPI"
-    );
+    let is_web_framework = matches!(benchmark.framework.as_str(), "Django" | "Flask" | "FastAPI");
 
     if is_web_framework {
         // Web frameworks should have throughput for request benchmarks
         if (benchmark.workload.contains("request") || benchmark.workload.contains("latency"))
-            && benchmark.dxpy_result.throughput.is_none() {
-                validation.warnings.push(
-                    "Web framework benchmark missing throughput metric".to_string(),
-                );
-            }
+            && benchmark.dxpy_result.throughput.is_none()
+        {
+            validation
+                .warnings
+                .push("Web framework benchmark missing throughput metric".to_string());
+        }
     }
 
     // Check for reasonable speedup values

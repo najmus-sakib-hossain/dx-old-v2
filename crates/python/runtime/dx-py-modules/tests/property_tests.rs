@@ -769,7 +769,6 @@ class MyClass:
     }
 }
 
-
 /// Property 5: Module Import Completeness
 /// Verifies that after import, all functions and classes are callable objects
 mod module_completeness_tests {
@@ -950,19 +949,19 @@ mod module_completeness_tests {
         ) {
             assert_eq!(PyValue::None.type_name(), "NoneType");
             assert_eq!(PyValue::Bool(true).type_name(), "bool");
-            
+
             let int_v = PyValue::Int(int_val);
             prop_assert_eq!(int_v.type_name(), "int");
-            
+
             let float_v = PyValue::Float(float_val);
             prop_assert_eq!(float_v.type_name(), "float");
-            
+
             let str_v = PyValue::Str(str_val);
             prop_assert_eq!(str_v.type_name(), "str");
-            
+
             let list_v = PyValue::List(vec![]);
             prop_assert_eq!(list_v.type_name(), "list");
-            
+
             let dict_v = PyValue::Dict(std::collections::HashMap::new());
             prop_assert_eq!(dict_v.type_name(), "dict");
         }

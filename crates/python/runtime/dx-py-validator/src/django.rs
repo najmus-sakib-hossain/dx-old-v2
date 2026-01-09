@@ -7,14 +7,14 @@
 //! - Django core test suite execution
 
 use crate::{
-    FrameworkInfo, FrameworkTestResult, TestRunner, TestRunConfig,
-    TestResultParser, TestFormat, FailureCategorizer, FailureCategory, TestFailure,
+    FailureCategorizer, FailureCategory, FrameworkInfo, FrameworkTestResult, TestFailure,
+    TestFormat, TestResultParser, TestRunConfig, TestRunner,
 };
+use chrono::Utc;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::Duration;
 use std::process::Stdio;
-use chrono::Utc;
+use std::time::Duration;
 use thiserror::Error;
 
 /// Errors that can occur during Django validation
@@ -22,19 +22,19 @@ use thiserror::Error;
 pub enum DjangoValidationError {
     #[error("Failed to create Django project: {0}")]
     ProjectCreationFailed(String),
-    
+
     #[error("Development server failed to start: {0}")]
     DevServerFailed(String),
-    
+
     #[error("Django test suite failed: {0}")]
     TestSuiteFailed(String),
-    
+
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
-    
+
     #[error("Timeout waiting for operation")]
     Timeout,
-    
+
     #[error("Django not installed or not found")]
     DjangoNotFound,
 }
@@ -76,7 +76,7 @@ impl Default for DjangoValidationConfig {
             temp_dir: None,
             run_django_tests: true,
             test_project_creation: true,
-            test_dev_server: false,  // Requires network
+            test_dev_server: false, // Requires network
             test_orm: true,
             test_templates: true,
             timeout: Duration::from_secs(300),
@@ -312,9 +312,7 @@ impl DjangoValidator {
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(DjangoValidationError::ProjectCreationFailed(
-                stderr.to_string()
-            ));
+            return Err(DjangoValidationError::ProjectCreationFailed(stderr.to_string()));
         }
 
         // Verify project structure
@@ -327,16 +325,14 @@ impl DjangoValidator {
 
         for file in &expected_files {
             if !file.exists() {
-                return Err(DjangoValidationError::ProjectCreationFailed(
-                    format!("Missing expected file: {}", file.display())
-                ));
+                return Err(DjangoValidationError::ProjectCreationFailed(format!(
+                    "Missing expected file: {}",
+                    file.display()
+                )));
             }
         }
 
-        Ok(format!(
-            "Successfully created Django project at {}",
-            project_path.display()
-        ))
+        Ok(format!("Successfully created Django project at {}", project_path.display()))
     }
 
     /// Test Django development server startup
@@ -351,10 +347,15 @@ impl DjangoValidator {
         }
 
         let port = self.config.dev_server_port;
-        
+
         // Start the development server
         let mut child = std::process::Command::new(&self.config.interpreter)
-            .args(["manage.py", "runserver", &format!("127.0.0.1:{}", port), "--noreload"])
+            .args([
+                "manage.py",
+                "runserver",
+                &format!("127.0.0.1:{}", port),
+                "--noreload",
+            ])
             .current_dir(&project_path)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -374,9 +375,10 @@ impl DjangoValidator {
 
         match client_result {
             Ok(_) => Ok(format!("Development server started successfully on port {}", port)),
-            Err(e) => Err(DjangoValidationError::DevServerFailed(
-                format!("Could not connect to server: {}", e)
-            )),
+            Err(e) => Err(DjangoValidationError::DevServerFailed(format!(
+                "Could not connect to server: {}",
+                e
+            ))),
         }
     }
 
@@ -438,7 +440,7 @@ print("All ORM operations passed")
 "#;
 
         let output = self.run_python_script(test_script)?;
-        
+
         if output.contains("All ORM operations passed") {
             Ok("ORM operations validated successfully".to_string())
         } else {
@@ -502,7 +504,7 @@ print("All template operations passed")
 "#;
 
         let output = self.run_python_script(test_script)?;
-        
+
         if output.contains("All template operations passed") {
             Ok("Template rendering validated successfully".to_string())
         } else {
@@ -574,7 +576,7 @@ print("All template operations passed")
                     }
                 }
             }
-            
+
             // Count failures from "FAILED (failures=X)" or "FAILED (errors=X)"
             if line.contains("FAILED") {
                 if let Some(start) = line.find("failures=") {
@@ -614,9 +616,7 @@ print("All template operations passed")
         let stderr = String::from_utf8_lossy(&output.stderr);
 
         if !output.status.success() {
-            return Err(DjangoValidationError::TestSuiteFailed(
-                format!("{}\n{}", stdout, stderr)
-            ));
+            return Err(DjangoValidationError::TestSuiteFailed(format!("{}\n{}", stdout, stderr)));
         }
 
         Ok(format!("{}\n{}", stdout, stderr))
@@ -732,7 +732,11 @@ pub struct SubsystemResult {
 
 impl SubsystemResult {
     pub fn pass_rate(&self) -> f64 {
-        if self.total == 0 { 0.0 } else { self.passed as f64 / self.total as f64 }
+        if self.total == 0 {
+            0.0
+        } else {
+            self.passed as f64 / self.total as f64
+        }
     }
 }
 
@@ -766,7 +770,7 @@ mod tests {
             .with_timeout(Duration::from_secs(60))
             .with_interpreter("python3")
             .with_dev_server_port(9000);
-        
+
         assert_eq!(config.django_version, "4.2");
         assert_eq!(config.project_path, Some("/tmp/test".to_string()));
         assert_eq!(config.timeout, Duration::from_secs(60));
@@ -791,7 +795,7 @@ mod tests {
         let config = DjangoValidationConfig::new("4.2");
         let validator = DjangoValidator::new(config);
         let info = validator.framework_info();
-        
+
         assert_eq!(info.name, "Django");
         assert_eq!(info.version, "4.2");
         assert_eq!(info.min_pass_rate, 0.90);
@@ -799,15 +803,39 @@ mod tests {
 
     #[test]
     fn test_django_test_category() {
-        assert_eq!(DjangoTestCategory::from_test_name("test_model_creation"), DjangoTestCategory::Orm);
-        assert_eq!(DjangoTestCategory::from_test_name("test_template_render"), DjangoTestCategory::Templates);
-        assert_eq!(DjangoTestCategory::from_test_name("test_url_routing"), DjangoTestCategory::Urls);
-        assert_eq!(DjangoTestCategory::from_test_name("test_form_validation"), DjangoTestCategory::Forms);
-        assert_eq!(DjangoTestCategory::from_test_name("test_admin_site"), DjangoTestCategory::Admin);
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_model_creation"),
+            DjangoTestCategory::Orm
+        );
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_template_render"),
+            DjangoTestCategory::Templates
+        );
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_url_routing"),
+            DjangoTestCategory::Urls
+        );
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_form_validation"),
+            DjangoTestCategory::Forms
+        );
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_admin_site"),
+            DjangoTestCategory::Admin
+        );
         assert_eq!(DjangoTestCategory::from_test_name("test_user_login"), DjangoTestCategory::Auth);
-        assert_eq!(DjangoTestCategory::from_test_name("test_middleware_process"), DjangoTestCategory::Middleware);
-        assert_eq!(DjangoTestCategory::from_test_name("test_static_files"), DjangoTestCategory::StaticFiles);
-        assert_eq!(DjangoTestCategory::from_test_name("test_management_command"), DjangoTestCategory::ManagementCommands);
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_middleware_process"),
+            DjangoTestCategory::Middleware
+        );
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_static_files"),
+            DjangoTestCategory::StaticFiles
+        );
+        assert_eq!(
+            DjangoTestCategory::from_test_name("test_management_command"),
+            DjangoTestCategory::ManagementCommands
+        );
         assert_eq!(DjangoTestCategory::from_test_name("test_something"), DjangoTestCategory::Core);
     }
 
@@ -846,14 +874,14 @@ mod tests {
     fn test_parse_django_test_output() {
         let config = DjangoValidationConfig::default();
         let validator = DjangoValidator::new(config);
-        
+
         let output = r#"
 test_basic (tests.TestCase) ... ok
 test_advanced (tests.TestCase) ... FAIL
 Ran 10 tests in 1.234s
 FAILED (failures=2, errors=1)
 "#;
-        
+
         let (total, passed, failed, _failures) = validator.parse_django_test_output(output);
         assert_eq!(total, 10);
         assert_eq!(failed, 3); // 2 failures + 1 error
@@ -864,14 +892,14 @@ FAILED (failures=2, errors=1)
     fn test_parse_django_test_output_success() {
         let config = DjangoValidationConfig::default();
         let validator = DjangoValidator::new(config);
-        
+
         let output = r#"
 test_basic (tests.TestCase) ... ok
 test_advanced (tests.TestCase) ... ok
 Ran 5 tests in 0.500s
 OK
 "#;
-        
+
         let (total, passed, failed, failures) = validator.parse_django_test_output(output);
         assert_eq!(total, 5);
         assert_eq!(passed, 5);
@@ -883,10 +911,10 @@ OK
     fn test_django_validation_error_display() {
         let err = DjangoValidationError::ProjectCreationFailed("test error".to_string());
         assert!(err.to_string().contains("test error"));
-        
+
         let err = DjangoValidationError::DevServerFailed("server error".to_string());
         assert!(err.to_string().contains("server error"));
-        
+
         let err = DjangoValidationError::Timeout;
         assert!(err.to_string().contains("Timeout"));
     }
@@ -900,7 +928,7 @@ OK
             output: "test output".to_string(),
             failures_by_category: HashMap::new(),
         };
-        
+
         assert_eq!(result.total, 100);
         assert_eq!(result.passed, 95);
         assert_eq!(result.failed, 5);

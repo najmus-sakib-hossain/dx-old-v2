@@ -1,28 +1,28 @@
 //! Test runner for executing Python test suites via subprocess
 
-use crate::{FrameworkInfo, FrameworkTestResult, FailureCategory, TestFailure};
-use crate::parser::{TestResultParser, TestFormat};
 use crate::failure::FailureCategorizer;
+use crate::parser::{TestFormat, TestResultParser};
+use crate::{FailureCategory, FrameworkInfo, FrameworkTestResult, TestFailure};
+use chrono::Utc;
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
-use chrono::Utc;
 use thiserror::Error;
-use tokio::process::Command;
 use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::process::Command;
 
 /// Errors that can occur during test execution
 #[derive(Debug, Error)]
 pub enum RunnerError {
     #[error("Failed to spawn test process: {0}")]
     SpawnError(#[from] std::io::Error),
-    
+
     #[error("Test execution timed out after {0:?}")]
     Timeout(Duration),
-    
+
     #[error("Failed to parse test output: {0}")]
     ParseError(String),
-    
+
     #[error("Python interpreter not found: {0}")]
     InterpreterNotFound(String),
 }
@@ -125,43 +125,42 @@ impl TestRunner {
     /// Execute the test command and capture output
     async fn execute_tests(&self, framework: &FrameworkInfo) -> Result<TestOutput, RunnerError> {
         let start = Instant::now();
-        
+
         // Build the command
         let mut cmd = Command::new(&self.config.interpreter);
-        
+
         // Parse the test command into parts
         let parts: Vec<&str> = framework.test_command.split_whitespace().collect();
         if !parts.is_empty() {
             cmd.arg("-m");
             cmd.args(&parts);
         }
-        
+
         // Add extra arguments
         cmd.args(&self.config.extra_args);
-        
+
         // Set working directory if specified
         if let Some(ref dir) = framework.working_dir {
             cmd.current_dir(dir);
         }
-        
+
         // Set environment variables
         for (key, value) in &framework.env_vars {
             cmd.env(key, value);
         }
-        
+
         // Configure output capture
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
-        
+
         // Spawn the process
         let mut child = cmd.spawn()?;
-        
+
         // Capture output with timeout
         let stdout = match child.stdout.take() {
             Some(stdout) => stdout,
             None => {
-                return Err(RunnerError::SpawnError(std::io::Error::new(
-                    std::io::ErrorKind::Other,
+                return Err(RunnerError::SpawnError(std::io::Error::other(
                     "Failed to capture stdout - pipe not available",
                 )));
             }
@@ -169,18 +168,17 @@ impl TestRunner {
         let stderr = match child.stderr.take() {
             Some(stderr) => stderr,
             None => {
-                return Err(RunnerError::SpawnError(std::io::Error::new(
-                    std::io::ErrorKind::Other,
+                return Err(RunnerError::SpawnError(std::io::Error::other(
                     "Failed to capture stderr - pipe not available",
                 )));
             }
         };
-        
+
         let mut stdout_reader = BufReader::new(stdout).lines();
         let mut stderr_reader = BufReader::new(stderr).lines();
-        
+
         let mut output = String::new();
-        
+
         // Read output with timeout
         let timeout_result = tokio::time::timeout(self.config.timeout, async {
             loop {
@@ -208,8 +206,9 @@ impl TestRunner {
                 }
             }
             Ok(())
-        }).await;
-        
+        })
+        .await;
+
         match timeout_result {
             Ok(Ok(())) => {}
             Ok(Err(e)) => return Err(e),
@@ -219,10 +218,10 @@ impl TestRunner {
                 return Err(RunnerError::Timeout(self.config.timeout));
             }
         }
-        
+
         let status = child.wait().await?;
         let duration = start.elapsed();
-        
+
         Ok(TestOutput {
             output,
             exit_code: status.code(),
@@ -236,20 +235,19 @@ impl TestRunner {
         framework: &FrameworkInfo,
         output: TestOutput,
     ) -> Result<FrameworkTestResult, RunnerError> {
-        let parsed = self.parser.parse(&output.output)
+        let parsed = self
+            .parser
+            .parse(&output.output)
             .map_err(|e| RunnerError::ParseError(e.to_string()))?;
-        
+
         // Categorize failures
         let mut failure_categories: HashMap<FailureCategory, Vec<TestFailure>> = HashMap::new();
-        
+
         for failure in &parsed.failures {
             let category = self.categorizer.categorize(failure);
-            failure_categories
-                .entry(category)
-                .or_default()
-                .push(failure.clone());
+            failure_categories.entry(category).or_default().push(failure.clone());
         }
-        
+
         Ok(FrameworkTestResult {
             framework: framework.clone(),
             total_tests: parsed.total,
@@ -292,7 +290,7 @@ mod tests {
             .with_test_command("pytest django/tests")
             .with_min_pass_rate(0.90)
             .with_env("DJANGO_SETTINGS_MODULE", "tests.settings");
-        
+
         assert_eq!(info.name, "Django");
         assert_eq!(info.version, "4.2");
         assert_eq!(info.min_pass_rate, 0.90);

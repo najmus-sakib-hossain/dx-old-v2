@@ -1,6 +1,6 @@
 //! Compatibility matrix generation for framework validation results
 
-use crate::{FrameworkTestResult, FailureCategory, CompatibilitySnapshot};
+use crate::{CompatibilitySnapshot, FailureCategory, FrameworkTestResult};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -67,16 +67,29 @@ impl FrameworkResult {
     /// Create from a test result
     pub fn from_result(result: &FrameworkTestResult) -> Self {
         let entry = MatrixEntry::from(result);
-        
+
         let (status, summary) = if entry.meets_minimum {
-            ("✅".to_string(), format!("{:.1}% pass rate - meets requirements", entry.pass_rate * 100.0))
+            (
+                "✅".to_string(),
+                format!("{:.1}% pass rate - meets requirements", entry.pass_rate * 100.0),
+            )
         } else if entry.pass_rate >= 0.5 {
-            ("⚠️".to_string(), format!("{:.1}% pass rate - partial compatibility", entry.pass_rate * 100.0))
+            (
+                "⚠️".to_string(),
+                format!("{:.1}% pass rate - partial compatibility", entry.pass_rate * 100.0),
+            )
         } else {
-            ("❌".to_string(), format!("{:.1}% pass rate - not compatible", entry.pass_rate * 100.0))
+            (
+                "❌".to_string(),
+                format!("{:.1}% pass rate - not compatible", entry.pass_rate * 100.0),
+            )
         };
 
-        Self { entry, status, summary }
+        Self {
+            entry,
+            status,
+            summary,
+        }
     }
 }
 
@@ -128,47 +141,46 @@ impl CompatibilityMatrix {
         if self.results.is_empty() {
             return 0.0;
         }
-        
+
         // Weight by number of tests
         let total_tests: usize = self.results.iter().map(|r| r.total_tests).sum();
         if total_tests == 0 {
             return 0.0;
         }
-        
-        let weighted_sum: f64 = self.results.iter()
-            .map(|r| r.pass_rate() * r.total_tests as f64)
-            .sum();
-        
+
+        let weighted_sum: f64 =
+            self.results.iter().map(|r| r.pass_rate() * r.total_tests as f64).sum();
+
         (weighted_sum / total_tests as f64) * 100.0
     }
 
     /// Get failure summary across all frameworks
     pub fn failure_summary(&self) -> HashMap<FailureCategory, usize> {
         let mut summary: HashMap<FailureCategory, usize> = HashMap::new();
-        
+
         for result in &self.results {
             for (category, failures) in &result.failure_categories {
                 *summary.entry(*category).or_insert(0) += failures.len();
             }
         }
-        
+
         summary
     }
 
     /// Generate markdown compatibility report
     pub fn generate_markdown(&self) -> String {
         let mut md = String::new();
-        
+
         // Header
         md.push_str("# DX-Py Compatibility Matrix\n\n");
         md.push_str(&format!("**DX-Py Version:** {}\n\n", self.dx_py_version));
         md.push_str(&format!("**Overall Score:** {:.1}%\n\n", self.overall_score()));
-        
+
         // Summary table
         md.push_str("## Framework Compatibility\n\n");
         md.push_str("| Framework | Version | Status | Pass Rate | Passed | Failed | Skipped |\n");
         md.push_str("|-----------|---------|--------|-----------|--------|--------|--------|\n");
-        
+
         for result in &self.results {
             let fr = FrameworkResult::from_result(result);
             md.push_str(&format!(
@@ -182,64 +194,70 @@ impl CompatibilityMatrix {
                 fr.entry.skipped
             ));
         }
-        
+
         md.push('\n');
-        
+
         // Failure breakdown
         let failure_summary = self.failure_summary();
         if !failure_summary.is_empty() {
             md.push_str("## Failure Breakdown\n\n");
             md.push_str("| Category | Count |\n");
             md.push_str("|----------|-------|\n");
-            
+
             let mut sorted: Vec<_> = failure_summary.iter().collect();
             sorted.sort_by(|a, b| b.1.cmp(a.1));
-            
+
             for (category, count) in sorted {
                 md.push_str(&format!("| {} | {} |\n", category.description(), count));
             }
-            
+
             md.push('\n');
         }
-        
+
         // Per-framework details
         md.push_str("## Framework Details\n\n");
-        
+
         for result in &self.results {
             md.push_str(&format!("### {}\n\n", result.framework.name));
             md.push_str(&format!("- **Version:** {}\n", result.framework.version));
             md.push_str(&format!("- **Pass Rate:** {:.1}%\n", result.pass_rate() * 100.0));
             md.push_str(&format!("- **Total Tests:** {}\n", result.total_tests));
             md.push_str(&format!("- **Duration:** {:.2}s\n", result.duration.as_secs_f64()));
-            
+
             if !result.failure_categories.is_empty() {
                 md.push_str("\n**Failure Categories:**\n\n");
                 for (category, failures) in &result.failure_categories {
-                    md.push_str(&format!("- {}: {} failures\n", category.description(), failures.len()));
+                    md.push_str(&format!(
+                        "- {}: {} failures\n",
+                        category.description(),
+                        failures.len()
+                    ));
                 }
             }
-            
+
             md.push('\n');
         }
-        
+
         // Footer
         md.push_str("---\n");
-        md.push_str(&format!("*Generated at {}*\n", chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC")));
-        
+        md.push_str(&format!(
+            "*Generated at {}*\n",
+            chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC")
+        ));
+
         md
     }
 
     /// Generate JSON report for CI integration
     pub fn generate_json(&self) -> serde_json::Value {
-        let entries: Vec<MatrixEntry> = self.results.iter()
-            .map(MatrixEntry::from)
-            .collect();
-        
-        let failure_summary: HashMap<String, usize> = self.failure_summary()
+        let entries: Vec<MatrixEntry> = self.results.iter().map(MatrixEntry::from).collect();
+
+        let failure_summary: HashMap<String, usize> = self
+            .failure_summary()
             .into_iter()
             .map(|(k, v)| (k.description().to_string(), v))
             .collect();
-        
+
         serde_json::json!({
             "dx_py_version": self.dx_py_version,
             "overall_score": self.overall_score(),
@@ -281,7 +299,7 @@ mod tests {
     fn test_matrix_entry_from_result() {
         let result = create_test_result("Django", 90, 10);
         let entry = MatrixEntry::from(&result);
-        
+
         assert_eq!(entry.framework, "Django");
         assert_eq!(entry.total, 100);
         assert_eq!(entry.passed, 90);
@@ -293,7 +311,7 @@ mod tests {
         let mut matrix = CompatibilityMatrix::new("0.1.0");
         matrix.add_result(create_test_result("Django", 90, 10));
         matrix.add_result(create_test_result("Flask", 95, 5));
-        
+
         // (90 + 95) / (100 + 100) = 0.925 = 92.5%
         assert!((matrix.overall_score() - 92.5).abs() < 0.1);
     }
@@ -302,9 +320,9 @@ mod tests {
     fn test_generate_markdown() {
         let mut matrix = CompatibilityMatrix::new("0.1.0");
         matrix.add_result(create_test_result("Django", 90, 10));
-        
+
         let md = matrix.generate_markdown();
-        
+
         assert!(md.contains("DX-Py Compatibility Matrix"));
         assert!(md.contains("Django"));
         assert!(md.contains("90.0%"));
@@ -314,9 +332,9 @@ mod tests {
     fn test_generate_json() {
         let mut matrix = CompatibilityMatrix::new("0.1.0");
         matrix.add_result(create_test_result("Django", 90, 10));
-        
+
         let json = matrix.generate_json();
-        
+
         assert_eq!(json["dx_py_version"], "0.1.0");
         assert!(json["frameworks"].as_array().unwrap().len() == 1);
     }
@@ -327,12 +345,12 @@ mod tests {
         let result = create_test_result("Django", 95, 5);
         let fr = FrameworkResult::from_result(&result);
         assert_eq!(fr.status, "✅");
-        
+
         // Partial (50-90%)
         let result = create_test_result("Flask", 70, 30);
         let fr = FrameworkResult::from_result(&result);
         assert_eq!(fr.status, "⚠️");
-        
+
         // Not compatible (<50%)
         let result = create_test_result("NumPy", 30, 70);
         let fr = FrameworkResult::from_result(&result);

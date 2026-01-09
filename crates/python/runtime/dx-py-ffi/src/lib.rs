@@ -18,44 +18,64 @@ pub mod teleport;
 
 pub use capi::CApiCompat;
 pub use cpython_compat::{
-    buffer_flags, compare_ops, type_flags, AllowThreads, GilGuard, GilState, PyBufferProcs,
-    PyGILState_STATE, PyObject, PyTypeObject, Py_buffer,
-    // Argument parsing
-    ArgParseError, ArgParseResult, ParsedArg,
-    PyArg_ParseTuple, PyArg_ParseTupleAndKeywords, Py_BuildValue,
-    // PyObject Bridge
-    DxValue, BridgeError, BridgeResult, PyObjectBridge, dx_values_equal,
+    buffer_flags,
+    check_api_implemented,
+    compare_ops,
+    dx_values_equal,
+    get_api_tracker,
+    record_api_call,
+    type_flags,
+    AllowThreads,
     // API Tracking
-    ApiCategory, ApiPriority, ApiFunction, MissingApiError, ApiTracker, ApiCoverageStats,
-    get_api_tracker, record_api_call, check_api_implemented,
+    ApiCategory,
+    ApiCoverageStats,
+    ApiFunction,
+    ApiPriority,
+    ApiTracker,
+    // Argument parsing
+    ArgParseError,
+    ArgParseResult,
+    BridgeError,
+    BridgeResult,
+    // PyObject Bridge
+    DxValue,
+    GilGuard,
+    GilState,
+    MissingApiError,
+    ParsedArg,
+    PyArg_ParseTuple,
+    PyArg_ParseTupleAndKeywords,
+    PyBufferProcs,
+    PyGILState_STATE,
+    PyObject,
+    PyObjectBridge,
+    PyTypeObject,
+    Py_BuildValue,
+    Py_buffer,
 };
 pub use fast_ffi::FastFfi;
 pub use numpy_compat::{
-    npy_types, npy_flags,
-    dtype_to_typenum, typenum_to_dtype,
-    array_flags_to_npy, npy_to_array_flags,
-    PyArrayObject,
-    PyArray_DATA, PyArray_DIMS, PyArray_STRIDES, PyArray_NDIM,
-    PyArray_DIM, PyArray_STRIDE, PyArray_SIZE, PyArray_ITEMSIZE, PyArray_NBYTES,
-    PyArray_FLAGS, PyArray_ISCONTIGUOUS, PyArray_ISFORTRAN, PyArray_ISWRITEABLE,
-    PyArray_SimpleNew, PyArray_SimpleNewFromData, PyArray_ZEROS, PyArray_EMPTY, PyArray_Free,
+    array_flags_to_npy, dtype_to_typenum, npy_flags, npy_to_array_flags, npy_types,
+    typenum_to_dtype, PyArrayObject, PyArray_DATA, PyArray_DIM, PyArray_DIMS, PyArray_EMPTY,
+    PyArray_FLAGS, PyArray_Free, PyArray_ISCONTIGUOUS, PyArray_ISFORTRAN, PyArray_ISWRITEABLE,
+    PyArray_ITEMSIZE, PyArray_NBYTES, PyArray_NDIM, PyArray_SIZE, PyArray_STRIDE, PyArray_STRIDES,
+    PyArray_SimpleNew, PyArray_SimpleNewFromData, PyArray_ZEROS,
 };
-pub use teleport::{DType, TeleportedArray, ArrayInterface, ArrayFlags, StructField, StructuredDType};
+pub use teleport::{
+    ArrayFlags, ArrayInterface, DType, StructField, StructuredDType, TeleportedArray,
+};
 
 // Pandas compatibility exports
 pub use pandas_compat::{
-    PandasDType, Block, BlockManager,
-    Index, RangeIndex, Int64Index, DateTimeIndex, ObjectIndex, MultiIndex,
-    GroupByResult, MergeHow, MergeConfig, AggFunc,
-    PivotConfig, MeltConfig,
-    CsvConfig, JsonConfig, JsonOrient, ParquetConfig, ParquetEngine, ParquetCompression,
-    agg_sum_f64, agg_mean_f64, agg_std_f64, agg_var_f64, agg_min_f64, agg_max_f64, agg_count_f64,
-    agg_sum_i64, agg_mean_i64, agg_min_i64, agg_max_i64,
+    agg_count_f64, agg_max_f64, agg_max_i64, agg_mean_f64, agg_mean_i64, agg_min_f64, agg_min_i64,
+    agg_std_f64, agg_sum_f64, agg_sum_i64, agg_var_f64, AggFunc, Block, BlockManager, CsvConfig,
+    DateTimeIndex, GroupByResult, Index, Int64Index, JsonConfig, JsonOrient, MeltConfig,
+    MergeConfig, MergeHow, MultiIndex, ObjectIndex, PandasDType, ParquetCompression, ParquetConfig,
+    ParquetEngine, PivotConfig, RangeIndex,
 };
 
 // API Registry exports
 pub use api_registry::{
-    ApiFunctionDef, ApiRegistry, CategoryStats, RegistryCoverageStats,
-    CoverageSnapshot, CoverageHistory, CoverageTrend,
-    get_api_registry,
+    get_api_registry, ApiFunctionDef, ApiRegistry, CategoryStats, CoverageHistory,
+    CoverageSnapshot, CoverageTrend, RegistryCoverageStats,
 };

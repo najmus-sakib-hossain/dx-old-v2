@@ -12,16 +12,16 @@ use thiserror::Error;
 pub enum TemplateError {
     #[error("Template syntax error: {0}")]
     SyntaxError(String),
-    
+
     #[error("Template not found: {0}")]
     NotFound(String),
-    
+
     #[error("Variable not found: {0}")]
     VariableNotFound(String),
-    
+
     #[error("Filter error: {0}")]
     FilterError(String),
-    
+
     #[error("Render error: {0}")]
     RenderError(String),
 }
@@ -185,10 +185,24 @@ impl Context {
 #[derive(Debug, Clone)]
 pub enum TemplateNode {
     Text(String),
-    Variable { name: String, filters: Vec<String> },
-    If { condition: String, then_nodes: Vec<TemplateNode>, else_nodes: Vec<TemplateNode> },
-    For { var: String, iterable: String, nodes: Vec<TemplateNode> },
-    Block { name: String, nodes: Vec<TemplateNode> },
+    Variable {
+        name: String,
+        filters: Vec<String>,
+    },
+    If {
+        condition: String,
+        then_nodes: Vec<TemplateNode>,
+        else_nodes: Vec<TemplateNode>,
+    },
+    For {
+        var: String,
+        iterable: String,
+        nodes: Vec<TemplateNode>,
+    },
+    Block {
+        name: String,
+        nodes: Vec<TemplateNode>,
+    },
     Extends(String),
     Include(String),
     Comment,
@@ -203,7 +217,10 @@ pub struct CompiledTemplate {
 
 impl CompiledTemplate {
     pub fn new(name: impl Into<String>, nodes: Vec<TemplateNode>) -> Self {
-        Self { nodes, name: name.into() }
+        Self {
+            nodes,
+            name: name.into(),
+        }
     }
 
     pub fn name(&self) -> &str {
@@ -298,10 +315,14 @@ impl TemplateCompiler {
         Ok(nodes)
     }
 
-    fn read_until(&self, chars: &mut std::iter::Peekable<std::str::Chars>, end: &str) -> Result<String, TemplateError> {
+    fn read_until(
+        &self,
+        chars: &mut std::iter::Peekable<std::str::Chars>,
+        end: &str,
+    ) -> Result<String, TemplateError> {
         let mut content = String::new();
-        let end_chars: Vec<char> = end.chars().collect();
-        
+        let _end_chars: Vec<char> = end.chars().collect();
+
         for c in chars.by_ref() {
             content.push(c);
             if content.ends_with(end) {
@@ -309,7 +330,7 @@ impl TemplateCompiler {
                 return Ok(content.trim().to_string());
             }
         }
-        
+
         Err(TemplateError::SyntaxError(format!("Unclosed tag, expected '{}'", end)))
     }
 
@@ -348,14 +369,19 @@ impl TemplateCompiler {
             }
             "block" => {
                 let name = parts.get(1).unwrap_or(&"").to_string();
-                Ok(Some(TemplateNode::Block { name, nodes: Vec::new() }))
+                Ok(Some(TemplateNode::Block {
+                    name,
+                    nodes: Vec::new(),
+                }))
             }
             "extends" => {
-                let parent = parts.get(1).unwrap_or(&"").trim_matches('"').trim_matches('\'').to_string();
+                let parent =
+                    parts.get(1).unwrap_or(&"").trim_matches('"').trim_matches('\'').to_string();
                 Ok(Some(TemplateNode::Extends(parent)))
             }
             "include" => {
-                let template = parts.get(1).unwrap_or(&"").trim_matches('"').trim_matches('\'').to_string();
+                let template =
+                    parts.get(1).unwrap_or(&"").trim_matches('"').trim_matches('\'').to_string();
                 Ok(Some(TemplateNode::Include(template)))
             }
             "endif" | "endfor" | "endblock" | "else" => Ok(None),
@@ -364,9 +390,12 @@ impl TemplateCompiler {
     }
 }
 
+/// Filter function type alias
+type FilterFn = Box<dyn Fn(&str) -> String + Send + Sync>;
+
 /// Template renderer
 pub struct TemplateRenderer {
-    filters: HashMap<String, Box<dyn Fn(&str) -> String + Send + Sync>>,
+    filters: HashMap<String, FilterFn>,
 }
 
 impl Default for TemplateRenderer {
@@ -377,7 +406,9 @@ impl Default for TemplateRenderer {
 
 impl TemplateRenderer {
     pub fn new() -> Self {
-        let mut renderer = Self { filters: HashMap::new() };
+        let mut renderer = Self {
+            filters: HashMap::new(),
+        };
         renderer.register_builtin_filters();
         renderer
     }
@@ -385,21 +416,33 @@ impl TemplateRenderer {
     fn register_builtin_filters(&mut self) {
         self.filters.insert("upper".into(), Box::new(|s| s.to_uppercase()));
         self.filters.insert("lower".into(), Box::new(|s| s.to_lowercase()));
-        self.filters.insert("title".into(), Box::new(|s| {
-            s.split_whitespace()
-                .map(|w| {
-                    let mut c = w.chars();
-                    match c.next() {
-                        None => String::new(),
-                        Some(f) => f.to_uppercase().chain(c).collect(),
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join(" ")
-        }));
+        self.filters.insert(
+            "title".into(),
+            Box::new(|s| {
+                s.split_whitespace()
+                    .map(|w| {
+                        let mut c = w.chars();
+                        match c.next() {
+                            None => String::new(),
+                            Some(f) => f.to_uppercase().chain(c).collect(),
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            }),
+        );
         self.filters.insert("trim".into(), Box::new(|s| s.trim().to_string()));
         self.filters.insert("length".into(), Box::new(|s| s.len().to_string()));
-        self.filters.insert("default".into(), Box::new(|s| if s.is_empty() { "".to_string() } else { s.to_string() }));
+        self.filters.insert(
+            "default".into(),
+            Box::new(|s| {
+                if s.is_empty() {
+                    "".to_string()
+                } else {
+                    s.to_string()
+                }
+            }),
+        );
         self.filters.insert("safe".into(), Box::new(|s| s.to_string()));
         self.filters.insert("escape".into(), Box::new(|s| escape_html(s).to_string()));
     }
@@ -411,7 +454,11 @@ impl TemplateRenderer {
         self.filters.insert(name.into(), Box::new(filter));
     }
 
-    pub fn render(&self, template: &CompiledTemplate, context: &Context) -> Result<String, TemplateError> {
+    pub fn render(
+        &self,
+        template: &CompiledTemplate,
+        context: &Context,
+    ) -> Result<String, TemplateError> {
         let mut output = String::new();
         for node in template.nodes() {
             output.push_str(&self.render_node(node, context)?);
@@ -423,24 +470,26 @@ impl TemplateRenderer {
         match node {
             TemplateNode::Text(text) => Ok(text.clone()),
             TemplateNode::Variable { name, filters } => {
-                let value = context.get(name)
-                    .map(|v| v.as_string())
-                    .unwrap_or_default();
-                
+                let value = context.get(name).map(|v| v.as_string()).unwrap_or_default();
+
                 let mut result = value;
                 for filter_name in filters {
                     if let Some(filter) = self.filters.get(filter_name) {
                         result = filter(&result);
                     }
                 }
-                
+
                 if context.autoescape() && !filters.contains(&"safe".to_string()) {
                     Ok(escape_html(&result).to_string())
                 } else {
                     Ok(result)
                 }
             }
-            TemplateNode::If { condition, then_nodes, else_nodes } => {
+            TemplateNode::If {
+                condition,
+                then_nodes,
+                else_nodes,
+            } => {
                 let cond_value = context.get(condition).map(|v| v.as_bool()).unwrap_or(false);
                 let nodes = if cond_value { then_nodes } else { else_nodes };
                 let mut output = String::new();
@@ -449,7 +498,11 @@ impl TemplateRenderer {
                 }
                 Ok(output)
             }
-            TemplateNode::For { var, iterable, nodes } => {
+            TemplateNode::For {
+                var,
+                iterable,
+                nodes,
+            } => {
                 let mut output = String::new();
                 if let Some(ContextValue::List(items)) = context.get(iterable) {
                     for item in items {
@@ -500,7 +553,7 @@ mod tests {
         let mut ctx = Context::new();
         ctx.set("name", ContextValue::String("World".into()));
         ctx.set("count", ContextValue::Int(42));
-        
+
         assert_eq!(ctx.get("name").unwrap().as_string(), "World");
         assert_eq!(ctx.get("count").unwrap().as_string(), "42");
     }
@@ -518,10 +571,10 @@ mod tests {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
         let template = compiler.compile("test", "Hello, {{ name }}!").unwrap();
-        
+
         let mut ctx = Context::new().with_autoescape(false);
         ctx.set("name", ContextValue::String("World".into()));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
         assert_eq!(result, "Hello, World!");
     }
@@ -531,10 +584,10 @@ mod tests {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
         let template = compiler.compile("test", "{{ name|upper }}").unwrap();
-        
+
         let mut ctx = Context::new().with_autoescape(false);
         ctx.set("name", ContextValue::String("hello".into()));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
         assert_eq!(result, "HELLO");
     }
@@ -544,10 +597,10 @@ mod tests {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
         let template = compiler.compile("test", "{{ html }}").unwrap();
-        
-        let mut ctx = Context::new();  // autoescape on by default
+
+        let mut ctx = Context::new(); // autoescape on by default
         ctx.set("html", ContextValue::String("<script>".into()));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
         assert_eq!(result, "&lt;script&gt;");
     }
@@ -557,10 +610,10 @@ mod tests {
         let compiler = TemplateCompiler::new();
         let renderer = TemplateRenderer::new();
         let template = compiler.compile("test", "{{ html|safe }}").unwrap();
-        
+
         let mut ctx = Context::new();
         ctx.set("html", ContextValue::String("<b>bold</b>".into()));
-        
+
         let result = renderer.render(&template, &ctx).unwrap();
         assert_eq!(result, "<b>bold</b>");
     }

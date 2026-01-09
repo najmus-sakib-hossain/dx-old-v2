@@ -14,8 +14,8 @@ pub mod loader;
 
 pub use compiler::DpmCompiler;
 pub use executor::{
-    CodeFlags, CodeObject, ExecutionError, ExecutionResult, ModuleExecutor,
-    PyClass, PyFunction, PyInstance, PyValue,
+    CodeFlags, CodeObject, ExecutionError, ExecutionResult, ModuleExecutor, PyClass, PyFunction,
+    PyInstance, PyValue,
 };
 pub use export_table::ExportTable;
 pub use format::*;

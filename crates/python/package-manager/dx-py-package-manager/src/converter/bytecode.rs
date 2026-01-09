@@ -16,7 +16,11 @@ pub struct PythonVersion {
 impl PythonVersion {
     /// Create a new Python version
     pub const fn new(major: u8, minor: u8, patch: u8) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 
     /// Parse from string like "3.12.0" or ">=3.8"
@@ -31,7 +35,11 @@ impl PythonVersion {
         let minor = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
         let patch = parts.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
 
-        Some(Self { major, minor, patch })
+        Some(Self {
+            major,
+            minor,
+            patch,
+        })
     }
 
     /// Convert to u32 for header storage (e.g., 3.12 = 0x030C)
@@ -203,10 +211,9 @@ impl BytecodeCompiler {
     /// Extract structural markers from Python source
     fn extract_markers(&self, source: &str) -> Vec<SourceMarker> {
         let mut markers = Vec::new();
-        let mut line_num = 0u32;
 
-        for line in source.lines() {
-            line_num += 1;
+        for (idx, line) in source.lines().enumerate() {
+            let line_num = (idx + 1) as u32;
             let trimmed = line.trim();
 
             if trimmed.starts_with("def ") {

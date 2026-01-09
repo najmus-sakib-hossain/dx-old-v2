@@ -22,8 +22,10 @@ fn arb_dx_value() -> impl Strategy<Value = DxValue> {
         Just(DxValue::None),
         any::<bool>().prop_map(DxValue::Bool),
         any::<i64>().prop_map(DxValue::Int),
-        any::<f64>().prop_filter("finite float", |f| f.is_finite()).prop_map(DxValue::Float),
-        "[a-zA-Z0-9 ]{0,100}".prop_map(|s| DxValue::String(s)),
+        any::<f64>()
+            .prop_filter("finite float", |f| f.is_finite())
+            .prop_map(DxValue::Float),
+        "[a-zA-Z0-9 ]{0,100}".prop_map(DxValue::String),
         prop::collection::vec(any::<u8>(), 0..100).prop_map(DxValue::Bytes),
     ]
 }
@@ -34,8 +36,10 @@ fn arb_simple_dx_value() -> impl Strategy<Value = DxValue> {
         Just(DxValue::None),
         any::<bool>().prop_map(DxValue::Bool),
         any::<i64>().prop_map(DxValue::Int),
-        any::<f64>().prop_filter("finite float", |f| f.is_finite()).prop_map(DxValue::Float),
-        "[a-zA-Z0-9]{0,20}".prop_map(|s| DxValue::String(s)),
+        any::<f64>()
+            .prop_filter("finite float", |f| f.is_finite())
+            .prop_map(DxValue::Float),
+        "[a-zA-Z0-9]{0,20}".prop_map(DxValue::String),
     ]
 }
 
@@ -60,15 +64,15 @@ proptest! {
     fn prop_pyobject_roundtrip_none(_seed in any::<u64>()) {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::None;
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert None to PyObject");
-            
+
             let py_obj = py_obj.unwrap();
             let roundtrip = bridge.from_pyobject(py_obj);
             prop_assert!(roundtrip.is_ok(), "Failed to convert PyObject back to DxValue");
-            
+
             let roundtrip = roundtrip.unwrap();
             prop_assert!(
                 dx_values_equal(&original, &roundtrip),
@@ -86,11 +90,11 @@ proptest! {
     fn prop_pyobject_roundtrip_bool(value in any::<bool>()) {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::Bool(value);
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert Bool to PyObject");
-            
+
             // Note: In the current simplified implementation, we can't fully
             // round-trip because from_pyobject returns PyObjectRef.
             // This test validates the to_pyobject direction works.
@@ -105,7 +109,7 @@ proptest! {
     fn prop_pyobject_roundtrip_int(value in any::<i64>()) {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::Int(value);
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert Int to PyObject");
@@ -120,7 +124,7 @@ proptest! {
     fn prop_pyobject_roundtrip_float(value in any::<f64>().prop_filter("finite", |f| f.is_finite())) {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::Float(value);
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert Float to PyObject");
@@ -135,7 +139,7 @@ proptest! {
     fn prop_pyobject_roundtrip_string(value in "[a-zA-Z0-9 ]{0,100}") {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::String(value);
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert String to PyObject");
@@ -150,7 +154,7 @@ proptest! {
     fn prop_pyobject_roundtrip_bytes(value in prop::collection::vec(any::<u8>(), 0..100)) {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::Bytes(value);
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert Bytes to PyObject");
@@ -165,7 +169,7 @@ proptest! {
     fn prop_pyobject_roundtrip_list(items in prop::collection::vec(arb_simple_dx_value(), 0..10)) {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::List(items);
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert List to PyObject");
@@ -180,7 +184,7 @@ proptest! {
     fn prop_pyobject_roundtrip_tuple(items in prop::collection::vec(arb_simple_dx_value(), 0..10)) {
         let mut bridge = PyObjectBridge::new();
         let original = DxValue::Tuple(items);
-        
+
         unsafe {
             let py_obj = bridge.to_pyobject(&original);
             prop_assert!(py_obj.is_ok(), "Failed to convert Tuple to PyObject");
@@ -195,7 +199,7 @@ proptest! {
     fn prop_bridge_tracks_allocations(value in arb_dx_value()) {
         let mut bridge = PyObjectBridge::new();
         let initial_count = bridge.allocated_count();
-        
+
         unsafe {
             let result = bridge.to_pyobject(&value);
             if result.is_ok() {
@@ -263,13 +267,13 @@ proptest! {
         name in "[A-Za-z_][A-Za-z0-9_]{0,50}"
     ) {
         let error = MissingApiError::new(&name);
-        
+
         // The error should contain the exact function name
         prop_assert_eq!(
             &error.function_name, &name,
             "Error should store exact function name"
         );
-        
+
         // The formatted error should contain the function name
         let formatted = error.format_error();
         prop_assert!(
@@ -277,7 +281,7 @@ proptest! {
             "Formatted error should contain function name: {} not in {}",
             name, formatted
         );
-        
+
         // The Display impl should contain the function name
         let display = format!("{}", error);
         prop_assert!(
@@ -311,11 +315,11 @@ proptest! {
     ) {
         let name = format!("{}{}", prefix, suffix);
         let category = ApiCategory::from_function_name(&name);
-        
+
         // Category should be deterministic
         let category2 = ApiCategory::from_function_name(&name);
         prop_assert_eq!(category, category2, "Category inference should be deterministic");
-        
+
         // Category should match the prefix
         match prefix {
             "PyType_" => prop_assert_eq!(category, ApiCategory::TypeSystem),
@@ -343,12 +347,12 @@ proptest! {
     ) {
         // Use a name that's unlikely to be implemented
         let unlikely_name = format!("PyUnlikely_{}", name);
-        
+
         let result = check_api_implemented(&unlikely_name);
-        
+
         // Should fail for unimplemented function
         prop_assert!(result.is_err(), "Should fail for unimplemented function");
-        
+
         let error = result.unwrap_err();
         prop_assert_eq!(
             error.function_name, unlikely_name,
@@ -365,19 +369,19 @@ proptest! {
         calls in prop::collection::vec("[A-Za-z_][A-Za-z0-9_]{3,20}", 1..20)
     ) {
         let tracker = ApiTracker::new();
-        
+
         for call in &calls {
             tracker.record_call(call);
         }
-        
+
         let recorded = tracker.get_all_calls();
-        
+
         // All calls should be recorded
         prop_assert_eq!(
             recorded.len(), calls.len(),
             "All calls should be recorded"
         );
-        
+
         // Each call should appear in the recorded list
         for call in &calls {
             prop_assert!(
@@ -385,7 +389,7 @@ proptest! {
                 "Call {} should be recorded", call
             );
         }
-        
+
         // Missing calls should be identified
         let missing = tracker.get_missing();
         for call in &calls {
@@ -419,23 +423,23 @@ proptest! {
         )
     ) {
         let tracker = ApiTracker::new();
-        
+
         for call in &implemented_calls {
             tracker.record_call(call);
         }
         for call in &unimplemented_calls {
             tracker.record_call(call);
         }
-        
+
         let stats = tracker.coverage_stats();
-        
+
         // Total calls should match
         prop_assert_eq!(
             stats.total_calls,
             implemented_calls.len() + unimplemented_calls.len(),
             "Total calls should match"
         );
-        
+
         // Coverage percentage should be valid
         prop_assert!(
             stats.coverage_percentage() >= 0.0 && stats.coverage_percentage() <= 100.0,
@@ -599,23 +603,23 @@ proptest! {
     ) {
         let data_b: Vec<f64> = data_a.iter().map(|x| x * 0.5 + 1.0).collect();
         let len = data_a.len();
-        
+
         let a = TeleportedArray::from_vec(data_a, vec![len]);
         let b = TeleportedArray::from_vec(data_b, vec![len]);
-        
+
         let ab = a.add(&b);
         let ba = b.add(&a);
-        
+
         prop_assert!(ab.is_some(), "a + b should succeed");
         prop_assert!(ba.is_some(), "b + a should succeed");
-        
+
         let ab = ab.unwrap();
         let ba = ba.unwrap();
-        
+
         unsafe {
             let ab_slice: &[f64] = ab.as_slice();
             let ba_slice: &[f64] = ba.as_slice();
-            
+
             for i in 0..len {
                 prop_assert!(
                     (ab_slice[i] - ba_slice[i]).abs() < 1e-10,
@@ -636,23 +640,23 @@ proptest! {
     ) {
         let data_b: Vec<f64> = data_a.iter().map(|x| x * 0.1 + 0.5).collect();
         let len = data_a.len();
-        
+
         let a = TeleportedArray::from_vec(data_a, vec![len]);
         let b = TeleportedArray::from_vec(data_b, vec![len]);
-        
+
         let ab = a.mul(&b);
         let ba = b.mul(&a);
-        
+
         prop_assert!(ab.is_some(), "a * b should succeed");
         prop_assert!(ba.is_some(), "b * a should succeed");
-        
+
         let ab = ab.unwrap();
         let ba = ba.unwrap();
-        
+
         unsafe {
             let ab_slice: &[f64] = ab.as_slice();
             let ba_slice: &[f64] = ba.as_slice();
-            
+
             for i in 0..len {
                 prop_assert!(
                     (ab_slice[i] - ba_slice[i]).abs() < 1e-10,
@@ -673,22 +677,22 @@ proptest! {
     ) {
         let data_b: Vec<f64> = data_a.iter().map(|x| x * 0.3 + 2.0).collect();
         let len = data_a.len();
-        
+
         let a = TeleportedArray::from_vec(data_a.clone(), vec![len]);
         let b = TeleportedArray::from_vec(data_b, vec![len]);
-        
+
         let diff = a.sub(&b);
         prop_assert!(diff.is_some(), "a - b should succeed");
-        
+
         let diff = diff.unwrap();
         let restored = diff.add(&b);
         prop_assert!(restored.is_some(), "(a - b) + b should succeed");
-        
+
         let restored = restored.unwrap();
-        
+
         unsafe {
             let restored_slice: &[f64] = restored.as_slice();
-            
+
             for i in 0..len {
                 prop_assert!(
                     (restored_slice[i] - data_a[i]).abs() < 1e-10,
@@ -713,22 +717,22 @@ proptest! {
             if *x >= 0.0 { v } else { -v }
         }).collect();
         let len = data_a.len();
-        
+
         let a = TeleportedArray::from_vec(data_a.clone(), vec![len]);
         let b = TeleportedArray::from_vec(data_b, vec![len]);
-        
+
         let quotient = a.div(&b);
         prop_assert!(quotient.is_some(), "a / b should succeed");
-        
+
         let quotient = quotient.unwrap();
         let restored = quotient.mul(&b);
         prop_assert!(restored.is_some(), "(a / b) * b should succeed");
-        
+
         let restored = restored.unwrap();
-        
+
         unsafe {
             let restored_slice: &[f64] = restored.as_slice();
-            
+
             for i in 0..len {
                 prop_assert!(
                     (restored_slice[i] - data_a[i]).abs() < 1e-8,
@@ -751,11 +755,11 @@ proptest! {
         let original = data.clone();
         let len = data.len();
         let mut array = TeleportedArray::from_vec(data, vec![len]);
-        
+
         // Add then subtract should restore original
         array.add_scalar_f64(scalar);
         array.sub_scalar_f64(scalar);
-        
+
         unsafe {
             let result: &[f64] = array.as_slice();
             for i in 0..len {
@@ -779,15 +783,15 @@ proptest! {
     ) {
         // Skip scalars too close to zero to avoid numerical instability
         prop_assume!(scalar.abs() > 0.01);
-        
+
         let original = data.clone();
         let len = data.len();
         let mut array = TeleportedArray::from_vec(data, vec![len]);
-        
+
         // Multiply then divide should restore original
         array.mul_scalar_f64(scalar);
         array.div_scalar_f64(scalar);
-        
+
         unsafe {
             let result: &[f64] = array.as_slice();
             for i in 0..len {
@@ -811,7 +815,7 @@ proptest! {
     ) {
         let forward = TeleportedArray::shapes_broadcastable(&shape1, &shape2);
         let backward = TeleportedArray::shapes_broadcastable(&shape2, &shape1);
-        
+
         prop_assert_eq!(
             forward, backward,
             "Broadcasting should be symmetric: {:?} vs {:?}",
@@ -830,7 +834,7 @@ proptest! {
     ) {
         let forward = TeleportedArray::broadcast_shape(&shape1, &shape2);
         let backward = TeleportedArray::broadcast_shape(&shape2, &shape1);
-        
+
         prop_assert_eq!(
             forward, backward,
             "Broadcast shape should be commutative: {:?} vs {:?}",
@@ -851,7 +855,7 @@ proptest! {
             "Same shape should always be broadcastable: {:?}",
             shape
         );
-        
+
         let result = TeleportedArray::broadcast_shape(&shape, &shape);
         prop_assert!(result.is_some(), "Same shape broadcast should succeed");
         prop_assert_eq!(result.unwrap(), shape, "Broadcast of same shape should be same shape");
@@ -869,17 +873,17 @@ proptest! {
     ) {
         let start = start % rows;
         let end = (start + 1).min(rows);
-        
+
         let data: Vec<f64> = (0..(rows * cols)).map(|i| i as f64).collect();
         let array = TeleportedArray::from_vec(data.clone(), vec![rows, cols]);
-        
+
         let slice = array.slice_axis0(start, end);
         prop_assert!(slice.is_some(), "Slice should succeed");
-        
+
         let slice = slice.unwrap();
         prop_assert_eq!(slice.shape()[0], end - start, "Slice should have correct rows");
         prop_assert_eq!(slice.shape()[1], cols, "Slice should preserve cols");
-        
+
         // Verify data integrity
         unsafe {
             let slice_data: &[f64] = slice.as_slice();
@@ -909,17 +913,17 @@ proptest! {
     ) {
         let data: Vec<f64> = vec![0.0; rows * cols];
         let mut array = TeleportedArray::from_vec(data, vec![rows, cols]);
-        
+
         // Set and get at each position
         for r in 0..rows {
             for c in 0..cols {
                 let indices = vec![r, c];
                 let set_value = value + (r * cols + c) as f64;
-                
+
                 unsafe {
                     let success = array.set_at(&indices, set_value);
                     prop_assert!(success, "set_at should succeed at [{}, {}]", r, c);
-                    
+
                     let got: Option<f64> = array.get_at(&indices);
                     prop_assert!(got.is_some(), "get_at should succeed at [{}, {}]", r, c);
                     prop_assert!(
@@ -943,12 +947,12 @@ proptest! {
         let len = data.len();
         let original = TeleportedArray::from_vec(data.clone(), vec![len]);
         let mut copy = original.copy();
-        
+
         // Verify copy has same data
         unsafe {
             let orig_slice: &[f64] = original.as_slice();
             let copy_slice: &[f64] = copy.as_slice();
-            
+
             for i in 0..len {
                 prop_assert!(
                     (orig_slice[i] - copy_slice[i]).abs() < 1e-10,
@@ -957,13 +961,13 @@ proptest! {
                 );
             }
         }
-        
+
         // Modify copy and verify original unchanged
         copy.add_scalar_f64(100.0);
-        
+
         unsafe {
             let orig_slice: &[f64] = original.as_slice();
-            
+
             for i in 0..len {
                 prop_assert!(
                     (orig_slice[i] - data[i]).abs() < 1e-10,
@@ -984,7 +988,7 @@ proptest! {
     ) {
         let data: Vec<f64> = (0..total).map(|i| i as f64).collect();
         let array = TeleportedArray::from_vec(data.clone(), vec![total]);
-        
+
         // Find valid reshape dimensions
         let mut new_shape = None;
         for rows in 1..=total {
@@ -994,14 +998,14 @@ proptest! {
                 break;
             }
         }
-        
+
         if let Some(shape) = new_shape {
             let reshaped = array.reshape(shape.clone());
             prop_assert!(reshaped.is_some(), "Reshape should succeed");
-            
+
             let reshaped = reshaped.unwrap();
             prop_assert_eq!(reshaped.len(), total, "Reshape should preserve total elements");
-            
+
             // Verify data preserved
             unsafe {
                 let reshaped_slice: &[f64] = reshaped.as_slice();
@@ -1027,10 +1031,10 @@ proptest! {
     ) {
         let data: Vec<f64> = (0..(rows * cols)).map(|i| i as f64).collect();
         let array = TeleportedArray::from_vec(data, vec![rows, cols]);
-        
+
         let transposed = array.transpose();
         prop_assert_eq!(transposed.shape(), &[cols, rows], "Transpose should swap dimensions");
-        
+
         let double_transposed = transposed.transpose();
         prop_assert_eq!(double_transposed.shape(), &[rows, cols], "Double transpose should restore shape");
     }
@@ -1044,9 +1048,9 @@ proptest! {
         shape in prop::collection::vec(1usize..10, 1..4)
     ) {
         let array = TeleportedArray::zeros(shape.clone(), DType::Float64);
-        
+
         prop_assert_eq!(array.shape(), shape.as_slice(), "Zeros should have correct shape");
-        
+
         unsafe {
             let slice: &[f64] = array.as_slice();
             for (i, &val) in slice.iter().enumerate() {
@@ -1068,9 +1072,9 @@ proptest! {
         shape in prop::collection::vec(1usize..10, 1..4)
     ) {
         let array = TeleportedArray::ones(shape.clone(), DType::Float64);
-        
+
         prop_assert_eq!(array.shape(), shape.as_slice(), "Ones should have correct shape");
-        
+
         unsafe {
             let slice: &[f64] = array.as_slice();
             for (i, &val) in slice.iter().enumerate() {
@@ -1093,10 +1097,10 @@ proptest! {
         len2 in 2usize..50
     ) {
         prop_assume!(len1 != len2);
-        
+
         let a = TeleportedArray::from_vec(vec![1.0f64; len1], vec![len1]);
         let b = TeleportedArray::from_vec(vec![1.0f64; len2], vec![len2]);
-        
+
         prop_assert!(a.add(&b).is_none(), "Add with mismatched shapes should fail");
         prop_assert!(a.sub(&b).is_none(), "Sub with mismatched shapes should fail");
         prop_assert!(a.mul(&b).is_none(), "Mul with mismatched shapes should fail");
@@ -1222,7 +1226,7 @@ proptest! {
         let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
         let index = Index::range(nrows);
         let df = DataFrame::new(columns.clone(), index);
-        
+
         prop_assert_eq!(df.shape(), (nrows, ncols), "Shape should match (nrows, ncols)");
         prop_assert_eq!(df.nrows(), nrows, "nrows() should match");
         prop_assert_eq!(df.ncols(), ncols, "ncols() should match");
@@ -1241,15 +1245,15 @@ proptest! {
     ) {
         let stop = start + (length as i64) * step;
         let idx = RangeIndex::new(start, stop, step);
-        
+
         prop_assert_eq!(idx.len(), length, "RangeIndex length should match");
-        
+
         for i in 0..length {
             let expected = start + (i as i64) * step;
             let actual = idx.get(i);
             prop_assert_eq!(actual, Some(expected), "RangeIndex value at {} should be {}", i, expected);
         }
-        
+
         // Out of bounds should return None
         prop_assert_eq!(idx.get(length), None, "Out of bounds should return None");
     }
@@ -1263,9 +1267,9 @@ proptest! {
         values in prop::collection::vec(-1000i64..1000, 1..100)
     ) {
         let idx = Int64Index::new(values.clone());
-        
+
         prop_assert_eq!(idx.len(), values.len(), "Int64Index length should match");
-        
+
         for (i, &expected) in values.iter().enumerate() {
             let actual = idx.get(i);
             prop_assert_eq!(actual, Some(expected), "Int64Index value at {} should be {}", i, expected);
@@ -1290,11 +1294,11 @@ proptest! {
         let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
         let index = Index::range(nrows);
         let df = DataFrame::new(columns.clone(), index);
-        
+
         let group_col = columns[group_col_idx].clone();
         let mut groupby = df.groupby(vec![group_col.clone()]);
         let result = groupby.sum();
-        
+
         prop_assert_eq!(result.by_columns, vec![group_col], "GroupBy should preserve grouping column");
         prop_assert_eq!(result.func, AggFunc::Sum, "Aggregation function should be Sum");
     }
@@ -1311,17 +1315,17 @@ proptest! {
         let columns = vec!["category".to_string(), "value".to_string()];
         let index = Index::range(nrows);
         let df = DataFrame::new(columns, index);
-        
+
         let agg_funcs: Vec<AggFunc> = vec![AggFunc::Sum, AggFunc::Mean, AggFunc::Min, AggFunc::Max, AggFunc::Count]
             .into_iter()
             .take(num_aggs)
             .collect();
-        
+
         let mut groupby = df.groupby(vec!["category".to_string()]);
         let results = groupby.agg(agg_funcs.clone());
-        
+
         prop_assert_eq!(results.len(), agg_funcs.len(), "Should have one result per aggregation");
-        
+
         for (i, result) in results.iter().enumerate() {
             prop_assert_eq!(result.func, agg_funcs[i], "Aggregation function should match at index {}", i);
         }
@@ -1338,10 +1342,10 @@ proptest! {
         let columns = vec!["category".to_string(), "value".to_string()];
         let index = Index::range(nrows);
         let df = DataFrame::new(columns, index);
-        
+
         let mut groupby = df.groupby(vec!["category".to_string()]);
         let result = groupby.transform(AggFunc::Mean);
-        
+
         prop_assert_eq!(result.nrows, nrows, "Transform should preserve row count");
     }
 
@@ -1360,19 +1364,19 @@ proptest! {
     ) {
         let left_columns: Vec<String> = (0..left_cols).map(|i| format!("left_{}", i)).collect();
         let right_columns: Vec<String> = (0..right_cols).map(|i| format!("right_{}", i)).collect();
-        
+
         let left = DataFrame::new(left_columns, Index::range(5));
         let right = DataFrame::new(right_columns, Index::range(3));
-        
+
         let config = MergeConfig {
             how: MergeHow::Inner,
             left_on: vec!["nonexistent".to_string()],
             right_on: vec!["right_0".to_string()],
             ..Default::default()
         };
-        
+
         let result = left.merge(&right, config);
-        prop_assert!(matches!(result, Err(DataFrameError::ColumnNotFound(_))), 
+        prop_assert!(matches!(result, Err(DataFrameError::ColumnNotFound(_))),
             "Merge with invalid column should fail");
     }
 
@@ -1393,14 +1397,14 @@ proptest! {
             vec!["key".to_string(), "right_val".to_string()],
             Index::range(right_rows),
         );
-        
+
         let config = MergeConfig {
             how: MergeHow::Left,
             left_on: vec!["key".to_string()],
             right_on: vec!["key".to_string()],
             ..Default::default()
         };
-        
+
         let result = left.merge(&right, config).unwrap();
         prop_assert_eq!(result.nrows(), left_rows, "Left merge should preserve left row count");
     }
@@ -1422,14 +1426,14 @@ proptest! {
             vec!["key".to_string(), "right_val".to_string()],
             Index::range(right_rows),
         );
-        
+
         let config = MergeConfig {
             how: MergeHow::Right,
             left_on: vec!["key".to_string()],
             right_on: vec!["key".to_string()],
             ..Default::default()
         };
-        
+
         let result = left.merge(&right, config).unwrap();
         prop_assert_eq!(result.nrows(), right_rows, "Right merge should preserve right row count");
     }
@@ -1448,14 +1452,14 @@ proptest! {
     ) {
         let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
         let df = DataFrame::new(columns, Index::range(10));
-        
+
         let config = PivotConfig {
             index: vec!["nonexistent".to_string()],
             columns: vec!["col_0".to_string()],
             values: vec!["col_0".to_string()],
             ..Default::default()
         };
-        
+
         let result = df.pivot(config);
         prop_assert!(matches!(result, Err(DataFrameError::ColumnNotFound(_))),
             "Pivot with invalid column should fail");
@@ -1474,11 +1478,11 @@ proptest! {
         for i in 0..num_value_vars {
             columns.push(format!("var_{}", i));
         }
-        
+
         let df = DataFrame::new(columns.clone(), Index::range(nrows));
-        
+
         let value_vars: Vec<String> = (0..num_value_vars).map(|i| format!("var_{}", i)).collect();
-        
+
         let config = MeltConfig {
             id_vars: vec!["id".to_string()],
             value_vars: value_vars.clone(),
@@ -1486,10 +1490,10 @@ proptest! {
             value_name: "value".to_string(),
             ignore_index: true,
         };
-        
+
         let result = df.melt(config).unwrap();
         let expected_rows = nrows * num_value_vars;
-        prop_assert_eq!(result.nrows(), expected_rows, 
+        prop_assert_eq!(result.nrows(), expected_rows,
             "Melt should produce nrows * num_value_vars rows");
     }
 
@@ -1508,12 +1512,12 @@ proptest! {
         ncols in 1usize..10
     ) {
         let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
-        
+
         let df1 = DataFrame::new(columns.clone(), Index::range(rows1));
         let df2 = DataFrame::new(columns.clone(), Index::range(rows2));
-        
+
         let result = DataFrame::concat(vec![&df1, &df2], 0, true).unwrap();
-        
+
         prop_assert_eq!(result.nrows(), rows1 + rows2, "Concat axis=0 should sum row counts");
         prop_assert_eq!(result.ncols(), ncols, "Concat axis=0 should preserve column count");
     }
@@ -1530,12 +1534,12 @@ proptest! {
     ) {
         let columns1: Vec<String> = (0..cols1).map(|i| format!("a_{}", i)).collect();
         let columns2: Vec<String> = (0..cols2).map(|i| format!("b_{}", i)).collect();
-        
+
         let df1 = DataFrame::new(columns1, Index::range(nrows));
         let df2 = DataFrame::new(columns2, Index::range(nrows));
-        
+
         let result = DataFrame::concat(vec![&df1, &df2], 1, false).unwrap();
-        
+
         prop_assert_eq!(result.nrows(), nrows, "Concat axis=1 should preserve row count");
         prop_assert_eq!(result.ncols(), cols1 + cols2, "Concat axis=1 should sum column counts");
     }
@@ -1552,13 +1556,13 @@ proptest! {
         cols2 in 1usize..5
     ) {
         prop_assume!(cols1 != cols2);
-        
+
         let columns1: Vec<String> = (0..cols1).map(|i| format!("col_{}", i)).collect();
         let columns2: Vec<String> = (0..cols2).map(|i| format!("col_{}", i)).collect();
-        
+
         let df1 = DataFrame::new(columns1, Index::range(rows1));
         let df2 = DataFrame::new(columns2, Index::range(rows2));
-        
+
         let result = DataFrame::concat(vec![&df1, &df2], 0, true);
         prop_assert!(matches!(result, Err(DataFrameError::InvalidOperation(_))),
             "Concat with mismatched columns should fail");
@@ -1580,16 +1584,16 @@ proptest! {
         let header: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
         let mut content = header.join(",");
         content.push('\n');
-        
+
         for _ in 0..nrows {
             let row: Vec<String> = (0..ncols).map(|_| "value".to_string()).collect();
             content.push_str(&row.join(","));
             content.push('\n');
         }
-        
+
         let reader = CsvReader::new();
         let df = reader.read_csv_str(&content).unwrap();
-        
+
         prop_assert_eq!(df.ncols(), ncols, "CSV reader should parse correct number of columns");
         prop_assert_eq!(df.nrows(), nrows, "CSV reader should parse correct number of rows");
         prop_assert_eq!(df.columns(), header.as_slice(), "CSV reader should parse header correctly");
@@ -1606,15 +1610,15 @@ proptest! {
     ) {
         let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
         let df = DataFrame::new(columns.clone(), Index::range(nrows));
-        
+
         let writer = CsvWriter::new();
         let csv = writer.to_csv_str(&df).unwrap();
-        
+
         // Should contain header
         for col in &columns {
             prop_assert!(csv.contains(col), "CSV output should contain column name {}", col);
         }
-        
+
         // Should have correct number of lines (header + data rows)
         let lines: Vec<&str> = csv.lines().collect();
         prop_assert_eq!(lines.len(), nrows + 1, "CSV should have header + data rows");
@@ -1631,19 +1635,19 @@ proptest! {
     ) {
         let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
         let df = DataFrame::new(columns.clone(), Index::range(nrows));
-        
+
         // Test records orientation
         let writer = JsonWriter::new().orient(JsonOrient::Records);
         let json = writer.to_json_str(&df).unwrap();
         prop_assert!(json.starts_with('['), "Records JSON should start with [");
         prop_assert!(json.ends_with(']'), "Records JSON should end with ]");
-        
+
         // Test columns orientation
         let writer = JsonWriter::new().orient(JsonOrient::Columns);
         let json = writer.to_json_str(&df).unwrap();
         prop_assert!(json.starts_with('{'), "Columns JSON should start with {{");
         prop_assert!(json.ends_with('}'), "Columns JSON should end with }}");
-        
+
         // Test split orientation
         let writer = JsonWriter::new().orient(JsonOrient::Split);
         let json = writer.to_json_str(&df).unwrap();
@@ -1666,7 +1670,7 @@ proptest! {
     ) {
         let expected: f64 = values.iter().filter(|v| !v.is_nan()).sum();
         let actual = agg_sum_f64(&values);
-        
+
         prop_assert!(
             (actual - expected).abs() < 1e-10,
             "Sum should be correct: {} != {}",
@@ -1689,7 +1693,7 @@ proptest! {
             valid.iter().sum::<f64>() / valid.len() as f64
         };
         let actual = agg_mean_f64(&values);
-        
+
         if expected.is_nan() {
             prop_assert!(actual.is_nan(), "Mean of empty should be NaN");
         } else {
@@ -1710,14 +1714,14 @@ proptest! {
         values in prop::collection::vec(-1000.0f64..1000.0, 1..100)
     ) {
         let valid: Vec<f64> = values.iter().filter(|v| !v.is_nan()).copied().collect();
-        
+
         if !valid.is_empty() {
             let expected_min = valid.iter().copied().fold(f64::INFINITY, f64::min);
             let expected_max = valid.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-            
+
             let actual_min = agg_min_f64(&values);
             let actual_max = agg_max_f64(&values);
-            
+
             prop_assert!(
                 (actual_min - expected_min).abs() < 1e-10,
                 "Min should be correct: {} != {}",
@@ -1741,7 +1745,7 @@ proptest! {
     ) {
         let expected = values.iter().filter(|v| !v.is_nan()).count();
         let actual = agg_count_f64(&values);
-        
+
         prop_assert_eq!(actual, expected, "Count should match non-NaN count");
     }
 
@@ -1755,7 +1759,7 @@ proptest! {
     ) {
         let expected: i64 = values.iter().sum();
         let actual = agg_sum_i64(&values);
-        
+
         prop_assert_eq!(actual, expected, "i64 sum should be correct");
     }
 
@@ -1769,15 +1773,14 @@ proptest! {
     ) {
         let expected_min = *values.iter().min().unwrap();
         let expected_max = *values.iter().max().unwrap();
-        
+
         let actual_min = agg_min_i64(&values);
         let actual_max = agg_max_i64(&values);
-        
+
         prop_assert_eq!(actual_min, expected_min, "i64 min should be correct");
         prop_assert_eq!(actual_max, expected_max, "i64 max should be correct");
     }
 }
-
 
 // =============================================================================
 // Property 10: API Coverage Tracking Accuracy
@@ -1805,18 +1808,18 @@ proptest! {
     #[test]
     fn prop_p10_registry_contains_all_functions(_seed in any::<u64>()) {
         let registry = ApiRegistry::new();
-        
+
         // Registry should have functions
         prop_assert!(registry.total_count() > 0, "Registry should have functions");
-        
+
         // Should have implemented functions
         let implemented = registry.get_implemented();
         prop_assert!(!implemented.is_empty(), "Should have implemented functions");
-        
+
         // Should have unimplemented functions
         let unimplemented = registry.get_unimplemented();
         prop_assert!(!unimplemented.is_empty(), "Should have unimplemented functions");
-        
+
         // Total should equal implemented + unimplemented
         prop_assert_eq!(
             registry.total_count(),
@@ -1832,7 +1835,7 @@ proptest! {
     #[test]
     fn prop_p10_all_functions_have_category_and_priority(_seed in any::<u64>()) {
         let registry = ApiRegistry::new();
-        
+
         // Check critical functions exist in each category
         let categories = [
             ApiCategory::ObjectCore,
@@ -1841,7 +1844,7 @@ proptest! {
             ApiCategory::ErrorHandling,
             ApiCategory::GIL,
         ];
-        
+
         for category in categories {
             let funcs = registry.get_by_category(category);
             prop_assert!(
@@ -1850,14 +1853,14 @@ proptest! {
                 category
             );
         }
-        
+
         // Check all priorities have functions
         let priorities = [
             ApiPriority::Critical,
             ApiPriority::Important,
             ApiPriority::Optional,
         ];
-        
+
         for priority in priorities {
             let funcs = registry.get_by_priority(priority);
             prop_assert!(
@@ -1876,29 +1879,29 @@ proptest! {
     fn prop_p10_coverage_stats_consistent(_seed in any::<u64>()) {
         let registry = ApiRegistry::new();
         let stats = registry.coverage_stats();
-        
+
         // Total should match registry count
         prop_assert_eq!(
             stats.total,
             registry.total_count(),
             "Stats total should match registry count"
         );
-        
+
         // Implemented should match
         prop_assert_eq!(
             stats.implemented,
             registry.implemented_count(),
             "Stats implemented should match registry count"
         );
-        
+
         // Coverage percentage should be valid
         let coverage = stats.coverage_percentage();
         prop_assert!(
-            coverage >= 0.0 && coverage <= 100.0,
+            (0.0..=100.0).contains(&coverage),
             "Coverage should be between 0 and 100: {}",
             coverage
         );
-        
+
         // Sum of category totals should equal overall total
         let category_total: usize = stats.by_category.values().map(|s| s.total).sum();
         prop_assert_eq!(
@@ -1906,7 +1909,7 @@ proptest! {
             stats.total,
             "Sum of category totals should equal overall total"
         );
-        
+
         // Sum of priority totals should equal overall total
         let priority_total: usize = stats.by_priority.values().map(|s| s.total).sum();
         prop_assert_eq!(
@@ -1931,15 +1934,15 @@ proptest! {
         ]
     ) {
         let registry = ApiRegistry::new();
-        
+
         // Record usage for each extension
         for ext in &extensions {
-            registry.record_usage(&function_name, ext);
+            registry.record_usage(function_name.as_ref(), ext);
         }
-        
+
         // Get users
-        let users = registry.get_users(&function_name);
-        
+        let users = registry.get_users(function_name.as_ref());
+
         // All extensions should be recorded (deduplicated)
         let unique_extensions: std::collections::HashSet<_> = extensions.iter().collect();
         prop_assert_eq!(
@@ -1947,7 +1950,7 @@ proptest! {
             unique_extensions.len(),
             "Should have correct number of unique users"
         );
-        
+
         for ext in &extensions {
             prop_assert!(
                 users.contains(ext),
@@ -1967,20 +1970,20 @@ proptest! {
     ) {
         let registry = ApiRegistry::new();
         let mut history = CoverageHistory::new();
-        
+
         // Add snapshots for each version
         for version in &versions {
             let stats = registry.coverage_stats();
             history.add_snapshot(CoverageSnapshot::new(version.clone(), stats));
         }
-        
+
         // Should have correct number of snapshots
         prop_assert_eq!(
             history.snapshots.len(),
             versions.len(),
             "Should have correct number of snapshots"
         );
-        
+
         // Latest should be the last version
         let latest = history.latest();
         prop_assert!(latest.is_some(), "Should have latest snapshot");
@@ -1989,7 +1992,7 @@ proptest! {
             versions.last().unwrap(),
             "Latest should be last version"
         );
-        
+
         // If more than one snapshot, should have trend
         if versions.len() >= 2 {
             let trend = history.trend();
@@ -2005,19 +2008,19 @@ proptest! {
     fn prop_p10_coverage_trend_calculation(_seed in any::<u64>()) {
         let registry = ApiRegistry::new();
         let mut history = CoverageHistory::new();
-        
+
         // Add two snapshots
         let stats1 = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.1.0", stats1.clone()));
-        
+
         let stats2 = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.2.0", stats2.clone()));
-        
+
         let trend = history.trend();
         prop_assert!(trend.is_some(), "Should have trend");
-        
+
         let trend = trend.unwrap();
-        
+
         // Coverage values should match stats
         prop_assert!(
             (trend.previous_coverage - stats1.coverage_percentage()).abs() < 0.01,
@@ -2042,20 +2045,20 @@ proptest! {
         calls in prop::collection::vec("[A-Za-z_][A-Za-z0-9_]{3,20}", 1..50)
     ) {
         let tracker = ApiTracker::new();
-        
+
         for call in &calls {
             tracker.record_call(call);
         }
-        
+
         let recorded = tracker.get_all_calls();
-        
+
         // All calls should be recorded
         prop_assert_eq!(
             recorded.len(),
             calls.len(),
             "All calls should be recorded"
         );
-        
+
         // Each call should appear in order
         for (i, call) in calls.iter().enumerate() {
             prop_assert_eq!(
@@ -2087,22 +2090,22 @@ proptest! {
         )
     ) {
         let tracker = ApiTracker::new();
-        
+
         // Record implemented calls
         for call in &implemented_calls {
             tracker.record_call(call);
         }
-        
+
         // Record unimplemented calls
         for call in &unimplemented_calls {
             tracker.record_call(call);
         }
-        
+
         let missing = tracker.get_missing();
-        
+
         // All unimplemented calls should be in missing (deduplicated)
         let _unique_unimplemented: std::collections::HashSet<_> = unimplemented_calls.iter().collect();
-        
+
         for call in &unimplemented_calls {
             prop_assert!(
                 missing.iter().any(|m| m == call),
@@ -2110,7 +2113,7 @@ proptest! {
                 call
             );
         }
-        
+
         // No implemented calls should be in missing
         for call in &implemented_calls {
             prop_assert!(
@@ -2138,24 +2141,24 @@ proptest! {
         )
     ) {
         let tracker = ApiTracker::new();
-        
+
         for call in &calls {
             tracker.record_call(call);
         }
-        
+
         let stats = tracker.coverage_stats();
-        
+
         // Total calls should match
         prop_assert_eq!(
             stats.total_calls,
             calls.len(),
             "Total calls should match"
         );
-        
+
         // Coverage percentage should be valid
         let coverage = stats.coverage_percentage();
         prop_assert!(
-            coverage >= 0.0 && coverage <= 100.0,
+            (0.0..=100.0).contains(&coverage),
             "Coverage should be between 0 and 100: {}",
             coverage
         );
@@ -2170,18 +2173,18 @@ proptest! {
         calls in prop::collection::vec("[A-Za-z_][A-Za-z0-9_]{3,20}", 1..20)
     ) {
         let tracker = ApiTracker::new();
-        
+
         // Record some calls
         for call in &calls {
             tracker.record_call(call);
         }
-        
+
         // Verify calls were recorded
         prop_assert!(!tracker.get_all_calls().is_empty(), "Should have calls before clear");
-        
+
         // Clear
         tracker.clear();
-        
+
         // Verify state is reset
         prop_assert!(tracker.get_all_calls().is_empty(), "Should have no calls after clear");
         prop_assert!(tracker.get_missing().is_empty(), "Should have no missing after clear");
@@ -2200,31 +2203,31 @@ proptest! {
         let registry = ApiRegistry::new();
         let stats = registry.coverage_stats();
         let md = stats.to_markdown();
-        
+
         // Should have title
         prop_assert!(
             md.contains("CPython API Coverage Report"),
             "Should have title"
         );
-        
+
         // Should have overall coverage
         prop_assert!(
             md.contains("Overall Coverage"),
             "Should have overall coverage"
         );
-        
+
         // Should have priority section
         prop_assert!(
             md.contains("Coverage by Priority"),
             "Should have priority section"
         );
-        
+
         // Should have category section
         prop_assert!(
             md.contains("Coverage by Category"),
             "Should have category section"
         );
-        
+
         // Should have table headers
         prop_assert!(
             md.contains("| Priority |") || md.contains("| Category |"),
@@ -2240,26 +2243,26 @@ proptest! {
     fn prop_p10_trend_report_complete(_seed in any::<u64>()) {
         let registry = ApiRegistry::new();
         let mut history = CoverageHistory::new();
-        
+
         // Add snapshots
         let stats = registry.coverage_stats();
         history.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
         history.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
-        
+
         let report = history.trend_report();
-        
+
         // Should have title
         prop_assert!(
             report.contains("Coverage Trend Report"),
             "Should have title"
         );
-        
+
         // Should have coverage change
         prop_assert!(
             report.contains("Coverage Change"),
             "Should have coverage change"
         );
-        
+
         // Should have historical snapshots
         prop_assert!(
             report.contains("Historical Snapshots"),
@@ -2282,17 +2285,17 @@ proptest! {
     ) {
         // Ensure implemented <= total
         let implemented = implemented.min(total);
-        
+
         let stats = CategoryStats { total, implemented };
         let percentage = stats.coverage_percentage();
-        
+
         // Should be valid percentage
         prop_assert!(
-            percentage >= 0.0 && percentage <= 100.0,
+            (0.0..=100.0).contains(&percentage),
             "Percentage should be between 0 and 100: {}",
             percentage
         );
-        
+
         // Should be mathematically correct
         let expected = (implemented as f64 / total as f64) * 100.0;
         prop_assert!(

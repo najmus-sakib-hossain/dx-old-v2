@@ -8,15 +8,13 @@
 
 use dx_py_core::DPP_MAGIC;
 use dx_py_package_manager::converter::{
-    BytecodeCompiler, BytecodeLoader, DppBuilder, MultiVersionStore, PythonVersion,
-    VersionSelector,
+    BytecodeCompiler, BytecodeLoader, DppBuilder, MultiVersionStore, PythonVersion, VersionSelector,
 };
 use proptest::prelude::*;
 
 /// Generate a valid package name
 fn arb_package_name() -> impl Strategy<Value = String> {
-    "[a-z][a-z0-9]{1,20}"
-        .prop_filter("valid package name", |s| s.len() >= 2 && s.len() <= 21)
+    "[a-z][a-z0-9]{1,20}".prop_filter("valid package name", |s| s.len() >= 2 && s.len() <= 21)
 }
 
 /// Generate a valid version string

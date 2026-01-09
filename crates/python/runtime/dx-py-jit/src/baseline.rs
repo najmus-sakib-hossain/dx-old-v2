@@ -3,6 +3,8 @@
 //! This module implements the baseline (Tier 1) JIT compiler that translates
 //! DPB bytecode directly to native machine code using Cranelift.
 
+#![allow(clippy::fn_to_numeric_cast)]
+
 use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, MemFlags, UserFuncName, Value};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
@@ -14,7 +16,9 @@ use thiserror::Error;
 
 use dx_py_bytecode::{CodeObject, Constant, DpbOpcode};
 
-use crate::helpers::{rt_contains, rt_power, rt_string_compare, rt_string_concat, rt_string_repeat};
+use crate::helpers::{
+    rt_contains, rt_power, rt_string_compare, rt_string_concat, rt_string_repeat,
+};
 use crate::FunctionId;
 
 /// Errors that can occur during JIT compilation
@@ -472,7 +476,7 @@ impl BaselineCompiler {
                     // Call rt_power runtime helper for power operation
                     // This handles integer exponentiation correctly
                     let helper_addr = builder.ins().iconst(types::I64, rt_power as i64);
-                    
+
                     // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> PyObjectPtr
                     let sig = cranelift_codegen::ir::Signature {
                         params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -480,7 +484,7 @@ impl BaselineCompiler {
                         call_conv: cranelift_codegen::isa::CallConv::SystemV,
                     };
                     let sig_ref = builder.import_signature(sig);
-                    
+
                     // Call the runtime helper
                     let call = builder.ins().call_indirect(sig_ref, helper_addr, &[a, b]);
                     let result = builder.inst_results(call)[0];
@@ -602,7 +606,7 @@ impl BaselineCompiler {
                 if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
                     // Call rt_power runtime helper for in-place power operation
                     let helper_addr = builder.ins().iconst(types::I64, rt_power as i64);
-                    
+
                     // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> PyObjectPtr
                     let sig = cranelift_codegen::ir::Signature {
                         params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -610,7 +614,7 @@ impl BaselineCompiler {
                         call_conv: cranelift_codegen::isa::CallConv::SystemV,
                     };
                     let sig_ref = builder.import_signature(sig);
-                    
+
                     // Call the runtime helper
                     let call = builder.ins().call_indirect(sig_ref, helper_addr, &[a, b]);
                     let result = builder.inst_results(call)[0];
@@ -967,7 +971,7 @@ impl BaselineCompiler {
                 if let (Some(container), Some(item)) = (state.pop(), state.pop()) {
                     // Call rt_contains runtime helper for membership test
                     let helper_addr = builder.ins().iconst(types::I64, rt_contains as i64);
-                    
+
                     // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> i64
                     let sig = cranelift_codegen::ir::Signature {
                         params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -975,9 +979,10 @@ impl BaselineCompiler {
                         call_conv: cranelift_codegen::isa::CallConv::SystemV,
                     };
                     let sig_ref = builder.import_signature(sig);
-                    
+
                     // Call the runtime helper (container, item)
-                    let call = builder.ins().call_indirect(sig_ref, helper_addr, &[container, item]);
+                    let call =
+                        builder.ins().call_indirect(sig_ref, helper_addr, &[container, item]);
                     let result = builder.inst_results(call)[0];
                     state.push(result);
                 }
@@ -988,7 +993,7 @@ impl BaselineCompiler {
                 if let (Some(container), Some(item)) = (state.pop(), state.pop()) {
                     // Call rt_contains runtime helper for membership test
                     let helper_addr = builder.ins().iconst(types::I64, rt_contains as i64);
-                    
+
                     // Create signature for the helper: (PyObjectPtr, PyObjectPtr) -> i64
                     let sig = cranelift_codegen::ir::Signature {
                         params: vec![AbiParam::new(types::I64), AbiParam::new(types::I64)],
@@ -996,14 +1001,19 @@ impl BaselineCompiler {
                         call_conv: cranelift_codegen::isa::CallConv::SystemV,
                     };
                     let sig_ref = builder.import_signature(sig);
-                    
+
                     // Call the runtime helper (container, item)
-                    let call = builder.ins().call_indirect(sig_ref, helper_addr, &[container, item]);
+                    let call =
+                        builder.ins().call_indirect(sig_ref, helper_addr, &[container, item]);
                     let contains_result = builder.inst_results(call)[0];
-                    
+
                     // Negate the result: not in = !in
                     let zero = builder.ins().iconst(types::I64, 0);
-                    let is_not_in = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::Equal, contains_result, zero);
+                    let is_not_in = builder.ins().icmp(
+                        cranelift_codegen::ir::condcodes::IntCC::Equal,
+                        contains_result,
+                        zero,
+                    );
                     let result = builder.ins().uextend(types::I64, is_not_in);
                     state.push(result);
                 }

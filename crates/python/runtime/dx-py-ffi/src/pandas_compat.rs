@@ -108,13 +108,12 @@ impl PandasDType {
     }
 }
 
-
 // =============================================================================
 // Block - Internal Data Storage
 // =============================================================================
 
 /// A Block represents a homogeneous chunk of data in a DataFrame
-/// 
+///
 /// Pandas uses a BlockManager internally to store DataFrame data.
 /// Each Block contains data of a single dtype.
 pub struct Block {
@@ -170,7 +169,7 @@ impl Block {
 // =============================================================================
 
 /// BlockManager manages the internal storage of a DataFrame
-/// 
+///
 /// This is a simplified version of Pandas' BlockManager that groups
 /// columns by dtype for efficient storage and operations.
 #[derive(Debug)]
@@ -416,7 +415,6 @@ impl MultiIndex {
     }
 }
 
-
 // =============================================================================
 // DataFrame Operations
 // =============================================================================
@@ -577,20 +575,12 @@ pub fn agg_var_f64(values: &[f64], ddof: usize) -> f64 {
 
 /// Compute min of f64 values
 pub fn agg_min_f64(values: &[f64]) -> f64 {
-    values
-        .iter()
-        .filter(|v| !v.is_nan())
-        .copied()
-        .fold(f64::INFINITY, f64::min)
+    values.iter().filter(|v| !v.is_nan()).copied().fold(f64::INFINITY, f64::min)
 }
 
 /// Compute max of f64 values
 pub fn agg_max_f64(values: &[f64]) -> f64 {
-    values
-        .iter()
-        .filter(|v| !v.is_nan())
-        .copied()
-        .fold(f64::NEG_INFINITY, f64::max)
+    values.iter().filter(|v| !v.is_nan()).copied().fold(f64::NEG_INFINITY, f64::max)
 }
 
 /// Compute count of non-NaN values
@@ -673,7 +663,6 @@ impl Default for MeltConfig {
         }
     }
 }
-
 
 // =============================================================================
 // I/O Support
@@ -872,14 +861,14 @@ impl CsvReader {
     /// Read CSV from string content
     pub fn read_csv_str(&self, content: &str) -> Result<DataFrame, DataFrameError> {
         let lines: Vec<&str> = content.lines().collect();
-        
+
         if lines.is_empty() {
             return Ok(DataFrame::new(Vec::new(), Index::range(0)));
         }
 
         // Skip rows
         let lines = &lines[self.config.skip_rows..];
-        
+
         // Parse header
         let (columns, data_start) = if let Some(header_row) = self.config.header {
             if header_row >= lines.len() {
@@ -1000,7 +989,7 @@ impl CsvWriter {
     /// Write DataFrame to CSV string
     pub fn to_csv_str(&self, df: &DataFrame) -> Result<String, DataFrameError> {
         let mut output = String::new();
-        
+
         // Write header
         if self.config.header {
             if self.config.index {
@@ -1243,7 +1232,7 @@ impl JsonWriter {
         // Output: {"columns": [...], "index": [...], "data": [...]}
         let columns: Vec<String> = df.columns().iter().map(|c| format!("\"{}\"", c)).collect();
         let indices: Vec<String> = (0..df.nrows()).map(|i| i.to_string()).collect();
-        
+
         Ok(format!(
             "{{\"columns\": [{}], \"index\": [{}], \"data\": []}}",
             columns.join(", "),
@@ -1266,10 +1255,12 @@ impl JsonWriter {
 
     fn to_table(&self, df: &DataFrame) -> Result<String, DataFrameError> {
         // Output: {"schema": {...}, "data": [...]}
-        let columns: Vec<String> = df.columns().iter().map(|c| {
-            format!("{{\"name\": \"{}\", \"type\": \"string\"}}", c)
-        }).collect();
-        
+        let columns: Vec<String> = df
+            .columns()
+            .iter()
+            .map(|c| format!("{{\"name\": \"{}\", \"type\": \"string\"}}", c))
+            .collect();
+
         Ok(format!(
             "{{\"schema\": {{\"fields\": [{}]}}, \"data\": []}}",
             columns.join(", ")
@@ -1507,7 +1498,11 @@ impl DataFrame {
     }
 
     /// Merge with another DataFrame
-    pub fn merge(&self, other: &DataFrame, config: MergeConfig) -> Result<DataFrame, DataFrameError> {
+    pub fn merge(
+        &self,
+        other: &DataFrame,
+        config: MergeConfig,
+    ) -> Result<DataFrame, DataFrameError> {
         merge_dataframes(self, other, config)
     }
 
@@ -1522,7 +1517,11 @@ impl DataFrame {
     }
 
     /// Concatenate with other DataFrames
-    pub fn concat(frames: Vec<&DataFrame>, axis: usize, ignore_index: bool) -> Result<DataFrame, DataFrameError> {
+    pub fn concat(
+        frames: Vec<&DataFrame>,
+        axis: usize,
+        ignore_index: bool,
+    ) -> Result<DataFrame, DataFrameError> {
         concat_dataframes(frames, axis, ignore_index)
     }
 }
@@ -1533,7 +1532,10 @@ pub enum DataFrameError {
     /// Column not found
     ColumnNotFound(String),
     /// Shape mismatch
-    ShapeMismatch { expected: (usize, usize), got: (usize, usize) },
+    ShapeMismatch {
+        expected: (usize, usize),
+        got: (usize, usize),
+    },
     /// Invalid operation
     InvalidOperation(String),
     /// Type mismatch
@@ -1591,13 +1593,13 @@ impl<'a> GroupByOperation<'a> {
     pub fn compute_groups(&mut self) -> &GroupByResult {
         if self.groups.is_none() {
             let mut result = GroupByResult::new(self.by.clone());
-            
+
             // For each row, compute the group key and add to groups
             for row_idx in 0..self.df.nrows() {
                 let key = self.compute_group_key(row_idx);
                 result.add_to_group(key, row_idx);
             }
-            
+
             self.groups = Some(result);
         }
         self.groups.as_ref().unwrap()
@@ -1712,7 +1714,7 @@ pub fn merge_dataframes(
 
     // Compute result columns
     let mut result_columns = Vec::new();
-    
+
     // Add left columns
     for col in left.columns() {
         if right.columns().contains(col) && !config.left_on.contains(col) {
@@ -1721,7 +1723,7 @@ pub fn merge_dataframes(
             result_columns.push(col.clone());
         }
     }
-    
+
     // Add right columns (excluding join keys)
     for col in right.columns() {
         if !config.right_on.contains(col) {
@@ -1751,10 +1753,7 @@ pub fn merge_dataframes(
 // =============================================================================
 
 /// Pivot a DataFrame
-pub fn pivot_dataframe(
-    df: &DataFrame,
-    config: PivotConfig,
-) -> Result<DataFrame, DataFrameError> {
+pub fn pivot_dataframe(df: &DataFrame, config: PivotConfig) -> Result<DataFrame, DataFrameError> {
     // Validate columns exist
     for col in &config.index {
         if !df.columns().contains(col) {
@@ -1777,15 +1776,12 @@ pub fn pivot_dataframe(
     // and create appropriate structure
     let result_columns = config.index.clone();
     let result_index = Index::range(df.nrows());
-    
+
     Ok(DataFrame::new(result_columns, result_index))
 }
 
 /// Melt (unpivot) a DataFrame
-pub fn melt_dataframe(
-    df: &DataFrame,
-    config: MeltConfig,
-) -> Result<DataFrame, DataFrameError> {
+pub fn melt_dataframe(df: &DataFrame, config: MeltConfig) -> Result<DataFrame, DataFrameError> {
     // Validate id_vars exist
     for col in &config.id_vars {
         if !df.columns().contains(col) {
@@ -1811,11 +1807,10 @@ pub fn melt_dataframe(
 
     // Result has nrows * len(value_vars) rows
     let result_nrows = df.nrows() * value_vars.len();
-    let result_index = if config.ignore_index {
-        Index::range(result_nrows)
-    } else {
-        Index::range(result_nrows)
-    };
+    // Note: ignore_index is currently unused as we always create a range index
+    // In a full implementation, this would preserve the original index when false
+    let _ = config.ignore_index;
+    let result_index = Index::range(result_nrows);
 
     Ok(DataFrame::new(result_columns, result_index))
 }
@@ -1837,33 +1832,32 @@ pub fn concat_dataframes(
     if axis == 0 {
         // Concatenate along rows
         let columns = frames[0].columns().to_vec();
-        
+
         // Verify all frames have same columns
         for frame in &frames[1..] {
             if frame.columns() != columns.as_slice() {
                 return Err(DataFrameError::InvalidOperation(
-                    "All DataFrames must have same columns for axis=0 concat".to_string()
+                    "All DataFrames must have same columns for axis=0 concat".to_string(),
                 ));
             }
         }
 
         let total_rows: usize = frames.iter().map(|f| f.nrows()).sum();
-        let result_index = if ignore_index {
-            Index::range(total_rows)
-        } else {
-            Index::range(total_rows)
-        };
+        // Note: ignore_index is currently unused as we always create a range index
+        // In a full implementation, this would preserve the original index when false
+        let _ = ignore_index;
+        let result_index = Index::range(total_rows);
 
         Ok(DataFrame::new(columns, result_index))
     } else if axis == 1 {
         // Concatenate along columns
         let nrows = frames[0].nrows();
-        
+
         // Verify all frames have same number of rows
         for frame in &frames[1..] {
             if frame.nrows() != nrows {
                 return Err(DataFrameError::InvalidOperation(
-                    "All DataFrames must have same number of rows for axis=1 concat".to_string()
+                    "All DataFrames must have same number of rows for axis=1 concat".to_string(),
                 ));
             }
         }
@@ -1942,7 +1936,7 @@ mod tests {
         let level2 = Index::Object(ObjectIndex::new(vec!["a".to_string(), "b".to_string()]));
         let codes = vec![vec![0, 0, 1, 1, 2, 2], vec![0, 1, 0, 1, 0, 1]];
         let idx = MultiIndex::new(vec![level1, level2], codes);
-        
+
         assert_eq!(idx.len(), 6);
         assert_eq!(idx.nlevels(), 2);
     }
@@ -1952,7 +1946,7 @@ mod tests {
         let columns = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         let index = Index::range(10);
         let mgr = BlockManager::new(columns, index);
-        
+
         assert_eq!(mgr.ncols(), 3);
         assert_eq!(mgr.nrows(), 10);
         assert_eq!(mgr.shape(), (10, 3));
@@ -1964,7 +1958,7 @@ mod tests {
         result.add_to_group(vec![1], 0);
         result.add_to_group(vec![1], 2);
         result.add_to_group(vec![2], 1);
-        
+
         assert_eq!(result.ngroups(), 2);
         assert_eq!(result.get_group(&[1]), Some(&vec![0, 2]));
         assert_eq!(result.get_group(&[2]), Some(&vec![1]));
@@ -2056,7 +2050,7 @@ mod tests {
         let columns = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         let index = Index::range(10);
         let df = DataFrame::new(columns.clone(), index);
-        
+
         assert_eq!(df.shape(), (10, 3));
         assert_eq!(df.columns(), &columns);
         assert_eq!(df.nrows(), 10);
@@ -2068,10 +2062,10 @@ mod tests {
         let columns = vec!["category".to_string(), "value".to_string()];
         let index = Index::range(10);
         let df = DataFrame::new(columns, index);
-        
+
         let mut groupby = df.groupby(vec!["category".to_string()]);
         let result = groupby.sum();
-        
+
         assert_eq!(result.func, AggFunc::Sum);
         assert_eq!(result.by_columns, vec!["category".to_string()]);
     }
@@ -2081,10 +2075,10 @@ mod tests {
         let columns = vec!["category".to_string(), "value".to_string()];
         let index = Index::range(10);
         let df = DataFrame::new(columns, index);
-        
+
         let mut groupby = df.groupby(vec!["category".to_string()]);
         let results = groupby.agg(vec![AggFunc::Sum, AggFunc::Mean, AggFunc::Count]);
-        
+
         assert_eq!(results.len(), 3);
         assert_eq!(results[0].func, AggFunc::Sum);
         assert_eq!(results[1].func, AggFunc::Mean);
@@ -2096,75 +2090,60 @@ mod tests {
         let columns = vec!["category".to_string(), "value".to_string()];
         let index = Index::range(10);
         let df = DataFrame::new(columns, index);
-        
+
         let mut groupby = df.groupby(vec!["category".to_string()]);
         let result = groupby.transform(AggFunc::Mean);
-        
+
         assert_eq!(result.nrows, 10);
     }
 
     #[test]
     fn test_merge_inner() {
-        let left = DataFrame::new(
-            vec!["key".to_string(), "left_val".to_string()],
-            Index::range(5),
-        );
-        let right = DataFrame::new(
-            vec!["key".to_string(), "right_val".to_string()],
-            Index::range(3),
-        );
-        
+        let left = DataFrame::new(vec!["key".to_string(), "left_val".to_string()], Index::range(5));
+        let right =
+            DataFrame::new(vec!["key".to_string(), "right_val".to_string()], Index::range(3));
+
         let config = MergeConfig {
             how: MergeHow::Inner,
             left_on: vec!["key".to_string()],
             right_on: vec!["key".to_string()],
             ..Default::default()
         };
-        
+
         let result = left.merge(&right, config).unwrap();
         assert!(result.ncols() >= 2);
     }
 
     #[test]
     fn test_merge_left() {
-        let left = DataFrame::new(
-            vec!["key".to_string(), "left_val".to_string()],
-            Index::range(5),
-        );
-        let right = DataFrame::new(
-            vec!["key".to_string(), "right_val".to_string()],
-            Index::range(3),
-        );
-        
+        let left = DataFrame::new(vec!["key".to_string(), "left_val".to_string()], Index::range(5));
+        let right =
+            DataFrame::new(vec!["key".to_string(), "right_val".to_string()], Index::range(3));
+
         let config = MergeConfig {
             how: MergeHow::Left,
             left_on: vec!["key".to_string()],
             right_on: vec!["key".to_string()],
             ..Default::default()
         };
-        
+
         let result = left.merge(&right, config).unwrap();
         assert_eq!(result.nrows(), 5);
     }
 
     #[test]
     fn test_merge_column_not_found() {
-        let left = DataFrame::new(
-            vec!["key".to_string(), "left_val".to_string()],
-            Index::range(5),
-        );
-        let right = DataFrame::new(
-            vec!["key".to_string(), "right_val".to_string()],
-            Index::range(3),
-        );
-        
+        let left = DataFrame::new(vec!["key".to_string(), "left_val".to_string()], Index::range(5));
+        let right =
+            DataFrame::new(vec!["key".to_string(), "right_val".to_string()], Index::range(3));
+
         let config = MergeConfig {
             how: MergeHow::Inner,
             left_on: vec!["nonexistent".to_string()],
             right_on: vec!["key".to_string()],
             ..Default::default()
         };
-        
+
         let result = left.merge(&right, config);
         assert!(matches!(result, Err(DataFrameError::ColumnNotFound(_))));
     }
@@ -2172,17 +2151,21 @@ mod tests {
     #[test]
     fn test_pivot() {
         let df = DataFrame::new(
-            vec!["date".to_string(), "category".to_string(), "value".to_string()],
+            vec![
+                "date".to_string(),
+                "category".to_string(),
+                "value".to_string(),
+            ],
             Index::range(10),
         );
-        
+
         let config = PivotConfig {
             index: vec!["date".to_string()],
             columns: vec!["category".to_string()],
             values: vec!["value".to_string()],
             ..Default::default()
         };
-        
+
         let result = df.pivot(config).unwrap();
         assert!(result.ncols() >= 1);
     }
@@ -2193,7 +2176,7 @@ mod tests {
             vec!["id".to_string(), "A".to_string(), "B".to_string()],
             Index::range(5),
         );
-        
+
         let config = MeltConfig {
             id_vars: vec!["id".to_string()],
             value_vars: vec!["A".to_string(), "B".to_string()],
@@ -2201,7 +2184,7 @@ mod tests {
             value_name: "value".to_string(),
             ignore_index: true,
         };
-        
+
         let result = df.melt(config).unwrap();
         assert_eq!(result.nrows(), 10); // 5 rows * 2 value_vars
         assert_eq!(result.ncols(), 3); // id + variable + value
@@ -2209,15 +2192,9 @@ mod tests {
 
     #[test]
     fn test_concat_axis0() {
-        let df1 = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(5),
-        );
-        let df2 = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(3),
-        );
-        
+        let df1 = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(5));
+        let df2 = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(3));
+
         let result = DataFrame::concat(vec![&df1, &df2], 0, true).unwrap();
         assert_eq!(result.nrows(), 8);
         assert_eq!(result.ncols(), 2);
@@ -2225,15 +2202,9 @@ mod tests {
 
     #[test]
     fn test_concat_axis1() {
-        let df1 = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(5),
-        );
-        let df2 = DataFrame::new(
-            vec!["c".to_string(), "d".to_string()],
-            Index::range(5),
-        );
-        
+        let df1 = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(5));
+        let df2 = DataFrame::new(vec!["c".to_string(), "d".to_string()], Index::range(5));
+
         let result = DataFrame::concat(vec![&df1, &df2], 1, false).unwrap();
         assert_eq!(result.nrows(), 5);
         assert_eq!(result.ncols(), 4);
@@ -2247,15 +2218,9 @@ mod tests {
 
     #[test]
     fn test_concat_mismatched_columns() {
-        let df1 = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(5),
-        );
-        let df2 = DataFrame::new(
-            vec!["c".to_string(), "d".to_string()],
-            Index::range(3),
-        );
-        
+        let df1 = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(5));
+        let df2 = DataFrame::new(vec!["c".to_string(), "d".to_string()], Index::range(3));
+
         let result = DataFrame::concat(vec![&df1, &df2], 0, true);
         assert!(matches!(result, Err(DataFrameError::InvalidOperation(_))));
     }
@@ -2266,7 +2231,7 @@ mod tests {
         let content = "a,b,c\n1,2,3\n4,5,6";
         let reader = CsvReader::new();
         let df = reader.read_csv_str(content).unwrap();
-        
+
         assert_eq!(df.ncols(), 3);
         assert_eq!(df.nrows(), 2);
         assert_eq!(df.columns(), &["a", "b", "c"]);
@@ -2277,7 +2242,7 @@ mod tests {
         let content = "a;b;c\n1;2;3";
         let reader = CsvReader::new().delimiter(';');
         let df = reader.read_csv_str(content).unwrap();
-        
+
         assert_eq!(df.ncols(), 3);
     }
 
@@ -2286,7 +2251,7 @@ mod tests {
         let content = "1,2,3\n4,5,6";
         let reader = CsvReader::new().header(None);
         let df = reader.read_csv_str(content).unwrap();
-        
+
         assert_eq!(df.nrows(), 2);
     }
 
@@ -2295,7 +2260,7 @@ mod tests {
         let content = "comment\na,b,c\n1,2,3";
         let reader = CsvReader::new().skip_rows(1);
         let df = reader.read_csv_str(content).unwrap();
-        
+
         assert_eq!(df.columns(), &["a", "b", "c"]);
     }
 
@@ -2304,43 +2269,34 @@ mod tests {
         let content = "a,b\n1,2\n3,4\n5,6\n7,8";
         let reader = CsvReader::new().nrows(2);
         let df = reader.read_csv_str(content).unwrap();
-        
+
         assert_eq!(df.nrows(), 2);
     }
 
     #[test]
     fn test_csv_writer_basic() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
         let writer = CsvWriter::new();
         let csv = writer.to_csv_str(&df).unwrap();
-        
+
         assert!(csv.contains("a,b"));
     }
 
     #[test]
     fn test_csv_writer_no_header() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
         let writer = CsvWriter::new().header(false);
         let csv = writer.to_csv_str(&df).unwrap();
-        
+
         assert!(!csv.contains("a,b"));
     }
 
     #[test]
     fn test_csv_writer_no_index() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
         let writer = CsvWriter::new().index(false);
         let csv = writer.to_csv_str(&df).unwrap();
-        
+
         assert!(csv.starts_with("a,b"));
     }
 
@@ -2360,39 +2316,30 @@ mod tests {
 
     #[test]
     fn test_json_writer_records() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
         let writer = JsonWriter::new().orient(JsonOrient::Records);
         let json = writer.to_json_str(&df).unwrap();
-        
+
         assert!(json.starts_with('['));
         assert!(json.ends_with(']'));
     }
 
     #[test]
     fn test_json_writer_columns() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
         let writer = JsonWriter::new().orient(JsonOrient::Columns);
         let json = writer.to_json_str(&df).unwrap();
-        
+
         assert!(json.starts_with('{'));
         assert!(json.contains("\"a\""));
     }
 
     #[test]
     fn test_json_writer_split() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
         let writer = JsonWriter::new().orient(JsonOrient::Split);
         let json = writer.to_json_str(&df).unwrap();
-        
+
         assert!(json.contains("\"columns\""));
         assert!(json.contains("\"index\""));
         assert!(json.contains("\"data\""));
@@ -2407,10 +2354,7 @@ mod tests {
 
     #[test]
     fn test_parquet_writer() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
         let writer = ParquetWriter::new().compression(ParquetCompression::Snappy);
         let result = writer.to_parquet(&df, "test.parquet");
         assert!(result.is_ok());
@@ -2418,15 +2362,12 @@ mod tests {
 
     #[test]
     fn test_io_convenience_functions() {
-        let df = DataFrame::new(
-            vec!["a".to_string(), "b".to_string()],
-            Index::range(2),
-        );
-        
+        let df = DataFrame::new(vec!["a".to_string(), "b".to_string()], Index::range(2));
+
         // CSV
         let csv = io::to_csv_str(&df).unwrap();
         assert!(!csv.is_empty());
-        
+
         // JSON
         let json = io::to_json_str(&df).unwrap();
         assert!(!json.is_empty());

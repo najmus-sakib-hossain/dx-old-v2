@@ -1,5 +1,5 @@
 //! Opcode definitions for the interpreter
-//! 
+//!
 //! These opcodes MUST match the DpbOpcode values from dx-py-bytecode
 
 /// Opcode enum matching DPB format exactly
@@ -430,82 +430,82 @@ impl Opcode {
         match self {
             // No argument
             Opcode::Pop
-                | Opcode::Dup
-                | Opcode::DupTwo
-                | Opcode::Swap
-                | Opcode::BinaryAdd
-                | Opcode::BinarySub
-                | Opcode::BinaryMul
-                | Opcode::BinaryDiv
-                | Opcode::BinaryFloorDiv
-                | Opcode::BinaryMod
-                | Opcode::BinaryPow
-                | Opcode::BinaryAnd
-                | Opcode::BinaryOr
-                | Opcode::BinaryXor
-                | Opcode::BinaryLshift
-                | Opcode::BinaryRshift
-                | Opcode::BinaryMatMul
-                | Opcode::InplaceAdd
-                | Opcode::InplaceSub
-                | Opcode::InplaceMul
-                | Opcode::InplaceDiv
-                | Opcode::InplaceFloorDiv
-                | Opcode::InplaceMod
-                | Opcode::InplacePow
-                | Opcode::InplaceAnd
-                | Opcode::InplaceOr
-                | Opcode::InplaceXor
-                | Opcode::InplaceLshift
-                | Opcode::InplaceRshift
-                | Opcode::InplaceMatMul
-                | Opcode::UnaryNeg
-                | Opcode::UnaryPos
-                | Opcode::UnaryInvert
-                | Opcode::UnaryNot
-                | Opcode::CompareLt
-                | Opcode::CompareLe
-                | Opcode::CompareEq
-                | Opcode::CompareNe
-                | Opcode::CompareGt
-                | Opcode::CompareGe
-                | Opcode::CompareIs
-                | Opcode::CompareIsNot
-                | Opcode::CompareIn
-                | Opcode::CompareNotIn
-                | Opcode::ExceptionMatch
-                | Opcode::Return
-                | Opcode::Yield
-                | Opcode::GetIter
-                | Opcode::LoadSubscr
-                | Opcode::StoreSubscr
-                | Opcode::DeleteSubscr
-                | Opcode::PopExcept
-                | Opcode::Reraise
-                | Opcode::EndFinally
-                | Opcode::PushNull
-                | Opcode::Nop => 0,
+            | Opcode::Dup
+            | Opcode::DupTwo
+            | Opcode::Swap
+            | Opcode::BinaryAdd
+            | Opcode::BinarySub
+            | Opcode::BinaryMul
+            | Opcode::BinaryDiv
+            | Opcode::BinaryFloorDiv
+            | Opcode::BinaryMod
+            | Opcode::BinaryPow
+            | Opcode::BinaryAnd
+            | Opcode::BinaryOr
+            | Opcode::BinaryXor
+            | Opcode::BinaryLshift
+            | Opcode::BinaryRshift
+            | Opcode::BinaryMatMul
+            | Opcode::InplaceAdd
+            | Opcode::InplaceSub
+            | Opcode::InplaceMul
+            | Opcode::InplaceDiv
+            | Opcode::InplaceFloorDiv
+            | Opcode::InplaceMod
+            | Opcode::InplacePow
+            | Opcode::InplaceAnd
+            | Opcode::InplaceOr
+            | Opcode::InplaceXor
+            | Opcode::InplaceLshift
+            | Opcode::InplaceRshift
+            | Opcode::InplaceMatMul
+            | Opcode::UnaryNeg
+            | Opcode::UnaryPos
+            | Opcode::UnaryInvert
+            | Opcode::UnaryNot
+            | Opcode::CompareLt
+            | Opcode::CompareLe
+            | Opcode::CompareEq
+            | Opcode::CompareNe
+            | Opcode::CompareGt
+            | Opcode::CompareGe
+            | Opcode::CompareIs
+            | Opcode::CompareIsNot
+            | Opcode::CompareIn
+            | Opcode::CompareNotIn
+            | Opcode::ExceptionMatch
+            | Opcode::Return
+            | Opcode::Yield
+            | Opcode::GetIter
+            | Opcode::LoadSubscr
+            | Opcode::StoreSubscr
+            | Opcode::DeleteSubscr
+            | Opcode::PopExcept
+            | Opcode::Reraise
+            | Opcode::EndFinally
+            | Opcode::PushNull
+            | Opcode::Nop => 0,
 
             // 1-byte argument
             Opcode::RotN
-                | Opcode::Copy
-                | Opcode::BuildTuple
-                | Opcode::BuildList
-                | Opcode::BuildSet
-                | Opcode::BuildDict
-                | Opcode::BuildString
-                | Opcode::BuildSlice
-                | Opcode::BuildClass
-                | Opcode::UnpackSequence
-                | Opcode::Raise
-                | Opcode::ListAppend
-                | Opcode::SetAdd
-                | Opcode::MapAdd
-                | Opcode::Resume
-                | Opcode::Cache
-                | Opcode::Precall
-                | Opcode::BinaryOp
-                | Opcode::CompareOp => 1,
+            | Opcode::Copy
+            | Opcode::BuildTuple
+            | Opcode::BuildList
+            | Opcode::BuildSet
+            | Opcode::BuildDict
+            | Opcode::BuildString
+            | Opcode::BuildSlice
+            | Opcode::BuildClass
+            | Opcode::UnpackSequence
+            | Opcode::Raise
+            | Opcode::ListAppend
+            | Opcode::SetAdd
+            | Opcode::MapAdd
+            | Opcode::Resume
+            | Opcode::Cache
+            | Opcode::Precall
+            | Opcode::BinaryOp
+            | Opcode::CompareOp => 1,
 
             // 4-byte argument (extended)
             Opcode::Extended => 4,

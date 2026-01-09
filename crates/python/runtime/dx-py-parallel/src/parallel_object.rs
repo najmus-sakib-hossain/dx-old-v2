@@ -119,7 +119,7 @@ impl ParallelPyObject {
 
     /// Atomically compare and swap a field value
     /// This is used for lock-free updates to object fields
-    /// 
+    ///
     /// Returns Ok(expected) if the swap succeeded, or Err(actual) if it failed.
     /// If the actual value cannot be converted back to T, returns Err with the expected value.
     pub fn cas_field<T>(field: &AtomicU64, expected: T, new: T) -> Result<T, T>

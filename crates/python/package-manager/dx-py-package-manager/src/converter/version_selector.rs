@@ -27,10 +27,7 @@ impl MultiVersionStore {
 
     /// Add a bytecode entry
     pub fn add(&mut self, entry: LoadedBytecode) {
-        self.entries
-            .entry(entry.source_path.clone())
-            .or_default()
-            .push(entry);
+        self.entries.entry(entry.source_path.clone()).or_default().push(entry);
     }
 
     /// Get all bytecode versions for a source path
@@ -72,12 +69,8 @@ impl MultiVersionStore {
 
     /// Get all supported Python versions
     pub fn supported_versions(&self) -> Vec<PythonVersion> {
-        let mut versions: Vec<PythonVersion> = self
-            .entries
-            .values()
-            .flatten()
-            .map(|e| e.python_version)
-            .collect();
+        let mut versions: Vec<PythonVersion> =
+            self.entries.values().flatten().map(|e| e.python_version).collect();
 
         versions.sort_by_key(|v| (v.major, v.minor, v.patch));
         versions.dedup();
@@ -86,10 +79,7 @@ impl MultiVersionStore {
 
     /// Check if a specific Python version is supported
     pub fn supports_version(&self, version: &PythonVersion) -> bool {
-        self.entries
-            .values()
-            .flatten()
-            .any(|e| e.is_compatible(version))
+        self.entries.values().flatten().any(|e| e.is_compatible(version))
     }
 
     /// Get bytecode coverage statistics
@@ -133,11 +123,7 @@ impl CoverageStats {
 
     /// Check if all files have bytecode for a version
     pub fn is_complete_for_version(&self, major: u8, minor: u8) -> bool {
-        self.version_counts
-            .get(&(major, minor))
-            .copied()
-            .unwrap_or(0)
-            == self.total_files
+        self.version_counts.get(&(major, minor)).copied().unwrap_or(0) == self.total_files
     }
 }
 
@@ -150,20 +136,15 @@ pub struct VersionSelector {
 }
 
 /// Fallback behavior when no compatible bytecode is found
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FallbackBehavior {
     /// Use source compilation (default)
+    #[default]
     CompileFromSource,
     /// Return error
     Error,
     /// Use nearest version (may cause issues)
     UseNearest,
-}
-
-impl Default for FallbackBehavior {
-    fn default() -> Self {
-        Self::CompileFromSource
-    }
 }
 
 impl VersionSelector {
@@ -218,10 +199,7 @@ impl VersionSelector {
         entries
             .iter()
             .filter(|e| e.python_version.major == target.major)
-            .min_by_key(|e| {
-                let diff = (e.python_version.minor as i32 - target.minor as i32).abs();
-                diff
-            })
+            .min_by_key(|e| (e.python_version.minor as i32 - target.minor as i32).abs())
     }
 }
 

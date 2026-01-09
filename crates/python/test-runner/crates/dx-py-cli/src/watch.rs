@@ -1,12 +1,15 @@
 //! Watch mode for file system notifications
 //!
 //! Re-runs affected tests when files change.
-//! 
+//!
 //! This module implements:
 //! - File system monitoring using the notify crate
 //! - Debouncing of rapid file changes
 //! - Integration with the dependency graph for affected test detection
 //! - Graceful shutdown handling
+
+// Allow dead code as this module contains public API that may not be used yet
+#![allow(dead_code)]
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -180,7 +183,7 @@ impl FileWatcher {
     /// Get the next batch of changed files (non-blocking)
     pub fn get_changed_files(&mut self) -> Vec<PathBuf> {
         self.collect_pending_events();
-        
+
         if self.current_batch.is_empty() {
             return Vec::new();
         }
@@ -220,8 +223,8 @@ impl FileWatcher {
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     // Check if we have a complete batch
-                    if !self.current_batch.is_empty() 
-                        && self.current_batch.is_debounce_complete(self.config.debounce) 
+                    if !self.current_batch.is_empty()
+                        && self.current_batch.is_debounce_complete(self.config.debounce)
                     {
                         // Check minimum interval
                         if let Some(last_run) = self.last_run {
@@ -333,7 +336,7 @@ impl AffectedTestCalculator {
     }
 
     /// Get all tests affected by changes to the given files
-    /// 
+    ///
     /// This includes:
     /// - Tests in the changed files themselves (if they are test files)
     /// - Tests in files that import the changed files (transitively)
@@ -344,11 +347,11 @@ impl AffectedTestCalculator {
         for changed_file in changed_files {
             // Get tests directly affected by this file change
             let test_ids = self.graph.get_affected_tests(changed_file);
-            
+
             for test_id in test_ids {
                 if !affected_test_ids.contains(&test_id) {
                     affected_test_ids.insert(test_id);
-                    
+
                     // Find the actual test case
                     for tests in self.tests_by_file.values() {
                         if let Some(test) = tests.iter().find(|t| t.id == test_id) {
@@ -439,10 +442,7 @@ impl Default for ChangeAnalysis {
 }
 
 /// Analyze file changes and determine affected tests
-pub fn analyze_changes(
-    changed_files: &[PathBuf],
-    graph: &DependencyGraph,
-) -> ChangeAnalysis {
+pub fn analyze_changes(changed_files: &[PathBuf], graph: &DependencyGraph) -> ChangeAnalysis {
     let mut analysis = ChangeAnalysis::new();
 
     // Categorize changed files
@@ -496,20 +496,16 @@ impl WatchRunner {
         executor_config: dx_py_executor::ExecutorConfig,
         verbose: bool,
     ) -> Result<Self, notify::Error> {
-        let config = WatchConfig::default()
-            .with_root(root);
+        let config = WatchConfig::default().with_root(root);
 
         let watcher = FileWatcher::new(config)?;
         let mut calculator = AffectedTestCalculator::new(graph);
 
         // Register all tests with the calculator
-        let mut tests_by_file: std::collections::HashMap<PathBuf, Vec<TestCase>> = 
+        let mut tests_by_file: std::collections::HashMap<PathBuf, Vec<TestCase>> =
             std::collections::HashMap::new();
         for test in &all_tests {
-            tests_by_file
-                .entry(test.file_path.clone())
-                .or_default()
-                .push(test.clone());
+            tests_by_file.entry(test.file_path.clone()).or_default().push(test.clone());
         }
         for (file, tests) in tests_by_file {
             calculator.register_tests(&file, tests);
@@ -577,10 +573,8 @@ impl WatchRunner {
             }
 
             // Filter tests
-            let tests_to_run: Vec<TestCase> = affected_tests
-                .into_iter()
-                .filter(|t| self.filter.matches(&t.name))
-                .collect();
+            let tests_to_run: Vec<TestCase> =
+                affected_tests.into_iter().filter(|t| self.filter.matches(&t.name)).collect();
 
             if tests_to_run.is_empty() {
                 if self.verbose {
@@ -590,11 +584,7 @@ impl WatchRunner {
             }
 
             println!("\n{}", "─".repeat(50));
-            println!(
-                "{} {} affected test(s)...",
-                "Running".green().bold(),
-                tests_to_run.len()
-            );
+            println!("{} {} affected test(s)...", "Running".green().bold(), tests_to_run.len());
 
             // Execute tests
             let results = self.execute_tests(tests_to_run.clone());
@@ -646,11 +636,7 @@ impl WatchRunner {
             // Print summary
             println!("{}", "─".repeat(50));
             if failed == 0 {
-                println!(
-                    "{} {} passed",
-                    "✓".green().bold(),
-                    passed.to_string().green()
-                );
+                println!("{} {} passed", "✓".green().bold(), passed.to_string().green());
             } else {
                 println!(
                     "{} {} passed, {} failed",
@@ -847,11 +833,11 @@ mod tests {
         ];
 
         let (test_files, source_files) = categorize_changed_files(&changed);
-        
+
         assert_eq!(test_files.len(), 2);
         assert!(test_files.contains(&PathBuf::from("test_auth.py")));
         assert!(test_files.contains(&PathBuf::from("models_test.py")));
-        
+
         assert_eq!(source_files.len(), 2);
         assert!(source_files.contains(&PathBuf::from("utils.py")));
         assert!(source_files.contains(&PathBuf::from("config.py")));
@@ -879,7 +865,7 @@ mod tests {
 
         let watcher = FileWatcher::new(config).unwrap();
         assert!(!watcher.is_shutdown());
-        
+
         watcher.shutdown();
         assert!(watcher.is_shutdown());
     }
@@ -888,10 +874,10 @@ mod tests {
     fn test_debounce_complete() {
         let mut batch = FileChangeBatch::new();
         batch.add(PathBuf::from("test.py"));
-        
+
         // Immediately after adding, debounce should not be complete
         assert!(!batch.is_debounce_complete(Duration::from_millis(100)));
-        
+
         // After waiting, it should be complete
         std::thread::sleep(Duration::from_millis(150));
         assert!(batch.is_debounce_complete(Duration::from_millis(100)));
@@ -907,7 +893,7 @@ mod prop_tests {
     // Feature: dx-py-production-ready, Property 6: Watch Mode Affected Test Detection
     // Validates: Requirements 7.2, 7.3
     //
-    // For any file change, the set of tests re-run SHALL include all tests 
+    // For any file change, the set of tests re-run SHALL include all tests
     // that directly or transitively depend on the changed file.
     proptest! {
         /// Property 6: Watch Mode Affected Test Detection
@@ -921,17 +907,17 @@ mod prop_tests {
             num_imports in 0usize..=10usize,
         ) {
             let mut graph = DependencyGraph::new();
-            
+
             // Create source files
             let source_files: Vec<PathBuf> = (0..num_source_files)
                 .map(|i| PathBuf::from(format!("src/module_{}.py", i)))
                 .collect();
-            
+
             // Create test files
             let test_files: Vec<PathBuf> = (0..num_test_files)
                 .map(|i| PathBuf::from(format!("tests/test_module_{}.py", i)))
                 .collect();
-            
+
             // Add all files to graph
             for file in &source_files {
                 graph.add_file(file, false);
@@ -939,19 +925,19 @@ mod prop_tests {
             for file in &test_files {
                 graph.add_file(file, true);
             }
-            
+
             // Create test IDs for each test file
-            let mut test_ids_by_file: std::collections::HashMap<PathBuf, Vec<TestId>> = 
+            let mut test_ids_by_file: std::collections::HashMap<PathBuf, Vec<TestId>> =
                 std::collections::HashMap::new();
             let mut all_test_ids = Vec::new();
-            
+
             for (i, test_file) in test_files.iter().enumerate() {
                 let test_id = TestId((i as u64) * 1000);
                 test_ids_by_file.insert(test_file.clone(), vec![test_id]);
                 all_test_ids.push((test_file.clone(), test_id));
                 graph.set_file_tests(test_file, vec![test_id]);
             }
-            
+
             // Create import relationships (test files import source files)
             let mut imports: Vec<(PathBuf, PathBuf)> = Vec::new();
             for i in 0..num_imports.min(num_test_files * num_source_files) {
@@ -959,23 +945,23 @@ mod prop_tests {
                 let source_idx = i % num_source_files;
                 let test_file = &test_files[test_idx];
                 let source_file = &source_files[source_idx];
-                
+
                 graph.add_import(test_file, source_file);
                 imports.push((test_file.clone(), source_file.clone()));
             }
-            
+
             // Test: When a source file changes, all tests that import it should be affected
             for source_file in &source_files {
                 let affected_tests = graph.get_affected_tests(source_file);
                 let affected_test_files = graph.get_affected_test_files(source_file);
-                
+
                 // Find all test files that import this source file
                 let expected_test_files: HashSet<PathBuf> = imports
                     .iter()
                     .filter(|(_, imported)| imported == source_file)
                     .map(|(importer, _)| importer.clone())
                     .collect();
-                
+
                 // All expected test files should be in affected test files
                 for expected in &expected_test_files {
                     prop_assert!(
@@ -985,7 +971,7 @@ mod prop_tests {
                         source_file.display()
                     );
                 }
-                
+
                 // All tests from expected test files should be in affected tests
                 for expected_file in &expected_test_files {
                     if let Some(test_ids) = test_ids_by_file.get(expected_file) {
@@ -1001,11 +987,11 @@ mod prop_tests {
                     }
                 }
             }
-            
+
             // Test: When a test file changes, its own tests should be affected
             for test_file in &test_files {
                 let affected_tests = graph.get_affected_tests(test_file);
-                
+
                 if let Some(test_ids) = test_ids_by_file.get(test_file) {
                     for test_id in test_ids {
                         prop_assert!(
@@ -1027,29 +1013,29 @@ mod prop_tests {
             chain_length in 2usize..=5usize,
         ) {
             let mut graph = DependencyGraph::new();
-            
+
             // Create a chain: test.py -> module_0.py -> module_1.py -> ... -> module_n.py
             let test_file = PathBuf::from("test_chain.py");
             let modules: Vec<PathBuf> = (0..chain_length)
                 .map(|i| PathBuf::from(format!("module_{}.py", i)))
                 .collect();
-            
+
             // Add files
             graph.add_file(&test_file, true);
             for module in &modules {
                 graph.add_file(module, false);
             }
-            
+
             // Set up test
             let test_id = TestId(42);
             graph.set_file_tests(&test_file, vec![test_id]);
-            
+
             // Create chain: test imports module_0, module_0 imports module_1, etc.
             graph.add_import(&test_file, &modules[0]);
             for i in 0..modules.len() - 1 {
                 graph.add_import(&modules[i], &modules[i + 1]);
             }
-            
+
             // Changing any module in the chain should affect the test
             for module in &modules {
                 let affected = graph.get_affected_tests(module);
@@ -1130,7 +1116,7 @@ mod prop_tests {
             );
 
             let (categorized_tests, categorized_sources) = categorize_changed_files(&all_files);
-            
+
             // Total should equal original
             prop_assert_eq!(
                 categorized_tests.len() + categorized_sources.len(),
@@ -1143,7 +1129,7 @@ mod prop_tests {
             files in prop::collection::vec("[a-z_]{5,15}", 1..20),
         ) {
             let mut batch = FileChangeBatch::new();
-            
+
             // Add each file twice
             for file in &files {
                 let path = PathBuf::from(format!("{}.py", file));

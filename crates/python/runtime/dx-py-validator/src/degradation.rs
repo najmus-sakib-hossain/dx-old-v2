@@ -126,10 +126,8 @@ impl FailureReason {
     pub fn to_error_message(&self, extension_name: &str) -> String {
         match self {
             FailureReason::NotFound { searched_paths } => {
-                let paths: Vec<String> = searched_paths
-                    .iter()
-                    .map(|p| p.display().to_string())
-                    .collect();
+                let paths: Vec<String> =
+                    searched_paths.iter().map(|p| p.display().to_string()).collect();
                 format!(
                     "Extension '{}' not found. Searched in: {}",
                     extension_name,
@@ -166,25 +164,16 @@ impl FailureReason {
                 )
             }
             FailureReason::InitializationFailed { reason } => {
-                format!(
-                    "Extension '{}' failed to initialize: {}",
-                    extension_name, reason
-                )
+                format!("Extension '{}' failed to initialize: {}", extension_name, reason)
             }
             FailureReason::PermissionDenied => {
-                format!(
-                    "Permission denied when loading extension '{}'",
-                    extension_name
-                )
+                format!("Permission denied when loading extension '{}'", extension_name)
             }
             FailureReason::CorruptedFile => {
                 format!("Extension file '{}' appears to be corrupted", extension_name)
             }
             FailureReason::Unknown { details } => {
-                format!(
-                    "Unknown error loading extension '{}': {}",
-                    extension_name, details
-                )
+                format!("Unknown error loading extension '{}': {}", extension_name, details)
             }
         }
     }
@@ -197,10 +186,7 @@ impl FailureReason {
                     format!("Install {} using pip", extension_name),
                     Some(format!("pip install {}", extension_name)),
                 ),
-                Workaround::new(
-                    "Check if the extension is in your PYTHONPATH".to_string(),
-                    None,
-                ),
+                Workaround::new("Check if the extension is in your PYTHONPATH".to_string(), None),
                 Workaround::new(
                     "Verify the extension is compatible with your Python version".to_string(),
                     None,
@@ -211,10 +197,7 @@ impl FailureReason {
                     format!("Rebuild {} for DX-Py's Python version", extension_name),
                     Some(format!("pip install --force-reinstall {}", extension_name)),
                 ),
-                Workaround::new(
-                    "Use a pure-Python alternative if available".to_string(),
-                    None,
-                ),
+                Workaround::new("Use a pure-Python alternative if available".to_string(), None),
             ],
             FailureReason::MissingDependencies { dependencies } => {
                 let mut workarounds = vec![Workaround::new(
@@ -228,10 +211,7 @@ impl FailureReason {
                 workarounds
             }
             FailureReason::UnsupportedPlatform { .. } => vec![
-                Workaround::new(
-                    "Use a pure-Python alternative".to_string(),
-                    None,
-                ),
+                Workaround::new("Use a pure-Python alternative".to_string(), None),
                 Workaround::new(
                     "Build the extension from source for your platform".to_string(),
                     None,
@@ -239,16 +219,10 @@ impl FailureReason {
             ],
             FailureReason::MissingApiFunctions { functions } => vec![
                 Workaround::new(
-                    format!(
-                        "Report missing APIs to DX-Py: {}",
-                        functions.join(", ")
-                    ),
+                    format!("Report missing APIs to DX-Py: {}", functions.join(", ")),
                     None,
                 ),
-                Workaround::new(
-                    "Use a pure-Python alternative if available".to_string(),
-                    None,
-                ),
+                Workaround::new("Use a pure-Python alternative if available".to_string(), None),
                 Workaround::new(
                     "Check DX-Py compatibility matrix for supported extensions".to_string(),
                     None,
@@ -265,34 +239,19 @@ impl FailureReason {
                 ),
             ],
             FailureReason::PermissionDenied => vec![
-                Workaround::new(
-                    "Check file permissions on the extension".to_string(),
-                    None,
-                ),
-                Workaround::new(
-                    "Run with appropriate permissions".to_string(),
-                    None,
-                ),
+                Workaround::new("Check file permissions on the extension".to_string(), None),
+                Workaround::new("Run with appropriate permissions".to_string(), None),
             ],
             FailureReason::CorruptedFile => vec![
                 Workaround::new(
                     format!("Reinstall {}", extension_name),
                     Some(format!("pip install --force-reinstall {}", extension_name)),
                 ),
-                Workaround::new(
-                    "Verify download integrity".to_string(),
-                    None,
-                ),
+                Workaround::new("Verify download integrity".to_string(), None),
             ],
             FailureReason::Unknown { .. } => vec![
-                Workaround::new(
-                    "Check DX-Py logs for more details".to_string(),
-                    None,
-                ),
-                Workaround::new(
-                    "Report this issue to DX-Py developers".to_string(),
-                    None,
-                ),
+                Workaround::new("Check DX-Py logs for more details".to_string(), None),
+                Workaround::new("Report this issue to DX-Py developers".to_string(), None),
             ],
         }
     }
@@ -331,7 +290,6 @@ impl Workaround {
         self
     }
 }
-
 
 /// Feature-level compatibility information
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -474,10 +432,7 @@ impl PartialCompatibilityReport {
     /// Generate a markdown report
     pub fn generate_markdown(&self) -> String {
         let mut md = String::new();
-        md.push_str(&format!(
-            "# {} {} Compatibility Report\n\n",
-            self.framework, self.version
-        ));
+        md.push_str(&format!("# {} {} Compatibility Report\n\n", self.framework, self.version));
         md.push_str(&format!(
             "Overall Support: {} {}\n\n",
             self.overall_support.emoji(),
@@ -581,7 +536,6 @@ impl std::fmt::Display for IssueSeverity {
     }
 }
 
-
 /// Compatibility checker for pre-execution scanning
 pub struct CompatibilityChecker {
     /// Known incompatibilities database
@@ -621,27 +575,18 @@ impl CompatibilityChecker {
         );
 
         // Add supported extensions
-        self.supported_extensions
-            .insert("numpy".to_string(), SupportLevel::Full);
-        self.supported_extensions
-            .insert("pandas".to_string(), SupportLevel::Full);
-        self.supported_extensions
-            .insert("django".to_string(), SupportLevel::Full);
-        self.supported_extensions
-            .insert("flask".to_string(), SupportLevel::Full);
-        self.supported_extensions
-            .insert("fastapi".to_string(), SupportLevel::Full);
-        self.supported_extensions
-            .insert("requests".to_string(), SupportLevel::Full);
+        self.supported_extensions.insert("numpy".to_string(), SupportLevel::Full);
+        self.supported_extensions.insert("pandas".to_string(), SupportLevel::Full);
+        self.supported_extensions.insert("django".to_string(), SupportLevel::Full);
+        self.supported_extensions.insert("flask".to_string(), SupportLevel::Full);
+        self.supported_extensions.insert("fastapi".to_string(), SupportLevel::Full);
+        self.supported_extensions.insert("requests".to_string(), SupportLevel::Full);
         self.supported_extensions
             .insert("sqlalchemy".to_string(), SupportLevel::Partial);
     }
 
     fn add_incompatibility(&mut self, package: &str, info: IncompatibilityInfo) {
-        self.known_incompatibilities
-            .entry(package.to_string())
-            .or_default()
-            .push(info);
+        self.known_incompatibilities.entry(package.to_string()).or_default().push(info);
     }
 
     /// Check compatibility of a list of imports
@@ -814,10 +759,7 @@ impl CompatibilityCheckResult {
 
     pub fn add_incompatibility(&mut self, package: String, info: IncompatibilityInfo) {
         self.is_compatible = false;
-        self.incompatibilities
-            .entry(package)
-            .or_default()
-            .push(info);
+        self.incompatibilities.entry(package).or_default().push(info);
     }
 
     pub fn add_support_info(&mut self, package: String, level: SupportLevel) {
@@ -894,7 +836,10 @@ mod tests {
     #[test]
     fn test_failure_reason_messages() {
         let reason = FailureReason::NotFound {
-            searched_paths: vec![PathBuf::from("/usr/lib"), PathBuf::from("/home/user/.local")],
+            searched_paths: vec![
+                PathBuf::from("/usr/lib"),
+                PathBuf::from("/home/user/.local"),
+            ],
         };
         let msg = reason.to_error_message("test_ext");
         assert!(msg.contains("not found"));
@@ -919,12 +864,11 @@ mod tests {
 
     #[test]
     fn test_partial_compatibility_report() {
-        let report = PartialCompatibilityReport::new("Django", "4.2")
-            .with_features(vec![
-                FeatureCompatibility::new("Core", true),
-                FeatureCompatibility::partial("ORM", "Complex queries limited"),
-                FeatureCompatibility::new("Admin", false),
-            ]);
+        let report = PartialCompatibilityReport::new("Django", "4.2").with_features(vec![
+            FeatureCompatibility::new("Core", true),
+            FeatureCompatibility::partial("ORM", "Complex queries limited"),
+            FeatureCompatibility::new("Admin", false),
+        ]);
 
         assert_eq!(report.overall_support, SupportLevel::Partial);
         let md = report.generate_markdown();
@@ -937,10 +881,7 @@ mod tests {
         let checker = CompatibilityChecker::new();
 
         // Check supported package
-        assert_eq!(
-            checker.get_support_level("numpy"),
-            Some(SupportLevel::Full)
-        );
+        assert_eq!(checker.get_support_level("numpy"), Some(SupportLevel::Full));
 
         // Check package with known incompatibilities
         assert!(checker.has_incompatibilities("tensorflow"));
@@ -973,10 +914,7 @@ import os, sys
 
         assert!(!result.is_compatible);
         assert!(result.incompatibilities.contains_key("tensorflow"));
-        assert_eq!(
-            result.support_levels.get("numpy"),
-            Some(&SupportLevel::Full)
-        );
+        assert_eq!(result.support_levels.get("numpy"), Some(&SupportLevel::Full));
     }
 
     #[test]

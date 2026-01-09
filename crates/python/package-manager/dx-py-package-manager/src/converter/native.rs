@@ -174,8 +174,7 @@ impl PlatformTag {
         match (self_version, other_version) {
             (Some((self_major, self_minor)), Some((other_major, other_minor))) => {
                 // Newer glibc can run older manylinux binaries
-                self_major > other_major
-                    || (self_major == other_major && self_minor >= other_minor)
+                self_major > other_major || (self_major == other_major && self_minor >= other_minor)
             }
             _ => false,
         }
@@ -347,12 +346,7 @@ impl NativePackager {
 
         let python_abi = Self::extract_python_abi(path);
 
-        self.extensions.push(NativeExtension::new(
-            path,
-            content,
-            platform,
-            &python_abi,
-        ));
+        self.extensions.push(NativeExtension::new(path, content, platform, &python_abi));
     }
 
     /// Extract Python ABI from filename

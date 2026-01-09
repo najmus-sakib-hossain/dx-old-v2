@@ -3,7 +3,7 @@
 //! Provides compatibility with Starlette's routing and request/response handling
 //! for FastAPI applications.
 
-use crate::asgi::{AsgiScope, AsgiMessage, ScopeType};
+use crate::asgi::{AsgiMessage, AsgiScope, ScopeType};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
@@ -15,16 +15,16 @@ use thiserror::Error;
 pub enum StarletteError {
     #[error("Route not found: {0}")]
     NotFound(String),
-    
+
     #[error("Method not allowed: {0}")]
     MethodNotAllowed(String),
-    
+
     #[error("Invalid route pattern: {0}")]
     InvalidPattern(String),
-    
+
     #[error("Request error: {0}")]
     RequestError(String),
-    
+
     #[error("Response error: {0}")]
     ResponseError(String),
 }
@@ -42,7 +42,8 @@ pub enum HttpMethod {
 }
 
 impl HttpMethod {
-    pub fn from_str(s: &str) -> Option<Self> {
+    /// Parse HTTP method from string
+    pub fn parse(s: &str) -> Option<Self> {
         match s.to_uppercase().as_str() {
             "GET" => Some(Self::Get),
             "POST" => Some(Self::Post),
@@ -92,7 +93,7 @@ impl Route {
     ) -> Result<Self, StarletteError> {
         let path = path.into();
         let (regex, params) = Self::compile_pattern(&path)?;
-        
+
         Ok(Self {
             path,
             regex,
@@ -107,7 +108,7 @@ impl Route {
         let mut regex_str = String::from("^");
         let mut params = Vec::new();
         let mut chars = pattern.chars().peekable();
-        
+
         while let Some(c) = chars.next() {
             match c {
                 '{' => {
@@ -120,16 +121,16 @@ impl Route {
                         }
                         param_spec.push(chars.next().unwrap());
                     }
-                    
+
                     let (param_name, param_type) = if param_spec.contains(':') {
                         let parts: Vec<&str> = param_spec.splitn(2, ':').collect();
                         (parts[0], parts[1])
                     } else {
                         (param_spec.as_str(), "str")
                     };
-                    
+
                     params.push(param_name.to_string());
-                    
+
                     let type_pattern = match param_type {
                         "int" => r"(\d+)",
                         "float" => r"(\d+\.?\d*)",
@@ -148,11 +149,11 @@ impl Route {
                 }
             }
         }
-        
+
         regex_str.push('$');
-        
-        let regex = Regex::new(&regex_str)
-            .map_err(|e| StarletteError::InvalidPattern(e.to_string()))?;
+
+        let regex =
+            Regex::new(&regex_str).map_err(|e| StarletteError::InvalidPattern(e.to_string()))?;
         Ok((regex, params))
     }
 
@@ -174,7 +175,6 @@ impl Route {
         self.methods.is_empty() || self.methods.contains(&method)
     }
 }
-
 
 /// Starlette-compatible request
 #[derive(Debug, Clone)]
@@ -203,21 +203,29 @@ impl Request {
         if scope.scope_type != ScopeType::Http {
             return Err(StarletteError::RequestError("Not an HTTP scope".to_string()));
         }
-        
-        let method = scope.method.as_ref()
-            .and_then(|m| HttpMethod::from_str(m))
+
+        let method = scope
+            .method
+            .as_ref()
+            .and_then(|m| HttpMethod::parse(m))
             .ok_or_else(|| StarletteError::RequestError("Invalid method".to_string()))?;
-        
-        let path = scope.path.clone()
+
+        let path = scope
+            .path
+            .clone()
             .ok_or_else(|| StarletteError::RequestError("Missing path".to_string()))?;
-        
+
         // Parse query string
-        let query_params = scope.query_string.as_ref()
+        let query_params = scope
+            .query_string
+            .as_ref()
             .map(|q| parse_query_string(&String::from_utf8_lossy(q)))
             .unwrap_or_default();
-        
+
         // Convert headers
-        let headers: HashMap<String, String> = scope.headers.iter()
+        let headers: HashMap<String, String> = scope
+            .headers
+            .iter()
             .map(|(k, v)| {
                 (
                     String::from_utf8_lossy(k).to_lowercase(),
@@ -225,7 +233,7 @@ impl Request {
                 )
             })
             .collect();
-        
+
         Ok(Self {
             method,
             path,
@@ -395,23 +403,24 @@ impl Response {
 
     /// Convert to ASGI messages
     pub fn to_asgi_messages(&self) -> Vec<AsgiMessage> {
-        let mut headers: Vec<(Vec<u8>, Vec<u8>)> = self.headers.iter()
+        let mut headers: Vec<(Vec<u8>, Vec<u8>)> = self
+            .headers
+            .iter()
             .map(|(k, v)| (k.as_bytes().to_vec(), v.as_bytes().to_vec()))
             .collect();
-        
+
         if let Some(ref media_type) = self.media_type {
             headers.push((b"content-type".to_vec(), media_type.as_bytes().to_vec()));
         }
-        
+
         headers.push((b"content-length".to_vec(), self.body.len().to_string().into_bytes()));
-        
+
         vec![
             AsgiMessage::http_response_start(self.status_code, headers),
             AsgiMessage::http_response_body(self.body.clone(), false),
         ]
     }
 }
-
 
 /// Starlette application
 pub struct StarletteApp {
@@ -442,9 +451,13 @@ impl StarletteApp {
     }
 
     /// Match a request to a route
-    pub fn match_route(&self, path: &str, method: HttpMethod) -> Result<(&Route, HashMap<String, String>), StarletteError> {
+    pub fn match_route(
+        &self,
+        path: &str,
+        method: HttpMethod,
+    ) -> Result<(&Route, HashMap<String, String>), StarletteError> {
         let mut method_not_allowed = false;
-        
+
         for route in &self.routes {
             if let Some(params) = route.matches(path) {
                 if route.allows_method(method) {
@@ -454,7 +467,7 @@ impl StarletteApp {
                 }
             }
         }
-        
+
         if method_not_allowed {
             Err(StarletteError::MethodNotAllowed(method.as_str().to_string()))
         } else {
@@ -502,13 +515,16 @@ mod tests {
     #[test]
     fn test_starlette_app_routing() {
         let app = StarletteApp::new()
-            .route("/", "index", vec![HttpMethod::Get]).unwrap()
-            .route("/users", "users", vec![HttpMethod::Get, HttpMethod::Post]).unwrap()
-            .route("/users/{id:int}", "user", vec![HttpMethod::Get]).unwrap();
-        
+            .route("/", "index", vec![HttpMethod::Get])
+            .unwrap()
+            .route("/users", "users", vec![HttpMethod::Get, HttpMethod::Post])
+            .unwrap()
+            .route("/users/{id:int}", "user", vec![HttpMethod::Get])
+            .unwrap();
+
         let (route, _) = app.match_route("/", HttpMethod::Get).unwrap();
         assert_eq!(route.endpoint, "index");
-        
+
         let (route, params) = app.match_route("/users/42", HttpMethod::Get).unwrap();
         assert_eq!(route.endpoint, "user");
         assert_eq!(params.get("id"), Some(&"42".to_string()));
@@ -519,9 +535,9 @@ mod tests {
         let scope = AsgiScope::http("GET", "/api/users")
             .with_header(b"content-type".to_vec(), b"application/json".to_vec())
             .with_query(b"page=1&limit=10".to_vec());
-        
+
         let request = Request::from_scope(&scope, Vec::new()).unwrap();
-        
+
         assert_eq!(request.method, HttpMethod::Get);
         assert_eq!(request.path, "/api/users");
         assert_eq!(request.get_query("page"), Some(&"1".to_string()));
@@ -532,25 +548,25 @@ mod tests {
     fn test_response_json() {
         let data = serde_json::json!({"message": "hello"});
         let response = Response::ok().with_json(&data).unwrap();
-        
+
         assert_eq!(response.status_code, 200);
         assert_eq!(response.media_type, Some("application/json".to_string()));
-        assert!(response.body.len() > 0);
+        assert!(!response.body.is_empty());
     }
 
     #[test]
     fn test_response_to_asgi() {
         let response = Response::ok().with_text("Hello, World!");
         let messages = response.to_asgi_messages();
-        
+
         assert_eq!(messages.len(), 2);
-        
+
         if let AsgiMessage::HttpResponseStart { status, .. } = &messages[0] {
             assert_eq!(*status, 200);
         } else {
             panic!("Expected HttpResponseStart");
         }
-        
+
         if let AsgiMessage::HttpResponseBody { body, more_body } = &messages[1] {
             assert_eq!(body, b"Hello, World!");
             assert!(!more_body);

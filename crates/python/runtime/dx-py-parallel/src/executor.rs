@@ -15,7 +15,7 @@ pub enum ExecutorError {
     /// Failed to start a worker
     #[error("Failed to start worker: {0}")]
     WorkerStartFailed(#[from] WorkerError),
-    
+
     /// Task execution failed
     #[error("Task execution failed: {0}")]
     TaskFailed(String),
@@ -52,11 +52,14 @@ impl ParallelExecutor {
     pub fn with_threads(num_threads: usize) -> Self {
         Self::try_with_threads(num_threads).unwrap_or_else(|e| {
             // Log the error and create a minimal executor
-            eprintln!("Warning: Failed to create executor with {} threads: {}. Using single thread.", num_threads, e);
+            eprintln!(
+                "Warning: Failed to create executor with {} threads: {}. Using single thread.",
+                num_threads, e
+            );
             Self::create_minimal_executor()
         })
     }
-    
+
     /// Try to create a parallel executor with a specific number of threads
     /// Returns an error if any worker fails to start
     pub fn try_with_threads(num_threads: usize) -> Result<Self, ExecutorError> {
@@ -92,22 +95,22 @@ impl ParallelExecutor {
             active_tasks: Arc::new(AtomicUsize::new(0)),
         })
     }
-    
+
     /// Create a minimal single-threaded executor (fallback)
     fn create_minimal_executor() -> Self {
         let global_queue = Arc::new(Injector::new());
         let parker = Arc::new((Mutex::new(false), Condvar::new()));
         let shutdown = Arc::new(AtomicBool::new(false));
-        
+
         // Create a single worker
         let mut workers = vec![Worker::new(0)];
         let stealers: Vec<Stealer<Task>> = workers.iter().map(|w| w.stealer()).collect();
-        
+
         // Try to start the single worker
         if let Err(e) = workers[0].start(Arc::clone(&global_queue), vec![], Arc::clone(&parker)) {
             eprintln!("Warning: Failed to start even a single worker: {}. Executor will be non-functional.", e);
         }
-        
+
         Self {
             workers,
             global_queue,
@@ -158,7 +161,7 @@ impl ParallelExecutor {
     }
 
     /// Execute a parallel map operation
-    /// 
+    ///
     /// Returns results in the same order as input items.
     /// If any task fails, the corresponding result will be the default value.
     pub fn parallel_map<T, R, F>(&self, items: Vec<T>, f: F) -> Vec<R>
@@ -178,9 +181,9 @@ impl ParallelExecutor {
 
         handles.into_iter().map(|h| h.wait().unwrap_or_default()).collect()
     }
-    
+
     /// Execute a parallel map operation with error handling
-    /// 
+    ///
     /// Returns Ok(results) if all tasks succeed, or Err with the first error.
     pub fn try_parallel_map<T, R, F>(&self, items: Vec<T>, f: F) -> Result<Vec<R>, ExecutorError>
     where

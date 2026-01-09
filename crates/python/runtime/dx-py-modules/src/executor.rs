@@ -468,22 +468,44 @@ impl ModuleExecutor {
     /// Create a new module executor
     pub fn new() -> Self {
         let mut builtins = HashMap::new();
-        
+
         // Add built-in functions and types
         builtins.insert("None".to_string(), PyValue::None);
         builtins.insert("True".to_string(), PyValue::Bool(true));
         builtins.insert("False".to_string(), PyValue::Bool(false));
-        
+
         // Add placeholder built-in functions
-        builtins.insert("print".to_string(), PyValue::Placeholder("<built-in function print>".to_string()));
-        builtins.insert("len".to_string(), PyValue::Placeholder("<built-in function len>".to_string()));
-        builtins.insert("range".to_string(), PyValue::Placeholder("<built-in function range>".to_string()));
-        builtins.insert("type".to_string(), PyValue::Placeholder("<built-in function type>".to_string()));
-        builtins.insert("isinstance".to_string(), PyValue::Placeholder("<built-in function isinstance>".to_string()));
-        builtins.insert("getattr".to_string(), PyValue::Placeholder("<built-in function getattr>".to_string()));
-        builtins.insert("setattr".to_string(), PyValue::Placeholder("<built-in function setattr>".to_string()));
-        builtins.insert("hasattr".to_string(), PyValue::Placeholder("<built-in function hasattr>".to_string()));
-        
+        builtins.insert(
+            "print".to_string(),
+            PyValue::Placeholder("<built-in function print>".to_string()),
+        );
+        builtins
+            .insert("len".to_string(), PyValue::Placeholder("<built-in function len>".to_string()));
+        builtins.insert(
+            "range".to_string(),
+            PyValue::Placeholder("<built-in function range>".to_string()),
+        );
+        builtins.insert(
+            "type".to_string(),
+            PyValue::Placeholder("<built-in function type>".to_string()),
+        );
+        builtins.insert(
+            "isinstance".to_string(),
+            PyValue::Placeholder("<built-in function isinstance>".to_string()),
+        );
+        builtins.insert(
+            "getattr".to_string(),
+            PyValue::Placeholder("<built-in function getattr>".to_string()),
+        );
+        builtins.insert(
+            "setattr".to_string(),
+            PyValue::Placeholder("<built-in function setattr>".to_string()),
+        );
+        builtins.insert(
+            "hasattr".to_string(),
+            PyValue::Placeholder("<built-in function hasattr>".to_string()),
+        );
+
         // Add built-in types
         builtins.insert("int".to_string(), PyValue::Placeholder("<class 'int'>".to_string()));
         builtins.insert("float".to_string(), PyValue::Placeholder("<class 'float'>".to_string()));
@@ -493,7 +515,7 @@ impl ModuleExecutor {
         builtins.insert("tuple".to_string(), PyValue::Placeholder("<class 'tuple'>".to_string()));
         builtins.insert("set".to_string(), PyValue::Placeholder("<class 'set'>".to_string()));
         builtins.insert("object".to_string(), PyValue::Placeholder("<class 'object'>".to_string()));
-        
+
         Self {
             globals: HashMap::new(),
             locals: HashMap::new(),
@@ -504,29 +526,32 @@ impl ModuleExecutor {
     /// Execute module code and populate namespace
     pub fn execute(&mut self, module: &PyModule, code: &CodeObject) -> ExecutionResult<()> {
         // Set up module globals
-        self.globals.insert("__name__".to_string(), PyValue::Str(module.spec.name.clone()));
-        self.globals.insert("__doc__".to_string(), 
-            module.doc.as_ref().map(|d| PyValue::Str(d.clone())).unwrap_or(PyValue::None));
-        
+        self.globals
+            .insert("__name__".to_string(), PyValue::Str(module.spec.name.clone()));
+        self.globals.insert(
+            "__doc__".to_string(),
+            module.doc.as_ref().map(|d| PyValue::Str(d.clone())).unwrap_or(PyValue::None),
+        );
+
         if let Some(ref origin) = module.spec.origin {
-            self.globals.insert("__file__".to_string(), 
-                PyValue::Str(origin.to_string_lossy().to_string()));
+            self.globals
+                .insert("__file__".to_string(), PyValue::Str(origin.to_string_lossy().to_string()));
         }
-        
+
         // For module-level code, locals == globals
         self.locals = self.globals.clone();
-        
+
         // Execute the bytecode
         // In a full implementation, this would interpret the bytecode
         // For now, we just process the code object's constants and names
         self.process_code_object(code, &module.spec.name)?;
-        
+
         // Copy results back to module dict
         for (name, value) in &self.globals {
             let module_value = self.py_value_to_module_value(value);
             module.set_attr(name.clone(), module_value);
         }
-        
+
         Ok(())
     }
 
@@ -537,11 +562,12 @@ impl ModuleExecutor {
             if let PyValue::Code(nested_code) = const_val {
                 // This is a function or class definition
                 let name = &nested_code.name;
-                
+
                 if nested_code.flags & CodeFlags::GENERATOR != 0 {
                     // Generator function
                     let func = self.create_function(nested_code, module_name);
-                    self.globals.insert(name.clone(), PyValue::Function(Arc::new(func.as_generator())));
+                    self.globals
+                        .insert(name.clone(), PyValue::Function(Arc::new(func.as_generator())));
                 } else if nested_code.flags & CodeFlags::COROUTINE != 0 {
                     // Async function
                     let func = self.create_function(nested_code, module_name);
@@ -551,22 +577,18 @@ impl ModuleExecutor {
                     let func = self.create_function(nested_code, module_name);
                     self.globals.insert(name.clone(), PyValue::Function(Arc::new(func)));
                 }
-                
+
                 let _ = i; // Suppress unused warning
             }
         }
-        
+
         Ok(())
     }
 
     /// Create a function object from a code object
     pub fn create_function(&self, code: &CodeObject, module_name: &str) -> PyFunction {
-        let globals = Arc::new(
-            self.globals.iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect()
-        );
-        
+        let globals = Arc::new(self.globals.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+
         let mut func = PyFunction::new(
             &code.name,
             &code.qualname,
@@ -574,12 +596,12 @@ impl ModuleExecutor {
             Arc::new(code.clone()),
             globals,
         );
-        
+
         // Extract docstring from first constant if it's a string
         if let Some(PyValue::Str(doc)) = code.consts.first() {
             func = func.with_doc(doc.clone());
         }
-        
+
         func
     }
 
@@ -592,9 +614,8 @@ impl ModuleExecutor {
         bases: Vec<Arc<PyClass>>,
         body_code: &CodeObject,
     ) -> ExecutionResult<PyClass> {
-        let mut class = PyClass::new(name, qualname, module_name)
-            .with_bases(bases);
-        
+        let mut class = PyClass::new(name, qualname, module_name).with_bases(bases);
+
         // Execute class body to populate class dict
         // In a full implementation, this would execute the body bytecode
         // For now, we extract methods from the code object
@@ -604,12 +625,12 @@ impl ModuleExecutor {
                 class.add_method(&method_code.name, method);
             }
         }
-        
+
         // Extract docstring
         if let Some(PyValue::Str(doc)) = body_code.consts.first() {
             class = class.with_doc(doc.clone());
         }
-        
+
         Ok(class)
     }
 
@@ -632,7 +653,8 @@ impl ModuleExecutor {
     /// Look up a name in the namespace hierarchy
     pub fn lookup_name(&self, name: &str) -> Option<&PyValue> {
         // LEGB rule: Local, Enclosing, Global, Built-in
-        self.locals.get(name)
+        self.locals
+            .get(name)
             .or_else(|| self.globals.get(name))
             .or_else(|| self.builtins.get(name))
     }
@@ -664,7 +686,6 @@ impl Default for ModuleExecutor {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -673,9 +694,10 @@ mod tests {
     fn test_py_function_creation() {
         let code = CodeObject::new("test_func", "<test>");
         let globals = Arc::new(HashMap::new());
-        
-        let func = PyFunction::new("test_func", "test_func", "test_module", Arc::new(code), globals);
-        
+
+        let func =
+            PyFunction::new("test_func", "test_func", "test_module", Arc::new(code), globals);
+
         assert_eq!(func.name, "test_func");
         assert_eq!(func.module, "test_module");
         assert!(!func.is_generator);
@@ -686,17 +708,17 @@ mod tests {
     fn test_py_function_with_doc() {
         let code = CodeObject::new("documented", "<test>");
         let globals = Arc::new(HashMap::new());
-        
+
         let func = PyFunction::new("documented", "documented", "test", Arc::new(code), globals)
             .with_doc("This is a docstring");
-        
+
         assert_eq!(func.doc, Some("This is a docstring".to_string()));
     }
 
     #[test]
     fn test_py_class_creation() {
         let class = PyClass::new("TestClass", "TestClass", "test_module");
-        
+
         assert_eq!(class.name, "TestClass");
         assert_eq!(class.module, "test_module");
         assert!(class.bases.is_empty());
@@ -705,13 +727,14 @@ mod tests {
     #[test]
     fn test_py_class_with_method() {
         let mut class = PyClass::new("MyClass", "MyClass", "test");
-        
+
         let code = CodeObject::new("my_method", "<test>");
         let globals = Arc::new(HashMap::new());
-        let method = PyFunction::new("my_method", "MyClass.my_method", "test", Arc::new(code), globals);
-        
+        let method =
+            PyFunction::new("my_method", "MyClass.my_method", "test", Arc::new(code), globals);
+
         class.add_method("my_method", method);
-        
+
         assert!(class.get_attribute("my_method").is_some());
     }
 
@@ -719,13 +742,10 @@ mod tests {
     fn test_py_instance_creation() {
         let class = Arc::new(PyClass::new("TestClass", "TestClass", "test"));
         let mut instance = PyInstance::new(class);
-        
+
         instance.set_attribute("x", PyValue::Int(42));
-        
-        assert_eq!(
-            instance.get_attribute("x"),
-            Some(PyValue::Int(42))
-        );
+
+        assert_eq!(instance.get_attribute("x"), Some(PyValue::Int(42)));
     }
 
     #[test]
@@ -733,7 +753,7 @@ mod tests {
         assert_eq!(PyValue::None.type_name(), "NoneType");
         assert_eq!(PyValue::Bool(true).type_name(), "bool");
         assert_eq!(PyValue::Int(42).type_name(), "int");
-        assert_eq!(PyValue::Float(3.14).type_name(), "float");
+        assert_eq!(PyValue::Float(3.125).type_name(), "float");
         assert_eq!(PyValue::Str("hello".to_string()).type_name(), "str");
     }
 
@@ -752,10 +772,10 @@ mod tests {
     fn test_code_object_flags() {
         let mut code = CodeObject::new("gen", "<test>");
         code.flags = CodeFlags::GENERATOR;
-        
+
         assert!(code.is_generator());
         assert!(!code.is_coroutine());
-        
+
         code.flags = CodeFlags::COROUTINE;
         assert!(!code.is_generator());
         assert!(code.is_coroutine());
@@ -764,7 +784,7 @@ mod tests {
     #[test]
     fn test_module_executor_creation() {
         let executor = ModuleExecutor::new();
-        
+
         // Check built-ins are available
         assert!(executor.lookup_name("None").is_some());
         assert!(executor.lookup_name("True").is_some());
@@ -775,33 +795,30 @@ mod tests {
     #[test]
     fn test_module_executor_store_lookup() {
         let mut executor = ModuleExecutor::new();
-        
+
         executor.store_name("x", PyValue::Int(42));
-        
-        assert_eq!(
-            executor.lookup_name("x"),
-            Some(&PyValue::Int(42))
-        );
+
+        assert_eq!(executor.lookup_name("x"), Some(&PyValue::Int(42)));
     }
 
     #[test]
     fn test_module_executor_global_store() {
         let mut executor = ModuleExecutor::new();
-        
+
         executor.store_global("CONSTANT", PyValue::Str("value".to_string()));
-        
+
         assert!(executor.globals().contains_key("CONSTANT"));
     }
 
     #[test]
     fn test_create_function_from_code() {
         let executor = ModuleExecutor::new();
-        
+
         let mut code = CodeObject::new("my_func", "<test>");
         code.consts.push(PyValue::Str("Function docstring".to_string()));
-        
+
         let func = executor.create_function(&code, "test_module");
-        
+
         assert_eq!(func.name, "my_func");
         assert_eq!(func.doc, Some("Function docstring".to_string()));
     }

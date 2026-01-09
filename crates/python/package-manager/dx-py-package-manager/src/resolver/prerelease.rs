@@ -35,6 +35,7 @@ pub enum PreReleasePolicy {
 
 impl PreReleasePolicy {
     /// Parse from string (for CLI flags)
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
             "never" | "no" | "false" => Some(PreReleasePolicy::Never),
@@ -93,20 +94,17 @@ impl PreReleaseFilter {
     pub fn constraint_requests_prerelease(constraint: &str) -> bool {
         // Check for pre-release indicators in the constraint
         let lower = constraint.to_lowercase();
-        
+
         // Look for pre-release suffixes
         let prerelease_patterns = [
-            "a", "alpha",
-            "b", "beta", 
-            "c", "rc", "pre", "preview",
-            "dev",
+            "a", "alpha", "b", "beta", "c", "rc", "pre", "preview", "dev",
         ];
-        
+
         for pattern in prerelease_patterns {
             // Check for patterns like "1.0.0a1", "1.0.0.dev1"
-            if lower.contains(&format!(".{}", pattern)) 
-                || lower.chars().any(|c| c.is_ascii_digit()) 
-                    && lower.contains(pattern) 
+            if lower.contains(&format!(".{}", pattern))
+                || lower.chars().any(|c| c.is_ascii_digit())
+                    && lower.contains(pattern)
                     && !lower.contains(&format!("_{}", pattern))
             {
                 // More precise check: look for version-like patterns
@@ -118,7 +116,7 @@ impl PreReleaseFilter {
                 }
             }
         }
-        
+
         false
     }
 
@@ -153,17 +151,15 @@ impl PreReleaseFilter {
     ) -> Vec<(PackedVersion, String)> {
         match self.policy {
             PreReleasePolicy::Always => versions.to_vec(),
-            PreReleasePolicy::Never => {
-                versions
-                    .iter()
-                    .filter(|(_, v)| !Self::is_prerelease_version(v))
-                    .cloned()
-                    .collect()
-            }
+            PreReleasePolicy::Never => versions
+                .iter()
+                .filter(|(_, v)| !Self::is_prerelease_version(v))
+                .cloned()
+                .collect(),
             PreReleasePolicy::ExplicitOnly => {
                 let allow_pre = self.explicit_prerelease_packages.contains(&package.to_lowercase())
                     || constraint.map(Self::constraint_requests_prerelease).unwrap_or(false);
-                
+
                 if allow_pre {
                     versions.to_vec()
                 } else {
@@ -177,18 +173,18 @@ impl PreReleaseFilter {
             PreReleasePolicy::IfNeeded => {
                 let allow_pre = self.explicit_prerelease_packages.contains(&package.to_lowercase())
                     || constraint.map(Self::constraint_requests_prerelease).unwrap_or(false);
-                
+
                 if allow_pre {
                     return versions.to_vec();
                 }
-                
+
                 // First try without pre-releases
                 let stable: Vec<_> = versions
                     .iter()
                     .filter(|(_, v)| !Self::is_prerelease_version(v))
                     .cloned()
                     .collect();
-                
+
                 // If no stable versions, include pre-releases
                 if stable.is_empty() {
                     versions.to_vec()
@@ -223,10 +219,11 @@ impl PreReleaseFilter {
         for i in 0..chars.len().saturating_sub(2) {
             if chars[i].is_ascii_digit() {
                 let suffix = &version[i + 1..];
-                if suffix.starts_with('a') || suffix.starts_with('b') || suffix.starts_with('c') {
-                    if suffix.len() > 1 && suffix.chars().nth(1).map(|c| c.is_ascii_digit()).unwrap_or(false) {
-                        return true;
-                    }
+                if (suffix.starts_with('a') || suffix.starts_with('b') || suffix.starts_with('c'))
+                    && suffix.len() > 1
+                    && suffix.chars().nth(1).map(|c| c.is_ascii_digit()).unwrap_or(false)
+                {
+                    return true;
                 }
             }
         }
@@ -256,7 +253,7 @@ impl PreReleaseFilter {
         constraint: Option<&str>,
     ) -> Option<(PackedVersion, String)> {
         let filtered = self.filter_versions(package, versions, constraint);
-        
+
         // Sort and get the highest
         let mut sorted = filtered;
         Self::sort_versions(&mut sorted);
@@ -292,7 +289,7 @@ mod tests {
         assert!(PreReleaseFilter::is_prerelease_version("1.0.0.dev1"));
         assert!(PreReleaseFilter::is_prerelease_version("1.0.0alpha1"));
         assert!(PreReleaseFilter::is_prerelease_version("1.0.0beta2"));
-        
+
         // Stable versions
         assert!(!PreReleaseFilter::is_prerelease_version("1.0.0"));
         assert!(!PreReleaseFilter::is_prerelease_version("2.3.4"));
@@ -305,7 +302,7 @@ mod tests {
         assert!(PreReleaseFilter::constraint_requests_prerelease(">=1.0.0a1"));
         assert!(PreReleaseFilter::constraint_requests_prerelease("==2.0.0b2"));
         assert!(PreReleaseFilter::constraint_requests_prerelease(">=1.0.0.dev1"));
-        
+
         // Constraints that don't request pre-releases
         assert!(!PreReleaseFilter::constraint_requests_prerelease(">=1.0.0"));
         assert!(!PreReleaseFilter::constraint_requests_prerelease("==2.0.0"));
@@ -321,7 +318,7 @@ mod tests {
             (PackedVersion::new(1, 1, 0), "1.1.0b1".to_string()),
             (PackedVersion::new(1, 1, 0), "1.1.0".to_string()),
         ];
-        
+
         let filtered = filter.filter_versions("pkg", &versions, None);
         assert_eq!(filtered.len(), 2);
         assert!(filtered.iter().all(|(_, v)| !PreReleaseFilter::is_prerelease_version(v)));
@@ -334,7 +331,7 @@ mod tests {
             (PackedVersion::new(1, 0, 0), "1.0.0a1".to_string()),
             (PackedVersion::new(1, 0, 0), "1.0.0".to_string()),
         ];
-        
+
         let filtered = filter.filter_versions("pkg", &versions, None);
         assert_eq!(filtered.len(), 2);
     }
@@ -346,12 +343,12 @@ mod tests {
             (PackedVersion::new(1, 0, 0), "1.0.0a1".to_string()),
             (PackedVersion::new(1, 0, 0), "1.0.0".to_string()),
         ];
-        
+
         // Without explicit constraint
         let filtered = filter.filter_versions("pkg", &versions, Some(">=1.0.0"));
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].1, "1.0.0");
-        
+
         // With explicit pre-release constraint
         let filtered = filter.filter_versions("pkg", &versions, Some(">=1.0.0a1"));
         assert_eq!(filtered.len(), 2);
@@ -360,7 +357,7 @@ mod tests {
     #[test]
     fn test_filter_versions_if_needed() {
         let filter = PreReleaseFilter::new(PreReleasePolicy::IfNeeded);
-        
+
         // With stable versions available
         let versions = vec![
             (PackedVersion::new(1, 0, 0), "1.0.0a1".to_string()),
@@ -369,7 +366,7 @@ mod tests {
         let filtered = filter.filter_versions("pkg", &versions, None);
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].1, "1.0.0");
-        
+
         // Without stable versions
         let versions = vec![
             (PackedVersion::new(1, 0, 0), "1.0.0a1".to_string()),
@@ -383,16 +380,16 @@ mod tests {
     fn test_explicit_package_allowlist() {
         let mut filter = PreReleaseFilter::new(PreReleasePolicy::ExplicitOnly);
         filter.allow_prerelease_for("mypackage");
-        
+
         let versions = vec![
             (PackedVersion::new(1, 0, 0), "1.0.0a1".to_string()),
             (PackedVersion::new(1, 0, 0), "1.0.0".to_string()),
         ];
-        
+
         // Allowed package gets pre-releases
         let filtered = filter.filter_versions("mypackage", &versions, None);
         assert_eq!(filtered.len(), 2);
-        
+
         // Other packages don't
         let filtered = filter.filter_versions("otherpackage", &versions, None);
         assert_eq!(filtered.len(), 1);
@@ -406,9 +403,9 @@ mod tests {
             (PackedVersion::new(1, 0, 0), "1.0.0rc1".to_string()),
             (PackedVersion::new(1, 0, 0), "1.0.0b1".to_string()),
         ];
-        
+
         PreReleaseFilter::sort_versions(&mut versions);
-        
+
         assert_eq!(versions[0].1, "1.0.0a1");
         assert_eq!(versions[1].1, "1.0.0b1");
         assert_eq!(versions[2].1, "1.0.0rc1");

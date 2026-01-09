@@ -89,7 +89,7 @@ impl CleanupManager {
                 // In a full implementation, this would invoke the interpreter
                 let _ = bound; // Acknowledge the method exists
                 let _ = instance; // Instance is available for the call
-                // Actual invocation happens through the interpreter's call mechanism
+                                  // Actual invocation happens through the interpreter's call mechanism
             }
             _ => {
                 // For other callable types, bind and call

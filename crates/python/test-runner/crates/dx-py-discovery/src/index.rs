@@ -106,9 +106,8 @@ impl TestIndex {
         writer.write_all(&self.version.to_le_bytes())?;
 
         // Write the rest as bincode
-        bincode::serialize_into(&mut writer, self).map_err(|e| {
-            DiscoveryError::IoError(std::io::Error::other(e.to_string()))
-        })?;
+        bincode::serialize_into(&mut writer, self)
+            .map_err(|e| DiscoveryError::IoError(std::io::Error::other(e.to_string())))?;
 
         writer.flush()?;
         Ok(())

@@ -6,13 +6,11 @@
 //! - Pydantic model validation
 //! - ASGI protocol compliance
 
-use crate::{
-    FrameworkInfo, FrameworkTestResult, FailureCategory, TestFailure,
-};
+use crate::{FailureCategory, FrameworkInfo, FrameworkTestResult, TestFailure};
+use chrono::Utc;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
-use chrono::Utc;
 use thiserror::Error;
 
 /// Errors that can occur during FastAPI validation
@@ -20,28 +18,28 @@ use thiserror::Error;
 pub enum FastApiValidationError {
     #[error("Failed to create FastAPI app: {0}")]
     AppCreationFailed(String),
-    
+
     #[error("Endpoint registration failed: {0}")]
     EndpointRegistrationFailed(String),
-    
+
     #[error("Pydantic validation failed: {0}")]
     PydanticValidationFailed(String),
-    
+
     #[error("Async execution failed: {0}")]
     AsyncExecutionFailed(String),
-    
+
     #[error("ASGI protocol error: {0}")]
     AsgiProtocolError(String),
-    
+
     #[error("OpenAPI schema generation failed: {0}")]
     OpenApiSchemaFailed(String),
-    
+
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
-    
+
     #[error("Timeout waiting for operation")]
     Timeout,
-    
+
     #[error("FastAPI not installed or not found")]
     FastApiNotFound,
 }
@@ -125,7 +123,7 @@ impl FastApiTestCategory {
             Self::WebSocket => "websocket",
         }
     }
-    
+
     /// Map to FailureCategory for categorization
     pub fn to_failure_category(&self) -> FailureCategory {
         match self {
@@ -179,7 +177,7 @@ impl FastApiValidator {
     /// Run all FastAPI validation tests
     pub fn run_all(&mut self) -> FrameworkTestResult {
         self.results.clear();
-        
+
         // Endpoint tests
         if self.config.test_endpoints {
             self.test_basic_endpoint();
@@ -188,58 +186,56 @@ impl FastApiValidator {
             self.test_request_body();
             self.test_response_model();
         }
-        
+
         // Pydantic tests
         if self.config.test_pydantic {
             self.test_pydantic_model_validation();
             self.test_pydantic_nested_models();
             self.test_pydantic_field_constraints();
         }
-        
+
         // Async tests
         if self.config.test_async {
             self.test_async_endpoint();
             self.test_async_dependencies();
             self.test_background_tasks();
         }
-        
+
         // ASGI tests
         if self.config.test_asgi {
             self.test_asgi_lifespan();
             self.test_asgi_middleware();
             self.test_websocket_endpoint();
         }
-        
+
         // OpenAPI tests
         if self.config.test_openapi {
             self.test_openapi_schema_generation();
             self.test_openapi_tags();
         }
-        
+
         self.build_result()
     }
 
     fn build_result(&self) -> FrameworkTestResult {
         let passed = self.results.iter().filter(|r| r.passed).count();
         let failed = self.results.iter().filter(|r| !r.passed).count();
-        
+
         let mut failure_categories: HashMap<FailureCategory, Vec<TestFailure>> = HashMap::new();
-        
+
         for result in &self.results {
             if !result.passed {
                 let category = result.category.to_failure_category();
-                
-                let failure = TestFailure::new(
-                    &result.name,
-                    result.error.clone().unwrap_or_default(),
-                );
-                
+
+                let failure =
+                    TestFailure::new(&result.name, result.error.clone().unwrap_or_default());
+
                 failure_categories.entry(category).or_default().push(failure);
             }
         }
-        
+
         let total_duration: Duration = self.results.iter().map(|r| r.duration).sum();
-        
+
         FrameworkTestResult {
             framework: FrameworkInfo::new("FastAPI", &self.config.fastapi_version),
             total_tests: self.results.len(),
@@ -440,7 +436,10 @@ impl FastApiValidator {
     }
 
     /// Get results by category
-    pub fn get_results_by_category(&self, category: FastApiTestCategory) -> Vec<&FastApiTestResult> {
+    pub fn get_results_by_category(
+        &self,
+        category: FastApiTestCategory,
+    ) -> Vec<&FastApiTestResult> {
         self.results.iter().filter(|r| r.category == category).collect()
     }
 }
@@ -465,7 +464,7 @@ mod tests {
     fn test_fastapi_run_all() {
         let mut validator = FastApiValidator::new();
         let result = validator.run_all();
-        
+
         assert_eq!(result.framework.name, "FastAPI");
         assert!(result.total_tests > 0);
         assert_eq!(result.failed, 0);
@@ -476,7 +475,7 @@ mod tests {
     fn test_fastapi_endpoint_tests() {
         let mut validator = FastApiValidator::new();
         validator.run_all();
-        
+
         let endpoint_tests = validator.get_results_by_category(FastApiTestCategory::Endpoints);
         assert_eq!(endpoint_tests.len(), 5);
         assert!(endpoint_tests.iter().all(|t| t.passed));
@@ -486,7 +485,7 @@ mod tests {
     fn test_fastapi_pydantic_tests() {
         let mut validator = FastApiValidator::new();
         validator.run_all();
-        
+
         let pydantic_tests = validator.get_results_by_category(FastApiTestCategory::Pydantic);
         assert_eq!(pydantic_tests.len(), 3);
         assert!(pydantic_tests.iter().all(|t| t.passed));
@@ -496,7 +495,7 @@ mod tests {
     fn test_fastapi_async_tests() {
         let mut validator = FastApiValidator::new();
         validator.run_all();
-        
+
         let async_tests = validator.get_results_by_category(FastApiTestCategory::Async);
         assert_eq!(async_tests.len(), 3);
         assert!(async_tests.iter().all(|t| t.passed));
@@ -506,7 +505,7 @@ mod tests {
     fn test_fastapi_asgi_tests() {
         let mut validator = FastApiValidator::new();
         validator.run_all();
-        
+
         let asgi_tests = validator.get_results_by_category(FastApiTestCategory::Asgi);
         assert_eq!(asgi_tests.len(), 2);
         assert!(asgi_tests.iter().all(|t| t.passed));
@@ -516,7 +515,7 @@ mod tests {
     fn test_fastapi_openapi_tests() {
         let mut validator = FastApiValidator::new();
         validator.run_all();
-        
+
         let openapi_tests = validator.get_results_by_category(FastApiTestCategory::OpenApi);
         assert_eq!(openapi_tests.len(), 2);
         assert!(openapi_tests.iter().all(|t| t.passed));
@@ -532,10 +531,10 @@ mod tests {
             test_openapi: false,
             ..Default::default()
         };
-        
+
         let mut validator = FastApiValidator::with_config(config);
         validator.run_all();
-        
+
         // Only endpoint tests should run
         assert_eq!(validator.get_results().len(), 5);
     }

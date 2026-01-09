@@ -1,5 +1,7 @@
 //! Bytecode dispatch loop
 
+#![allow(clippy::result_large_err)]
+
 use crate::opcodes::Opcode;
 use crate::{InterpreterError, InterpreterResult};
 use dashmap::DashMap;
@@ -92,7 +94,6 @@ impl Dispatcher {
         }
     }
 
-
     /// Execute bytecode in a frame
     pub fn execute(&self, frame: &mut PyFrame) -> InterpreterResult<PyValue> {
         loop {
@@ -121,7 +122,8 @@ impl Dispatcher {
                 }
                 2 => {
                     if frame.ip + 1 < self.code.len() {
-                        let arg = u16::from_le_bytes([self.code[frame.ip], self.code[frame.ip + 1]]);
+                        let arg =
+                            u16::from_le_bytes([self.code[frame.ip], self.code[frame.ip + 1]]);
                         frame.ip += 2;
                         Some(arg as usize)
                     } else {
@@ -158,11 +160,11 @@ impl Dispatcher {
                         let handler = block.handler;
                         let level = block.level;
                         let block_type = block.block_type;
-                        
+
                         // Pop the block we're jumping to
                         frame.pop_block();
                         frame.unwind_to(level);
-                        
+
                         match block_type {
                             dx_py_core::pyframe::BlockType::Except => {
                                 // Push exception for the except handler
@@ -179,7 +181,7 @@ impl Dispatcher {
                                 continue;
                             }
                         }
-                        
+
                         frame.ip = handler;
                         continue;
                     } else {
@@ -201,7 +203,9 @@ impl Dispatcher {
         match opcode {
             // Stack operations
             Opcode::Nop => {}
-            Opcode::Pop => { frame.pop(); }
+            Opcode::Pop => {
+                frame.pop();
+            }
             Opcode::Dup => {
                 let top = frame.peek().clone();
                 frame.push(top);
@@ -239,7 +243,6 @@ impl Dispatcher {
                 frame.push(value);
             }
 
-
             // Load operations
             Opcode::LoadConst => {
                 let idx = arg.ok_or_else(|| {
@@ -262,7 +265,7 @@ impl Dispatcher {
                 let name = self.names.get(idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", idx))
                 })?;
-                
+
                 // First check globals
                 if let Ok(value) = self.globals.getitem(&PyKey::Str(Arc::from(name.as_str()))) {
                     frame.push(value);
@@ -270,9 +273,11 @@ impl Dispatcher {
                 // Then check builtins
                 else if let Some(builtin) = self.builtins.get(name) {
                     frame.push(PyValue::Builtin(builtin.clone()));
-                }
-                else {
-                    return Err(InterpreterError::NameError(format!("name '{}' is not defined", name)));
+                } else {
+                    return Err(InterpreterError::NameError(format!(
+                        "name '{}' is not defined",
+                        name
+                    )));
                 }
             }
             Opcode::LoadAttr => {
@@ -283,7 +288,7 @@ impl Dispatcher {
                     InterpreterError::NameError(format!("name index {} out of range", idx))
                 })?;
                 let obj = frame.pop();
-                
+
                 let result = match &obj {
                     PyValue::Instance(instance) => {
                         // Use instance.get_attr() for lookup which follows Python's attribute resolution:
@@ -295,17 +300,20 @@ impl Dispatcher {
                             match &value {
                                 PyValue::Function(func) => {
                                     // Create bound method with instance
-                                    PyValue::BoundMethod(dx_py_core::types::BoundMethod::bind_instance(
-                                        PyValue::Function(Arc::clone(func)),
-                                        Arc::clone(instance),
-                                    ))
+                                    PyValue::BoundMethod(
+                                        dx_py_core::types::BoundMethod::bind_instance(
+                                            PyValue::Function(Arc::clone(func)),
+                                            Arc::clone(instance),
+                                        ),
+                                    )
                                 }
                                 _ => value,
                             }
                         } else {
                             return Err(InterpreterError::AttributeError(format!(
                                 "'{}' object has no attribute '{}'",
-                                instance.class_name(), name
+                                instance.class_name(),
+                                name
                             )));
                         }
                     }
@@ -322,12 +330,12 @@ impl Dispatcher {
                     }
                     PyValue::Module(module) => {
                         // Get attribute from module's dict (DashMap)
-                        module.dict.get(name)
-                            .map(|v| v.value().clone())
-                            .ok_or_else(|| InterpreterError::AttributeError(format!(
+                        module.dict.get(name).map(|v| v.value().clone()).ok_or_else(|| {
+                            InterpreterError::AttributeError(format!(
                                 "module '{}' has no attribute '{}'",
                                 module.name, name
-                            )))?
+                            ))
+                        })?
                     }
                     PyValue::Dict(_dict) => {
                         // For dict, we support attribute-style access to common methods
@@ -350,8 +358,8 @@ impl Dispatcher {
                     PyValue::List(_list) => {
                         // For list, support common methods
                         match name.as_str() {
-                            "append" | "extend" | "insert" | "remove" | "pop" | "clear" | 
-                            "index" | "count" | "sort" | "reverse" | "copy" => {
+                            "append" | "extend" | "insert" | "remove" | "pop" | "clear"
+                            | "index" | "count" | "sort" | "reverse" | "copy" => {
                                 return Err(InterpreterError::AttributeError(format!(
                                     "list method '{}' not yet implemented as attribute",
                                     name
@@ -368,8 +376,8 @@ impl Dispatcher {
                     PyValue::Str(_s) => {
                         // For str, support common methods
                         match name.as_str() {
-                            "upper" | "lower" | "strip" | "split" | "join" | "replace" |
-                            "startswith" | "endswith" | "find" | "format" => {
+                            "upper" | "lower" | "strip" | "split" | "join" | "replace"
+                            | "startswith" | "endswith" | "find" | "format" => {
                                 return Err(InterpreterError::AttributeError(format!(
                                     "str method '{}' not yet implemented as attribute",
                                     name
@@ -386,11 +394,12 @@ impl Dispatcher {
                     _ => {
                         return Err(InterpreterError::AttributeError(format!(
                             "'{}' object has no attribute '{}'",
-                            obj.type_name(), name
+                            obj.type_name(),
+                            name
                         )));
                     }
                 };
-                
+
                 frame.push(result);
             }
             Opcode::LoadMethod => {
@@ -400,17 +409,17 @@ impl Dispatcher {
                 let name = self.names.get(idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", idx))
                 })?;
-                
+
                 // LOAD_METHOD is an optimization for method calls
                 // Stack: [obj] -> [method, self] or [NULL, bound_method]
-                // 
+                //
                 // If we find an unbound method (function in class), we push:
                 //   [method_function, self] - so CALL_METHOD can call directly
                 // If we find a bound method or other callable, we push:
                 //   [NULL, bound_method] - so CALL_METHOD knows to call without extra self
-                
+
                 let obj = frame.pop();
-                
+
                 match &obj {
                     PyValue::Instance(instance) => {
                         // Look up the method in the class hierarchy
@@ -447,7 +456,8 @@ impl Dispatcher {
                         } else {
                             return Err(InterpreterError::AttributeError(format!(
                                 "'{}' object has no attribute '{}'",
-                                instance.class_name(), name
+                                instance.class_name(),
+                                name
                             )));
                         }
                     }
@@ -465,19 +475,21 @@ impl Dispatcher {
                     }
                     PyValue::Module(module) => {
                         // Method lookup on a module (DashMap)
-                        let value = module.dict.get(name)
-                            .map(|v| v.value().clone())
-                            .ok_or_else(|| InterpreterError::AttributeError(format!(
-                                "module '{}' has no attribute '{}'",
-                                module.name, name
-                            )))?;
+                        let value =
+                            module.dict.get(name).map(|v| v.value().clone()).ok_or_else(|| {
+                                InterpreterError::AttributeError(format!(
+                                    "module '{}' has no attribute '{}'",
+                                    module.name, name
+                                ))
+                            })?;
                         frame.push(PyValue::None);
                         frame.push(value);
                     }
                     _ => {
                         return Err(InterpreterError::AttributeError(format!(
                             "'{}' object has no attribute '{}'",
-                            obj.type_name(), name
+                            obj.type_name(),
+                            name
                         )));
                     }
                 }
@@ -497,7 +509,6 @@ impl Dispatcher {
                 let result = self.subscript(&container, &index)?;
                 frame.push(result);
             }
-
 
             // Store operations
             Opcode::StoreName | Opcode::StoreGlobal => {
@@ -526,7 +537,7 @@ impl Dispatcher {
                 })?;
                 let obj = frame.pop();
                 let value = frame.pop();
-                
+
                 match &obj {
                     PyValue::Instance(instance) => {
                         // Store attribute in instance's dict
@@ -546,7 +557,8 @@ impl Dispatcher {
                     _ => {
                         return Err(InterpreterError::AttributeError(format!(
                             "'{}' object attribute '{}' is read-only",
-                            obj.type_name(), name
+                            obj.type_name(),
+                            name
                         )));
                     }
                 }
@@ -585,9 +597,10 @@ impl Dispatcher {
             }
             Opcode::DeleteAttr | Opcode::DeleteSubscr => {
                 // TODO: Implement delete operations
-                return Err(InterpreterError::Runtime("DELETE operations not fully implemented".into()));
+                return Err(InterpreterError::Runtime(
+                    "DELETE operations not fully implemented".into(),
+                ));
             }
-
 
             // Binary operations
             Opcode::BinaryAdd => {
@@ -665,7 +678,6 @@ impl Dispatcher {
             Opcode::BinaryMatMul => {
                 return Err(InterpreterError::Runtime("Matrix multiply not implemented".into()));
             }
-
 
             // Unary operations
             Opcode::UnaryNot => {
@@ -762,7 +774,9 @@ impl Dispatcher {
                 frame.push(result);
             }
             Opcode::InplaceMatMul => {
-                return Err(InterpreterError::Runtime("In-place matrix multiply not implemented".into()));
+                return Err(InterpreterError::Runtime(
+                    "In-place matrix multiply not implemented".into(),
+                ));
             }
 
             // Comparison operations
@@ -830,10 +844,10 @@ impl Dispatcher {
                 frame.push(PyValue::Bool(matches));
             }
 
-
             // Control flow
             Opcode::Jump => {
-                let offset = arg.ok_or_else(|| InterpreterError::Runtime("JUMP requires argument".into()))?;
+                let offset =
+                    arg.ok_or_else(|| InterpreterError::Runtime("JUMP requires argument".into()))?;
                 // Interpret as signed relative offset
                 let offset = offset as i16;
                 frame.ip = ((frame.ip as i32) + (offset as i32)) as usize;
@@ -923,7 +937,6 @@ impl Dispatcher {
                 return Ok(DispatchResult::Return(value));
             }
 
-
             // Iteration
             Opcode::GetIter => {
                 let obj = frame.pop();
@@ -938,9 +951,8 @@ impl Dispatcher {
                         PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(tuple.to_vec())))
                     }
                     PyValue::Str(s) => {
-                        let chars: Vec<PyValue> = s.chars()
-                            .map(|c| PyValue::Str(Arc::from(c.to_string())))
-                            .collect();
+                        let chars: Vec<PyValue> =
+                            s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect();
                         PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(chars)))
                     }
                     PyValue::Iterator(_) => obj,
@@ -957,7 +969,7 @@ impl Dispatcher {
                 let offset = arg.ok_or_else(|| {
                     InterpreterError::Runtime("FOR_ITER requires argument".into())
                 })?;
-                
+
                 let iter = frame.peek().clone();
                 if let PyValue::Iterator(it) = iter {
                     if let Some(value) = it.next() {
@@ -993,21 +1005,19 @@ impl Dispatcher {
                 frame.push(obj);
             }
 
-
             // Function calls
             Opcode::Call => {
-                let argc = arg.ok_or_else(|| {
-                    InterpreterError::Runtime("CALL requires argument".into())
-                })?;
-                
+                let argc =
+                    arg.ok_or_else(|| InterpreterError::Runtime("CALL requires argument".into()))?;
+
                 let mut args = Vec::with_capacity(argc);
                 for _ in 0..argc {
                     args.push(frame.pop());
                 }
                 args.reverse();
-                
+
                 let callable = frame.pop();
-                
+
                 let result = match callable {
                     PyValue::Builtin(builtin) => {
                         builtin.call(&args).map_err(InterpreterError::RuntimeError)?
@@ -1031,7 +1041,7 @@ impl Dispatcher {
                         )));
                     }
                 };
-                
+
                 frame.push(result);
             }
             Opcode::CallMethod => {
@@ -1043,23 +1053,23 @@ impl Dispatcher {
                 //   Case 2 (bound/other):    [NULL, callable, arg0, ..., argN]
                 //
                 // The NULL marker (PyValue::None from LOAD_METHOD) tells us which case we're in
-                
+
                 let argc = arg.ok_or_else(|| {
                     InterpreterError::Runtime("CALL_METHOD requires argument".into())
                 })?;
-                
+
                 // Pop arguments
                 let mut args = Vec::with_capacity(argc);
                 for _ in 0..argc {
                     args.push(frame.pop());
                 }
                 args.reverse();
-                
+
                 // Pop self_or_callable (this is either 'self' or the callable depending on case)
                 let self_or_callable = frame.pop();
                 // Pop method_or_null (this is either the method or NULL marker)
                 let method_or_null = frame.pop();
-                
+
                 let result = if matches!(method_or_null, PyValue::None) {
                     // Case 2: NULL marker means self_or_callable is the actual callable
                     // (bound method or other callable)
@@ -1067,15 +1077,11 @@ impl Dispatcher {
                         PyValue::Builtin(builtin) => {
                             builtin.call(&args).map_err(InterpreterError::RuntimeError)?
                         }
-                        PyValue::Function(func) => {
-                            self.call_user_function(&func, &args)?
-                        }
+                        PyValue::Function(func) => self.call_user_function(&func, &args)?,
                         PyValue::BoundMethod(ref method) => {
                             self.call_bound_method(method, &args)?
                         }
-                        PyValue::Type(ref class) => {
-                            self.instantiate_class(class, &args)?
-                        }
+                        PyValue::Type(ref class) => self.instantiate_class(class, &args)?,
                         _ => {
                             return Err(InterpreterError::TypeError(format!(
                                 "'{}' object is not callable",
@@ -1088,11 +1094,9 @@ impl Dispatcher {
                     // Prepend self to args and call the method
                     let mut full_args = vec![self_or_callable];
                     full_args.extend(args);
-                    
+
                     match method_or_null {
-                        PyValue::Function(func) => {
-                            self.call_user_function(&func, &full_args)?
-                        }
+                        PyValue::Function(func) => self.call_user_function(&func, &full_args)?,
                         PyValue::Builtin(builtin) => {
                             builtin.call(&full_args).map_err(InterpreterError::RuntimeError)?
                         }
@@ -1108,36 +1112,41 @@ impl Dispatcher {
                         }
                     }
                 };
-                
+
                 frame.push(result);
             }
             Opcode::CallKw | Opcode::CallEx => {
-                return Err(InterpreterError::Runtime("Advanced call opcodes not implemented".into()));
+                return Err(InterpreterError::Runtime(
+                    "Advanced call opcodes not implemented".into(),
+                ));
             }
             Opcode::MakeFunction => {
                 let flags = arg.ok_or_else(|| {
                     InterpreterError::Runtime("MAKE_FUNCTION requires argument".into())
                 })?;
-                
+
                 // Pop code object from stack (as PyValue::Code)
                 let code_obj = frame.pop();
                 // Pop qualified name
                 let qualname = frame.pop();
-                
+
                 // Extract PyCode from PyValue
                 let code = match &code_obj {
                     PyValue::Code(c) => c,
-                    _ => return Err(InterpreterError::TypeError(
-                        format!("expected code object, got {}", code_obj.type_name())
-                    )),
+                    _ => {
+                        return Err(InterpreterError::TypeError(format!(
+                            "expected code object, got {}",
+                            code_obj.type_name()
+                        )))
+                    }
                 };
-                
+
                 // Extract qualname string
                 let qualname_str = match &qualname {
                     PyValue::Str(s) => s.to_string(),
                     _ => code.name.to_string(),
                 };
-                
+
                 // Build parameters from code object's varnames
                 let mut params = Vec::new();
                 for i in 0..code.argcount as usize {
@@ -1154,7 +1163,7 @@ impl Dispatcher {
                         });
                     }
                 }
-                
+
                 // Add keyword-only parameters
                 let kwonly_start = code.argcount as usize;
                 for i in 0..code.kwonlyargcount as usize {
@@ -1167,7 +1176,7 @@ impl Dispatcher {
                         });
                     }
                 }
-                
+
                 // Create CodeRef
                 let code_ref = dx_py_core::pyfunction::CodeRef {
                     bytecode_offset: 0,
@@ -1176,20 +1185,17 @@ impl Dispatcher {
                     num_args: code.argcount as u8,
                     num_kwonly_args: code.kwonlyargcount as u8,
                 };
-                
+
                 // Create PyFunction
-                let mut func = dx_py_core::pyfunction::PyFunction::new(
-                    qualname_str.clone(),
-                    code_ref,
-                    params,
-                );
-                
+                let mut func =
+                    dx_py_core::pyfunction::PyFunction::new(qualname_str.clone(), code_ref, params);
+
                 // Set function flags based on code flags
                 func.flags.has_varargs = code.has_varargs();
                 func.flags.has_kwargs = code.has_varkeywords();
                 func.flags.is_generator = code.is_generator();
                 func.flags.is_coroutine = code.is_coroutine();
-                
+
                 // Handle flags for defaults, closure, annotations
                 // Flag 0x01: has positional defaults tuple
                 if flags & 0x01 != 0 {
@@ -1198,19 +1204,19 @@ impl Dispatcher {
                         func = func.with_defaults(t.to_vec());
                     }
                 }
-                
+
                 // Flag 0x02: has keyword-only defaults dict
                 if flags & 0x02 != 0 {
                     let _kwdefaults = frame.pop();
                     // TODO: Handle keyword-only defaults
                 }
-                
+
                 // Flag 0x04: has annotations dict
                 if flags & 0x04 != 0 {
                     let _annotations = frame.pop();
                     // TODO: Handle annotations
                 }
-                
+
                 // Flag 0x08: has closure tuple
                 if flags & 0x08 != 0 {
                     let closure = frame.pop();
@@ -1218,7 +1224,7 @@ impl Dispatcher {
                         func = func.with_closure(t.to_vec());
                     }
                 }
-                
+
                 frame.push(PyValue::Function(Arc::new(func)));
             }
             Opcode::MakeClosure => {
@@ -1226,29 +1232,32 @@ impl Dispatcher {
                 let flags = arg.ok_or_else(|| {
                     InterpreterError::Runtime("MAKE_CLOSURE requires argument".into())
                 })?;
-                
+
                 // Pop closure tuple first (always present for MakeClosure)
                 let closure = frame.pop();
-                
+
                 // Pop code object from stack
                 let code_obj = frame.pop();
                 // Pop qualified name
                 let qualname = frame.pop();
-                
+
                 // Extract PyCode from PyValue
                 let code = match &code_obj {
                     PyValue::Code(c) => c,
-                    _ => return Err(InterpreterError::TypeError(
-                        format!("expected code object, got {}", code_obj.type_name())
-                    )),
+                    _ => {
+                        return Err(InterpreterError::TypeError(format!(
+                            "expected code object, got {}",
+                            code_obj.type_name()
+                        )))
+                    }
                 };
-                
+
                 // Extract qualname string
                 let qualname_str = match &qualname {
                     PyValue::Str(s) => s.to_string(),
                     _ => code.name.to_string(),
                 };
-                
+
                 // Build parameters from code object's varnames
                 let mut params = Vec::new();
                 for i in 0..code.argcount as usize {
@@ -1265,7 +1274,7 @@ impl Dispatcher {
                         });
                     }
                 }
-                
+
                 // Add keyword-only parameters
                 let kwonly_start = code.argcount as usize;
                 for i in 0..code.kwonlyargcount as usize {
@@ -1278,7 +1287,7 @@ impl Dispatcher {
                         });
                     }
                 }
-                
+
                 // Create CodeRef
                 let code_ref = dx_py_core::pyfunction::CodeRef {
                     bytecode_offset: 0,
@@ -1287,25 +1296,22 @@ impl Dispatcher {
                     num_args: code.argcount as u8,
                     num_kwonly_args: code.kwonlyargcount as u8,
                 };
-                
+
                 // Create PyFunction with closure
-                let mut func = dx_py_core::pyfunction::PyFunction::new(
-                    qualname_str.clone(),
-                    code_ref,
-                    params,
-                );
-                
+                let mut func =
+                    dx_py_core::pyfunction::PyFunction::new(qualname_str.clone(), code_ref, params);
+
                 // Set function flags
                 func.flags.has_varargs = code.has_varargs();
                 func.flags.has_kwargs = code.has_varkeywords();
                 func.flags.is_generator = code.is_generator();
                 func.flags.is_coroutine = code.is_coroutine();
-                
+
                 // Set closure
                 if let PyValue::Tuple(t) = closure {
                     func = func.with_closure(t.to_vec());
                 }
-                
+
                 // Handle additional flags for defaults and annotations
                 // Flag 0x01: has positional defaults tuple
                 if flags & 0x01 != 0 {
@@ -1314,19 +1320,19 @@ impl Dispatcher {
                         func = func.with_defaults(t.to_vec());
                     }
                 }
-                
+
                 // Flag 0x02: has keyword-only defaults dict
                 if flags & 0x02 != 0 {
                     let _kwdefaults = frame.pop();
                     // TODO: Handle keyword-only defaults
                 }
-                
+
                 // Flag 0x04: has annotations dict
                 if flags & 0x04 != 0 {
                     let _annotations = frame.pop();
                     // TODO: Handle annotations
                 }
-                
+
                 frame.push(PyValue::Function(Arc::new(func)));
             }
             Opcode::PushNull => {
@@ -1488,12 +1494,17 @@ impl Dispatcher {
                 let items: Vec<PyValue> = match seq {
                     PyValue::List(l) => l.to_vec(),
                     PyValue::Tuple(t) => t.to_vec(),
-                    _ => return Err(InterpreterError::TypeError("cannot unpack non-sequence".into())),
+                    _ => {
+                        return Err(InterpreterError::TypeError(
+                            "cannot unpack non-sequence".into(),
+                        ))
+                    }
                 };
                 if items.len() != count {
                     return Err(InterpreterError::ValueError(format!(
                         "not enough values to unpack (expected {}, got {})",
-                        count, items.len()
+                        count,
+                        items.len()
                     )));
                 }
                 for item in items.into_iter().rev() {
@@ -1505,36 +1516,40 @@ impl Dispatcher {
                 // Stack: class_body_func, class_name, *bases -> class
                 // The argument specifies the number of base classes
                 let num_bases = arg.unwrap_or(0);
-                
+
                 // Pop base classes (in reverse order)
                 let mut bases: Vec<Arc<dx_py_core::types::PyType>> = Vec::with_capacity(num_bases);
                 for _ in 0..num_bases {
                     let base = frame.pop();
                     match base {
                         PyValue::Type(t) => bases.push(t),
-                        _ => return Err(InterpreterError::TypeError(format!(
-                            "bases must be types, not '{}'",
-                            base.type_name()
-                        ))),
+                        _ => {
+                            return Err(InterpreterError::TypeError(format!(
+                                "bases must be types, not '{}'",
+                                base.type_name()
+                            )))
+                        }
                     }
                 }
                 bases.reverse(); // Restore original order
-                
+
                 // Pop class name
                 let name = frame.pop();
                 let class_name = match &name {
                     PyValue::Str(s) => s.to_string(),
-                    _ => return Err(InterpreterError::TypeError(
-                        "class name must be a string".into()
-                    )),
+                    _ => {
+                        return Err(InterpreterError::TypeError(
+                            "class name must be a string".into(),
+                        ))
+                    }
                 };
-                
+
                 // Pop class body function
                 let body_func = frame.pop();
-                
+
                 // Create the class object with computed MRO
                 let class = dx_py_core::types::PyType::with_bases(class_name.clone(), bases);
-                
+
                 // Execute class body function to populate namespace
                 // The class body function takes __locals__ dict as argument
                 // and populates it with class attributes/methods
@@ -1542,7 +1557,7 @@ impl Dispatcher {
                     // Execute the class body to populate the namespace
                     // For now, we call the function with an empty args list
                     // The function should populate the class dict via STORE_NAME
-                    match self.call_user_function(&func, &[]) {
+                    match self.call_user_function(func, &[]) {
                         Ok(PyValue::Dict(d)) => {
                             // If the body returned a dict, merge it into class dict
                             for (key, value) in d.items() {
@@ -1578,11 +1593,10 @@ impl Dispatcher {
                         class.dict.insert(key_str, value);
                     }
                 }
-                
+
                 // Push the class onto the stack
                 frame.push(PyValue::Type(Arc::new(class)));
             }
-
 
             // Exception handling
             Opcode::SetupExcept => {
@@ -1659,12 +1673,16 @@ impl Dispatcher {
                             PyValue::Str(msg) => {
                                 // String is treated as a RuntimeError message
                                 use dx_py_core::pyexception::PyException;
-                                PyValue::Exception(Arc::new(PyException::new("RuntimeError", msg.to_string())))
+                                PyValue::Exception(Arc::new(PyException::new(
+                                    "RuntimeError",
+                                    msg.to_string(),
+                                )))
                             }
                             _ => {
-                                return Err(InterpreterError::TypeError(
-                                    format!("exceptions must derive from BaseException, not '{}'", exc_value.type_name())
-                                ));
+                                return Err(InterpreterError::TypeError(format!(
+                                    "exceptions must derive from BaseException, not '{}'",
+                                    exc_value.type_name()
+                                )));
                             }
                         }
                     }
@@ -1672,7 +1690,7 @@ impl Dispatcher {
                         // raise exc from cause
                         let cause = frame.pop();
                         let exc_value = frame.pop();
-                        
+
                         // Convert exc_value to exception if needed
                         let mut exc = match exc_value {
                             PyValue::Type(type_obj) => {
@@ -1681,17 +1699,18 @@ impl Dispatcher {
                             }
                             PyValue::Exception(e) => (*e).clone(),
                             _ => {
-                                return Err(InterpreterError::TypeError(
-                                    format!("exceptions must derive from BaseException, not '{}'", exc_value.type_name())
-                                ));
+                                return Err(InterpreterError::TypeError(format!(
+                                    "exceptions must derive from BaseException, not '{}'",
+                                    exc_value.type_name()
+                                )));
                             }
                         };
-                        
+
                         // Set the cause if it's an exception
                         if let PyValue::Exception(cause_exc) = cause {
                             exc = exc.with_cause(cause_exc);
                         }
-                        
+
                         PyValue::Exception(Arc::new(exc))
                     }
                     _ => {
@@ -1728,15 +1747,11 @@ impl Dispatcher {
                             // Match against Type object
                             PyValue::Type(type_obj) => e.is_instance(&type_obj.name),
                             // Match against tuple of types (for `except (TypeError, ValueError):`)
-                            PyValue::Tuple(types) => {
-                                types.to_vec().iter().any(|t| {
-                                    match t {
-                                        PyValue::Str(name) => e.is_instance(name),
-                                        PyValue::Type(type_obj) => e.is_instance(&type_obj.name),
-                                        _ => false,
-                                    }
-                                })
-                            }
+                            PyValue::Tuple(types) => types.to_vec().iter().any(|t| match t {
+                                PyValue::Str(name) => e.is_instance(name),
+                                PyValue::Type(type_obj) => e.is_instance(&type_obj.name),
+                                _ => false,
+                            }),
                             _ => false,
                         }
                     }
@@ -1763,9 +1778,9 @@ impl Dispatcher {
                 //
                 // This matches CPython's behavior where __exit__ is saved on the stack
                 // for later use when exiting the with block.
-                
+
                 let context_manager = frame.pop();
-                
+
                 // Get __exit__ method first (we need to save it for cleanup)
                 let exit_method = match &context_manager {
                     PyValue::Instance(instance) => {
@@ -1783,7 +1798,7 @@ impl Dispatcher {
                         )));
                     }
                 };
-                
+
                 // Get __enter__ method
                 let enter_method = match &context_manager {
                     PyValue::Instance(instance) => {
@@ -1801,26 +1816,24 @@ impl Dispatcher {
                         )));
                     }
                 };
-                
+
                 // Call __enter__() with no arguments (self is already bound)
                 let enter_result = match enter_method {
-                    PyValue::BoundMethod(ref method) => {
-                        self.call_bound_method(method, &[])?
-                    }
+                    PyValue::BoundMethod(ref method) => self.call_bound_method(method, &[])?,
                     PyValue::Function(ref func) => {
                         // If it's an unbound function, we need to pass the instance
-                        self.call_user_function(func, &[context_manager.clone()])?
+                        self.call_user_function(func, std::slice::from_ref(&context_manager))?
                     }
-                    PyValue::Builtin(ref builtin) => {
-                        builtin.call(&[context_manager.clone()]).map_err(InterpreterError::RuntimeError)?
-                    }
+                    PyValue::Builtin(ref builtin) => builtin
+                        .call(std::slice::from_ref(&context_manager))
+                        .map_err(InterpreterError::RuntimeError)?,
                     _ => {
                         return Err(InterpreterError::TypeError(
-                            "__enter__ is not callable".into()
+                            "__enter__ is not callable".into(),
                         ));
                     }
                 };
-                
+
                 // Push __exit__ method (for cleanup - will be called later)
                 frame.push(exit_method);
                 // Push result of __enter__ (for 'as' binding)
@@ -1836,13 +1849,13 @@ impl Dispatcher {
                 //
                 // Note: We don't pop __exit__ or the exception info - they stay on the stack
                 // for potential re-raise or cleanup.
-                
+
                 // Get exception info from stack (don't pop)
                 let exc_tb = frame.peek_n(0).clone();
                 let exc_value = frame.peek_n(1).clone();
                 let exc_type = frame.peek_n(2).clone();
                 let exit_method = frame.peek_n(3).clone();
-                
+
                 // Call __exit__(exc_type, exc_value, exc_tb)
                 let suppress_result = match exit_method {
                     PyValue::BoundMethod(ref method) => {
@@ -1851,17 +1864,14 @@ impl Dispatcher {
                     PyValue::Function(ref func) => {
                         self.call_user_function(func, &[exc_type, exc_value, exc_tb])?
                     }
-                    PyValue::Builtin(ref builtin) => {
-                        builtin.call(&[exc_type, exc_value, exc_tb])
-                            .map_err(InterpreterError::RuntimeError)?
-                    }
+                    PyValue::Builtin(ref builtin) => builtin
+                        .call(&[exc_type, exc_value, exc_tb])
+                        .map_err(InterpreterError::RuntimeError)?,
                     _ => {
-                        return Err(InterpreterError::TypeError(
-                            "__exit__ is not callable".into()
-                        ));
+                        return Err(InterpreterError::TypeError("__exit__ is not callable".into()));
                     }
                 };
-                
+
                 // Push the result of __exit__ (True means suppress exception)
                 frame.push(suppress_result);
             }
@@ -1871,15 +1881,15 @@ impl Dispatcher {
                 let name_idx = arg.ok_or_else(|| {
                     InterpreterError::Runtime("IMPORT_NAME requires argument".into())
                 })?;
-                
+
                 let module_name = self.names.get(name_idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", name_idx))
                 })?;
-                
+
                 // Pop fromlist and level from stack (pushed by compiler)
                 let _fromlist = frame.pop();
                 let _level = frame.pop();
-                
+
                 // Import the module using the module system
                 let module = self.import_module(module_name)?;
                 frame.push(PyValue::Module(module));
@@ -1888,61 +1898,65 @@ impl Dispatcher {
                 let name_idx = arg.ok_or_else(|| {
                     InterpreterError::Runtime("IMPORT_FROM requires argument".into())
                 })?;
-                
+
                 let attr_name = self.names.get(name_idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", name_idx))
                 })?;
-                
+
                 // Module is on top of stack (don't pop it - IMPORT_FROM leaves module on stack)
                 let module = frame.peek().clone();
-                
+
                 if let PyValue::Module(m) = module {
                     // Get attribute from module's dict
-                    let value = m.dict.get(attr_name)
-                        .map(|v| v.value().clone())
-                        .ok_or_else(|| InterpreterError::ImportError(
-                            format!("cannot import name '{}' from '{}'", attr_name, m.name)
-                        ))?;
+                    let value =
+                        m.dict.get(attr_name).map(|v| v.value().clone()).ok_or_else(|| {
+                            InterpreterError::ImportError(format!(
+                                "cannot import name '{}' from '{}'",
+                                attr_name, m.name
+                            ))
+                        })?;
                     frame.push(value);
                 } else {
-                    return Err(InterpreterError::TypeError(
-                        format!("expected module, got {}", module.type_name())
-                    ));
+                    return Err(InterpreterError::TypeError(format!(
+                        "expected module, got {}",
+                        module.type_name()
+                    )));
                 }
             }
             Opcode::ImportStar => {
                 // Import all public names from module
                 let module = frame.pop();
-                
+
                 if let PyValue::Module(m) = module {
                     // Get __all__ if defined, otherwise get all public names
                     let names_to_import: Vec<String> = if let Some(all) = m.dict.get("__all__") {
                         match all.value() {
-                            PyValue::List(list) => {
-                                list.to_vec().iter()
-                                    .filter_map(|v| {
-                                        if let PyValue::Str(s) = v {
-                                            Some(s.to_string())
-                                        } else {
-                                            None
-                                        }
-                                    })
-                                    .collect()
-                            }
-                            PyValue::Tuple(tuple) => {
-                                tuple.to_vec().iter()
-                                    .filter_map(|v| {
-                                        if let PyValue::Str(s) = v {
-                                            Some(s.to_string())
-                                        } else {
-                                            None
-                                        }
-                                    })
-                                    .collect()
-                            }
+                            PyValue::List(list) => list
+                                .to_vec()
+                                .iter()
+                                .filter_map(|v| {
+                                    if let PyValue::Str(s) = v {
+                                        Some(s.to_string())
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect(),
+                            PyValue::Tuple(tuple) => tuple
+                                .to_vec()
+                                .iter()
+                                .filter_map(|v| {
+                                    if let PyValue::Str(s) = v {
+                                        Some(s.to_string())
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect(),
                             _ => {
                                 // __all__ is not a list/tuple, import all public names
-                                m.dict.iter()
+                                m.dict
+                                    .iter()
                                     .map(|r| r.key().clone())
                                     .filter(|name| !name.starts_with('_'))
                                     .collect()
@@ -1950,25 +1964,27 @@ impl Dispatcher {
                         }
                     } else {
                         // No __all__, import all public names (not starting with _)
-                        m.dict.iter()
+                        m.dict
+                            .iter()
                             .map(|r| r.key().clone())
                             .filter(|name| !name.starts_with('_'))
                             .collect()
                     };
-                    
+
                     // Import each name into globals
                     for name in names_to_import {
                         if let Some(value) = m.dict.get(&name) {
                             self.globals.setitem(
                                 PyKey::Str(Arc::from(name.as_str())),
-                                value.value().clone()
+                                value.value().clone(),
                             );
                         }
                     }
                 } else {
-                    return Err(InterpreterError::TypeError(
-                        format!("expected module, got {}", module.type_name())
-                    ));
+                    return Err(InterpreterError::TypeError(format!(
+                        "expected module, got {}",
+                        module.type_name()
+                    )));
                 }
             }
 
@@ -2003,7 +2019,9 @@ impl Dispatcher {
                     10 => self.binary_sub(&a, &b)?,
                     11 => self.binary_div(&a, &b)?,
                     12 => self.binary_xor(&a, &b)?,
-                    _ => return Err(InterpreterError::Runtime(format!("Unknown binary op: {}", op))),
+                    _ => {
+                        return Err(InterpreterError::Runtime(format!("Unknown binary op: {}", op)))
+                    }
                 };
                 frame.push(result);
             }
@@ -2025,7 +2043,12 @@ impl Dispatcher {
                     7 => PyValue::Bool(!self.compare_in(&a, &b)?),
                     8 => PyValue::Bool(self.compare_is(&a, &b)),
                     9 => PyValue::Bool(!self.compare_is(&a, &b)),
-                    _ => return Err(InterpreterError::Runtime(format!("Unknown compare op: {}", op))),
+                    _ => {
+                        return Err(InterpreterError::Runtime(format!(
+                            "Unknown compare op: {}",
+                            op
+                        )))
+                    }
                 };
                 frame.push(result);
             }
@@ -2039,7 +2062,6 @@ impl Dispatcher {
 
         Ok(DispatchResult::Continue)
     }
-
 
     // Binary operation helpers
     fn binary_add(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
@@ -2055,7 +2077,8 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for +: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2068,7 +2091,8 @@ impl Dispatcher {
             (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x - *y as f64)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for -: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2088,7 +2112,8 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for *: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2107,7 +2132,8 @@ impl Dispatcher {
             (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x / *y as f64)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for /: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2118,7 +2144,9 @@ impl Dispatcher {
                 if *y == 0 {
                     Err(InterpreterError::ValueError("integer division by zero".into()))
                 } else {
-                    Ok(PyValue::Int(x.div_euclid(*y)))
+                    // Python floor division: rounds toward negative infinity
+                    // This differs from Rust's div_euclid which uses Euclidean division
+                    Ok(PyValue::Int((*x as f64 / *y as f64).floor() as i64))
                 }
             }
             (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float((x / y).floor())),
@@ -2126,7 +2154,8 @@ impl Dispatcher {
             (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float((x / *y as f64).floor())),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for //: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2137,15 +2166,31 @@ impl Dispatcher {
                 if *y == 0 {
                     Err(InterpreterError::ValueError("integer modulo by zero".into()))
                 } else {
-                    Ok(PyValue::Int(x.rem_euclid(*y)))
+                    // Python modulo: result has same sign as divisor
+                    // Formula: ((a % b) + b) % b
+                    let result = ((*x % *y) + *y) % *y;
+                    Ok(PyValue::Int(result))
                 }
             }
-            (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x % y)),
-            (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(*x as f64 % y)),
-            (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x % *y as f64)),
+            (PyValue::Float(x), PyValue::Float(y)) => {
+                // Python float modulo: result has same sign as divisor
+                let result = ((x % y) + y) % y;
+                Ok(PyValue::Float(result))
+            }
+            (PyValue::Int(x), PyValue::Float(y)) => {
+                let xf = *x as f64;
+                let result = ((xf % y) + y) % y;
+                Ok(PyValue::Float(result))
+            }
+            (PyValue::Float(x), PyValue::Int(y)) => {
+                let yf = *y as f64;
+                let result = ((x % yf) + yf) % yf;
+                Ok(PyValue::Float(result))
+            }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for %: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2164,18 +2209,19 @@ impl Dispatcher {
             (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x.powi(*y as i32))),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for **: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-
 
     fn binary_and(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x & y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for &: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2185,7 +2231,8 @@ impl Dispatcher {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x | y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for |: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2195,7 +2242,8 @@ impl Dispatcher {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x ^ y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for ^: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2205,7 +2253,8 @@ impl Dispatcher {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x << y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for <<: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2215,7 +2264,8 @@ impl Dispatcher {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x >> y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for >>: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2276,7 +2326,8 @@ impl Dispatcher {
             (PyValue::Str(x), PyValue::Str(y)) => Ok(x < y),
             _ => Err(InterpreterError::TypeError(format!(
                 "'<' not supported between instances of '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
@@ -2321,23 +2372,26 @@ impl Dispatcher {
             (PyValue::List(list), PyValue::Int(i)) => {
                 let items = list.to_vec();
                 let idx = if *i < 0 { items.len() as i64 + i } else { *i } as usize;
-                items.get(idx).cloned().ok_or_else(|| {
-                    InterpreterError::IndexError("list index out of range".into())
-                })
+                items
+                    .get(idx)
+                    .cloned()
+                    .ok_or_else(|| InterpreterError::IndexError("list index out of range".into()))
             }
             (PyValue::Tuple(tuple), PyValue::Int(i)) => {
                 let items = tuple.to_vec();
                 let idx = if *i < 0 { items.len() as i64 + i } else { *i } as usize;
-                items.get(idx).cloned().ok_or_else(|| {
-                    InterpreterError::IndexError("tuple index out of range".into())
-                })
+                items
+                    .get(idx)
+                    .cloned()
+                    .ok_or_else(|| InterpreterError::IndexError("tuple index out of range".into()))
             }
             (PyValue::Str(s), PyValue::Int(i)) => {
                 let chars: Vec<char> = s.chars().collect();
                 let idx = if *i < 0 { chars.len() as i64 + i } else { *i } as usize;
-                chars.get(idx).map(|c| PyValue::Str(Arc::from(c.to_string()))).ok_or_else(|| {
-                    InterpreterError::IndexError("string index out of range".into())
-                })
+                chars
+                    .get(idx)
+                    .map(|c| PyValue::Str(Arc::from(c.to_string())))
+                    .ok_or_else(|| InterpreterError::IndexError("string index out of range".into()))
             }
             (PyValue::Dict(d), key) => {
                 let py_key = match key {
@@ -2345,7 +2399,8 @@ impl Dispatcher {
                     PyValue::Int(i) => PyKey::Int(*i),
                     _ => return Err(InterpreterError::TypeError("unhashable type".into())),
                 };
-                d.getitem(&py_key).map_err(|_| InterpreterError::KeyError("key not found".into()))
+                d.getitem(&py_key)
+                    .map_err(|_| InterpreterError::KeyError("key not found".into()))
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "'{}' object is not subscriptable",
@@ -2354,11 +2409,17 @@ impl Dispatcher {
         }
     }
 
-    fn store_subscript(&self, container: &PyValue, index: &PyValue, value: PyValue) -> InterpreterResult<()> {
+    fn store_subscript(
+        &self,
+        container: &PyValue,
+        index: &PyValue,
+        value: PyValue,
+    ) -> InterpreterResult<()> {
         match (container, index) {
             (PyValue::List(list), PyValue::Int(i)) => {
                 let idx = if *i < 0 { list.len() as i64 + i } else { *i };
-                list.setitem(idx, value).map_err(|e| InterpreterError::IndexError(e.to_string()))?;
+                list.setitem(idx, value)
+                    .map_err(|e| InterpreterError::IndexError(e.to_string()))?;
                 Ok(())
             }
             (PyValue::Dict(d), key) => {
@@ -2389,7 +2450,7 @@ impl Dispatcher {
         // Get the code object from the function's closure or from the function itself
         // The function should have been created with a PyCode that contains the bytecode
         // We need to find the bytecode for this function
-        
+
         // Check if the function has a closure with a code object
         // For now, we'll look for the code in the constants pool or use the function's stored code
         let (bytecode, constants, names) = self.get_function_code(func)?;
@@ -2421,13 +2482,16 @@ impl Dispatcher {
         args: &[PyValue],
     ) -> InterpreterResult<PyValue> {
         use dx_py_core::types::BoundMethod;
-        
+
         match method {
-            BoundMethod::Instance { method: inner_method, instance } => {
+            BoundMethod::Instance {
+                method: inner_method,
+                instance,
+            } => {
                 // Prepend instance (self) to args
                 let mut full_args = vec![PyValue::Instance(Arc::clone(instance))];
                 full_args.extend(args.iter().cloned());
-                
+
                 // Call the underlying method
                 match inner_method.as_ref() {
                     PyValue::Function(func) => self.call_user_function(func, &full_args),
@@ -2435,26 +2499,34 @@ impl Dispatcher {
                         builtin.call(&full_args).map_err(InterpreterError::RuntimeError)
                     }
                     _ => Err(InterpreterError::TypeError(
-                        "bound method's underlying object is not callable".into()
+                        "bound method's underlying object is not callable".into(),
                     )),
                 }
             }
-            BoundMethod::Class { method: inner_method, class } => {
+            BoundMethod::Class {
+                method: inner_method,
+                class,
+            } => {
                 // Prepend class to args
                 let mut full_args = vec![PyValue::Type(Arc::clone(class))];
                 full_args.extend(args.iter().cloned());
-                
+
                 match inner_method.as_ref() {
                     PyValue::Function(func) => self.call_user_function(func, &full_args),
                     PyValue::Builtin(builtin) => {
                         builtin.call(&full_args).map_err(InterpreterError::RuntimeError)
                     }
                     _ => Err(InterpreterError::TypeError(
-                        "class method's underlying object is not callable".into()
+                        "class method's underlying object is not callable".into(),
                     )),
                 }
             }
-            BoundMethod::Static { method: inner_method } | BoundMethod::Unbound { method: inner_method } => {
+            BoundMethod::Static {
+                method: inner_method,
+            }
+            | BoundMethod::Unbound {
+                method: inner_method,
+            } => {
                 // No binding, just call with original args
                 match inner_method.as_ref() {
                     PyValue::Function(func) => self.call_user_function(func, args),
@@ -2462,7 +2534,7 @@ impl Dispatcher {
                         builtin.call(args).map_err(InterpreterError::RuntimeError)
                     }
                     _ => Err(InterpreterError::TypeError(
-                        "static/unbound method's underlying object is not callable".into()
+                        "static/unbound method's underlying object is not callable".into(),
                     )),
                 }
             }
@@ -2476,7 +2548,7 @@ impl Dispatcher {
     ) -> InterpreterResult<(Vec<u8>, Vec<PyValue>, Vec<String>)> {
         // The function's closure may contain a code object
         // Or we need to look it up from the constants pool
-        
+
         // First, check if there's a code object in the closure
         for value in &func.closure {
             if let PyValue::Code(code) = value {
@@ -2645,9 +2717,7 @@ impl Dispatcher {
                 }
                 _ => {
                     // __init__ is not callable - this is an error
-                    return Err(InterpreterError::TypeError(
-                        "__init__ is not callable".into()
-                    ));
+                    return Err(InterpreterError::TypeError("__init__ is not callable".into()));
                 }
             }
         }
@@ -2657,7 +2727,7 @@ impl Dispatcher {
     }
 
     /// Import a module by name
-    /// 
+    ///
     /// This implements the module import system with caching.
     /// Modules are cached in self.modules (equivalent to sys.modules).
     fn import_module(&self, name: &str) -> InterpreterResult<Arc<PyModule>> {
@@ -2668,9 +2738,22 @@ impl Dispatcher {
 
         // List of built-in modules that we support
         let builtin_modules = [
-            "sys", "builtins", "os", "io", "json", "re", "math",
-            "collections", "itertools", "functools", "typing",
-            "pathlib", "datetime", "time", "random", "string",
+            "sys",
+            "builtins",
+            "os",
+            "io",
+            "json",
+            "re",
+            "math",
+            "collections",
+            "itertools",
+            "functools",
+            "typing",
+            "pathlib",
+            "datetime",
+            "time",
+            "random",
+            "string",
         ];
 
         // Check if it's a built-in module
@@ -2716,43 +2799,63 @@ impl Dispatcher {
     /// Create a built-in module with standard attributes
     fn create_builtin_module(&self, name: &str) -> InterpreterResult<PyModule> {
         let mut module = PyModule::new(name);
-        
+
         // Set standard module attributes
         module.dict.insert("__name__".to_string(), PyValue::Str(Arc::from(name)));
         module.dict.insert("__doc__".to_string(), PyValue::None);
         module.dict.insert("__package__".to_string(), PyValue::Str(Arc::from("")));
-        module.dict.insert("__loader__".to_string(), PyValue::Str(Arc::from("<built-in>")));
+        module
+            .dict
+            .insert("__loader__".to_string(), PyValue::Str(Arc::from("<built-in>")));
         module.dict.insert("__spec__".to_string(), PyValue::None);
-        
+
         // Add module-specific attributes based on the module name
         match name {
             "sys" => {
                 // Add sys module attributes
-                module.dict.insert("version".to_string(), 
-                    PyValue::Str(Arc::from("3.12.0 (dx-py)")));
-                module.dict.insert("platform".to_string(), 
-                    PyValue::Str(Arc::from(std::env::consts::OS)));
-                module.dict.insert("executable".to_string(), 
-                    PyValue::Str(Arc::from(std::env::current_exe()
-                        .map(|p| p.to_string_lossy().to_string())
-                        .unwrap_or_default())));
+                module
+                    .dict
+                    .insert("version".to_string(), PyValue::Str(Arc::from("3.12.0 (dx-py)")));
+                module
+                    .dict
+                    .insert("platform".to_string(), PyValue::Str(Arc::from(std::env::consts::OS)));
+                module.dict.insert(
+                    "executable".to_string(),
+                    PyValue::Str(Arc::from(
+                        std::env::current_exe()
+                            .map(|p| p.to_string_lossy().to_string())
+                            .unwrap_or_default(),
+                    )),
+                );
                 // sys.path as a list
-                let path_list: Vec<PyValue> = self.sys_path.iter()
+                let path_list: Vec<PyValue> = self
+                    .sys_path
+                    .iter()
                     .map(|p| PyValue::Str(Arc::from(p.to_string_lossy().as_ref())))
                     .collect();
-                module.dict.insert("path".to_string(), 
-                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(path_list))));
+                module.dict.insert(
+                    "path".to_string(),
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(path_list))),
+                );
                 // sys.modules reference (simplified)
-                module.dict.insert("modules".to_string(), PyValue::Dict(Arc::new(PyDict::new())));
+                module
+                    .dict
+                    .insert("modules".to_string(), PyValue::Dict(Arc::new(PyDict::new())));
             }
             "os" => {
                 // Add os module attributes
-                module.dict.insert("name".to_string(), 
-                    PyValue::Str(Arc::from(if cfg!(windows) { "nt" } else { "posix" })));
-                module.dict.insert("sep".to_string(), 
-                    PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())));
-                module.dict.insert("linesep".to_string(), 
-                    PyValue::Str(Arc::from(if cfg!(windows) { "\r\n" } else { "\n" })));
+                module.dict.insert(
+                    "name".to_string(),
+                    PyValue::Str(Arc::from(if cfg!(windows) { "nt" } else { "posix" })),
+                );
+                module.dict.insert(
+                    "sep".to_string(),
+                    PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())),
+                );
+                module.dict.insert(
+                    "linesep".to_string(),
+                    PyValue::Str(Arc::from(if cfg!(windows) { "\r\n" } else { "\n" })),
+                );
                 // Add getcwd as a builtin function if available
                 if let Some(cwd) = self.builtins.get("os.getcwd") {
                     module.dict.insert("getcwd".to_string(), PyValue::Builtin(Arc::clone(cwd)));
@@ -2783,49 +2886,57 @@ impl Dispatcher {
                 // Other built-in modules get basic attributes only
             }
         }
-        
+
         module.mark_initialized();
         Ok(module)
     }
 
     /// Load a Python source module from a file
-    fn load_source_module(&self, name: &str, path: &std::path::Path, is_package: bool) -> InterpreterResult<PyModule> {
+    fn load_source_module(
+        &self,
+        name: &str,
+        path: &std::path::Path,
+        is_package: bool,
+    ) -> InterpreterResult<PyModule> {
         // Read the source file
-        let source = std::fs::read_to_string(path)
-            .map_err(|e| InterpreterError::ImportError(format!("Cannot read '{}': {}", path.display(), e)))?;
-        
-        let mut module = PyModule::new(name)
-            .with_file(path.to_path_buf());
-        
+        let source = std::fs::read_to_string(path).map_err(|e| {
+            InterpreterError::ImportError(format!("Cannot read '{}': {}", path.display(), e))
+        })?;
+
+        let mut module = PyModule::new(name).with_file(path.to_path_buf());
+
         // Set package attribute
         if is_package {
             module = module.with_package(name);
             // Set __path__ for packages
             if let Some(parent) = path.parent() {
-                module.dict.insert("__path__".to_string(), 
-                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(vec![
-                        PyValue::Str(Arc::from(parent.to_string_lossy().as_ref()))
-                    ]))));
+                module.dict.insert(
+                    "__path__".to_string(),
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(vec![PyValue::Str(
+                        Arc::from(parent.to_string_lossy().as_ref()),
+                    )]))),
+                );
             }
         }
-        
+
         // Extract module docstring
         if let Some(doc) = Self::extract_docstring(&source) {
             module = module.with_doc(doc);
         }
-        
+
         // Extract __all__ if defined
         if let Some(all_list) = Self::extract_all(&source) {
-            let all_values: Vec<PyValue> = all_list.into_iter()
-                .map(|s| PyValue::Str(Arc::from(s)))
-                .collect();
-            module.dict.insert("__all__".to_string(), 
-                PyValue::List(Arc::new(dx_py_core::PyList::from_values(all_values))));
+            let all_values: Vec<PyValue> =
+                all_list.into_iter().map(|s| PyValue::Str(Arc::from(s))).collect();
+            module.dict.insert(
+                "__all__".to_string(),
+                PyValue::List(Arc::new(dx_py_core::PyList::from_values(all_values))),
+            );
         }
-        
+
         // Extract simple definitions from source
         Self::extract_definitions(&source, &module);
-        
+
         module.mark_initialized();
         Ok(module)
     }
@@ -2833,7 +2944,7 @@ impl Dispatcher {
     /// Extract module docstring from source
     fn extract_docstring(source: &str) -> Option<String> {
         let trimmed = source.trim_start();
-        
+
         // Check for triple-quoted string at start
         if let Some(rest) = trimmed.strip_prefix("\"\"\"") {
             if let Some(end) = rest.find("\"\"\"") {
@@ -2844,7 +2955,7 @@ impl Dispatcher {
                 return Some(rest[..end].trim().to_string());
             }
         }
-        
+
         None
     }
 
@@ -2884,13 +2995,16 @@ impl Dispatcher {
     fn extract_definitions(source: &str, module: &PyModule) {
         for line in source.lines() {
             let trimmed = line.trim();
-            
+
             // Function definition at module level (no leading whitespace)
             if line.starts_with("def ") {
                 if let Some(name) = trimmed.strip_prefix("def ") {
                     let name = name.split('(').next().unwrap_or("").trim();
                     if !name.is_empty() {
-                        module.set_attr(name, PyValue::Str(Arc::from(format!("<function {}>", name))));
+                        module.set_attr(
+                            name,
+                            PyValue::Str(Arc::from(format!("<function {}>", name))),
+                        );
                     }
                 }
             }
@@ -2907,7 +3021,8 @@ impl Dispatcher {
             else if !line.starts_with(' ') && !line.starts_with('\t') && !line.starts_with('#') {
                 if let Some(eq_pos) = line.find('=') {
                     let before_eq = &line[..eq_pos];
-                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^']) {
+                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^'])
+                    {
                         let name = before_eq.trim();
                         if !name.is_empty()
                             && name.chars().all(|c| c.is_alphanumeric() || c == '_')
@@ -2929,7 +3044,7 @@ impl Dispatcher {
     /// Parse simple Python values
     fn parse_simple_value(value: &str) -> Option<PyValue> {
         let value = value.trim();
-        
+
         if value == "None" {
             return Some(PyValue::None);
         }
@@ -2955,7 +3070,7 @@ impl Dispatcher {
         {
             return Some(PyValue::Str(Arc::from(&value[3..value.len() - 3])));
         }
-        
+
         None
     }
 }

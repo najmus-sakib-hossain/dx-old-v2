@@ -198,7 +198,7 @@ pub fn npy_to_array_flags(npy: c_int) -> ArrayFlags {
 // =============================================================================
 
 /// PyArrayObject structure compatible with NumPy's ndarray
-/// 
+///
 /// This is a simplified version that wraps our TeleportedArray
 #[repr(C)]
 pub struct PyArrayObject {
@@ -279,7 +279,7 @@ unsafe impl Sync for PyArrayObject {}
 // =============================================================================
 
 /// Get pointer to array data
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -291,7 +291,7 @@ pub unsafe extern "C" fn PyArray_DATA(arr: *mut PyArrayObject) -> *mut c_void {
 }
 
 /// Get pointer to dimensions array
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -303,7 +303,7 @@ pub unsafe extern "C" fn PyArray_DIMS(arr: *mut PyArrayObject) -> *mut isize {
 }
 
 /// Get pointer to strides array
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -315,7 +315,7 @@ pub unsafe extern "C" fn PyArray_STRIDES(arr: *mut PyArrayObject) -> *mut isize 
 }
 
 /// Get number of dimensions
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -327,7 +327,7 @@ pub unsafe extern "C" fn PyArray_NDIM(arr: *mut PyArrayObject) -> c_int {
 }
 
 /// Get dimension at index
-/// 
+///
 /// # Safety
 /// The array pointer must be valid and index must be in bounds.
 #[no_mangle]
@@ -339,7 +339,7 @@ pub unsafe extern "C" fn PyArray_DIM(arr: *mut PyArrayObject, index: c_int) -> i
 }
 
 /// Get stride at index
-/// 
+///
 /// # Safety
 /// The array pointer must be valid and index must be in bounds.
 #[no_mangle]
@@ -351,7 +351,7 @@ pub unsafe extern "C" fn PyArray_STRIDE(arr: *mut PyArrayObject, index: c_int) -
 }
 
 /// Get total number of elements
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -367,7 +367,7 @@ pub unsafe extern "C" fn PyArray_SIZE(arr: *mut PyArrayObject) -> isize {
 }
 
 /// Get size of each element in bytes
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -383,7 +383,7 @@ pub unsafe extern "C" fn PyArray_ITEMSIZE(arr: *mut PyArrayObject) -> isize {
 }
 
 /// Get total size in bytes
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -392,7 +392,7 @@ pub unsafe extern "C" fn PyArray_NBYTES(arr: *mut PyArrayObject) -> isize {
 }
 
 /// Get array flags
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -404,7 +404,7 @@ pub unsafe extern "C" fn PyArray_FLAGS(arr: *mut PyArrayObject) -> c_int {
 }
 
 /// Check if array is C-contiguous
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -420,7 +420,7 @@ pub unsafe extern "C" fn PyArray_ISCONTIGUOUS(arr: *mut PyArrayObject) -> c_int 
 }
 
 /// Check if array is Fortran-contiguous
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -436,7 +436,7 @@ pub unsafe extern "C" fn PyArray_ISFORTRAN(arr: *mut PyArrayObject) -> c_int {
 }
 
 /// Check if array is writeable
-/// 
+///
 /// # Safety
 /// The array pointer must be valid.
 #[no_mangle]
@@ -456,7 +456,7 @@ pub unsafe extern "C" fn PyArray_ISWRITEABLE(arr: *mut PyArrayObject) -> c_int {
 // =============================================================================
 
 /// Create a new array with given shape and type
-/// 
+///
 /// # Safety
 /// The dims pointer must be valid for nd elements.
 #[no_mangle]
@@ -474,9 +474,7 @@ pub unsafe extern "C" fn PyArray_SimpleNew(
         None => return ptr::null_mut(),
     };
 
-    let shape: Vec<usize> = (0..nd as usize)
-        .map(|i| *dims.add(i) as usize)
-        .collect();
+    let shape: Vec<usize> = (0..nd as usize).map(|i| *dims.add(i) as usize).collect();
 
     let array = TeleportedArray::zeros(shape, dtype);
     let boxed = PyArrayObject::from_teleported(array);
@@ -484,7 +482,7 @@ pub unsafe extern "C" fn PyArray_SimpleNew(
 }
 
 /// Create a new array from existing data (no copy)
-/// 
+///
 /// # Safety
 /// The data pointer must be valid and remain valid for the array's lifetime.
 /// The dims pointer must be valid for nd elements.
@@ -504,9 +502,7 @@ pub unsafe extern "C" fn PyArray_SimpleNewFromData(
         None => return ptr::null_mut(),
     };
 
-    let shape: Vec<usize> = (0..nd as usize)
-        .map(|i| *dims.add(i) as usize)
-        .collect();
+    let shape: Vec<usize> = (0..nd as usize).map(|i| *dims.add(i) as usize).collect();
 
     // Calculate C-contiguous strides
     let mut strides = vec![0isize; nd as usize];
@@ -529,7 +525,7 @@ pub unsafe extern "C" fn PyArray_SimpleNewFromData(
 }
 
 /// Create a zero-filled array
-/// 
+///
 /// # Safety
 /// The dims pointer must be valid for nd elements.
 #[no_mangle]
@@ -544,7 +540,7 @@ pub unsafe extern "C" fn PyArray_ZEROS(
 }
 
 /// Create an empty (uninitialized) array
-/// 
+///
 /// # Safety
 /// The dims pointer must be valid for nd elements.
 #[no_mangle]
@@ -559,7 +555,7 @@ pub unsafe extern "C" fn PyArray_EMPTY(
 }
 
 /// Free a PyArrayObject
-/// 
+///
 /// # Safety
 /// The array pointer must have been created by one of the PyArray_* functions.
 #[no_mangle]
@@ -617,7 +613,7 @@ mod tests {
         unsafe {
             let dims: [isize; 2] = [3, 4];
             let arr = PyArray_SimpleNew(2, dims.as_ptr(), npy_types::NPY_DOUBLE);
-            
+
             assert!(!arr.is_null());
             assert_eq!(PyArray_NDIM(arr), 2);
             assert_eq!(PyArray_DIM(arr, 0), 3);
@@ -626,7 +622,7 @@ mod tests {
             assert_eq!(PyArray_ITEMSIZE(arr), 8);
             assert_eq!(PyArray_NBYTES(arr), 96);
             assert_ne!(PyArray_ISCONTIGUOUS(arr), 0);
-            
+
             PyArray_Free(arr);
         }
     }
@@ -636,23 +632,23 @@ mod tests {
         unsafe {
             let mut data: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
             let dims: [isize; 2] = [2, 3];
-            
+
             let arr = PyArray_SimpleNewFromData(
                 2,
                 dims.as_ptr(),
                 npy_types::NPY_DOUBLE,
                 data.as_mut_ptr() as *mut c_void,
             );
-            
+
             assert!(!arr.is_null());
             assert_eq!(PyArray_NDIM(arr), 2);
             assert_eq!(PyArray_SIZE(arr), 6);
-            
+
             // Verify data pointer
             let data_ptr = PyArray_DATA(arr) as *const f64;
             assert_eq!(*data_ptr, 1.0);
             assert_eq!(*data_ptr.add(1), 2.0);
-            
+
             PyArray_Free(arr);
         }
     }
@@ -662,15 +658,15 @@ mod tests {
         unsafe {
             let dims: [isize; 3] = [2, 3, 4];
             let arr = PyArray_SimpleNew(3, dims.as_ptr(), npy_types::NPY_FLOAT);
-            
+
             assert!(!arr.is_null());
-            
+
             // C-contiguous strides for float32 (4 bytes)
             // Shape [2, 3, 4] -> strides [48, 16, 4]
-            assert_eq!(PyArray_STRIDE(arr, 2), 4);  // innermost
+            assert_eq!(PyArray_STRIDE(arr, 2), 4); // innermost
             assert_eq!(PyArray_STRIDE(arr, 1), 16); // 4 * 4
             assert_eq!(PyArray_STRIDE(arr, 0), 48); // 4 * 4 * 3
-            
+
             PyArray_Free(arr);
         }
     }

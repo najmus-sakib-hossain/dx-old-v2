@@ -108,7 +108,11 @@ impl DType {
 
     /// Get the NumPy dtype string (e.g., "<f8" for little-endian float64)
     pub fn numpy_dtype_str(&self) -> String {
-        let endian = if cfg!(target_endian = "little") { '<' } else { '>' };
+        let endian = if cfg!(target_endian = "little") {
+            '<'
+        } else {
+            '>'
+        };
         let type_char = self.type_char();
         let size = self.size();
         format!("{}{}{}", endian, type_char, size)
@@ -122,11 +126,13 @@ impl DType {
         }
 
         // Handle endianness prefix
-        let (_, rest) = if s.starts_with('<') || s.starts_with('>') || s.starts_with('=') || s.starts_with('|') {
-            (s.chars().next(), &s[1..])
-        } else {
-            (None, s)
-        };
+        let (_, rest) =
+            if s.starts_with('<') || s.starts_with('>') || s.starts_with('=') || s.starts_with('|')
+            {
+                (s.chars().next(), &s[1..])
+            } else {
+                (None, s)
+            };
 
         if rest.is_empty() {
             return None;
@@ -134,7 +140,11 @@ impl DType {
 
         let type_char = rest.chars().next()?;
         let size_str = &rest[1..];
-        let size: usize = if size_str.is_empty() { 0 } else { size_str.parse().ok()? };
+        let size: usize = if size_str.is_empty() {
+            0
+        } else {
+            size_str.parse().ok()?
+        };
 
         match (type_char, size) {
             ('?', _) => Some(DType::Bool),
@@ -219,9 +229,15 @@ impl DType {
     pub fn is_signed(&self) -> bool {
         matches!(
             self,
-            DType::Int8 | DType::Int16 | DType::Int32 | DType::Int64 |
-            DType::Float16 | DType::Float32 | DType::Float64 |
-            DType::Complex64 | DType::Complex128
+            DType::Int8
+                | DType::Int16
+                | DType::Int32
+                | DType::Int64
+                | DType::Float16
+                | DType::Float32
+                | DType::Float64
+                | DType::Complex64
+                | DType::Complex128
         )
     }
 
@@ -503,24 +519,24 @@ impl ArrayInterface {
     /// Convert to a Python-compatible dictionary representation
     pub fn to_dict(&self) -> HashMap<String, ArrayInterfaceValue> {
         let mut dict = HashMap::new();
-        
+
         dict.insert("shape".to_string(), ArrayInterfaceValue::Shape(self.shape.clone()));
         dict.insert("typestr".to_string(), ArrayInterfaceValue::TypeStr(self.typestr.clone()));
         dict.insert("data".to_string(), ArrayInterfaceValue::Data(self.data.0, self.data.1));
         dict.insert("version".to_string(), ArrayInterfaceValue::Version(self.version));
-        
+
         if let Some(ref strides) = self.strides {
             dict.insert("strides".to_string(), ArrayInterfaceValue::Strides(strides.clone()));
         }
-        
+
         if let Some(ref descr) = self.descr {
             dict.insert("descr".to_string(), ArrayInterfaceValue::Descr(descr.clone()));
         }
-        
+
         if let Some(mask) = self.mask {
             dict.insert("mask".to_string(), ArrayInterfaceValue::Mask(mask));
         }
-        
+
         dict
     }
 }
@@ -573,10 +589,7 @@ impl StructField {
         let typestr = self.dtype.numpy_dtype_str();
         match &self.shape {
             Some(shape) => {
-                let shape_str = shape.iter()
-                    .map(|s| s.to_string())
-                    .collect::<Vec<_>>()
-                    .join(",");
+                let shape_str = shape.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(",");
                 (self.name.clone(), format!("({},){}", shape_str, typestr))
             }
             None => (self.name.clone(), typestr),
@@ -598,15 +611,9 @@ pub struct StructuredDType {
 impl StructuredDType {
     /// Create a new structured dtype from fields
     pub fn new(fields: Vec<StructField>) -> Self {
-        let itemsize = fields.iter()
-            .map(|f| f.offset + f.size())
-            .max()
-            .unwrap_or(0);
-        let alignment = fields.iter()
-            .map(|f| f.dtype.alignment())
-            .max()
-            .unwrap_or(1);
-        
+        let itemsize = fields.iter().map(|f| f.offset + f.size()).max().unwrap_or(0);
+        let alignment = fields.iter().map(|f| f.dtype.alignment()).max().unwrap_or(1);
+
         Self {
             fields,
             itemsize,
@@ -617,14 +624,15 @@ impl StructuredDType {
     /// Create a packed structured dtype (no padding)
     pub fn packed(field_specs: Vec<(String, DType)>) -> Self {
         let mut offset = 0;
-        let fields: Vec<StructField> = field_specs.into_iter()
+        let fields: Vec<StructField> = field_specs
+            .into_iter()
             .map(|(name, dtype)| {
                 let field = StructField::new(name, dtype, offset);
                 offset += dtype.size();
                 field
             })
             .collect();
-        
+
         Self::new(fields)
     }
 
@@ -780,7 +788,7 @@ impl TeleportedArray {
     /// Create a ones array with the given shape and dtype
     pub fn ones(shape: Vec<usize>, dtype: DType) -> Self {
         let mut arr = Self::zeros(shape, dtype);
-        
+
         // Fill with ones based on dtype
         unsafe {
             match dtype {
@@ -827,7 +835,7 @@ impl TeleportedArray {
                 _ => {} // Other types not supported for ones
             }
         }
-        
+
         arr
     }
 
@@ -1097,7 +1105,7 @@ impl TeleportedArray {
     }
 
     /// Element-wise addition with another array
-    /// 
+    ///
     /// Returns a new array with the result. Arrays must have the same shape.
     pub fn add(&self, other: &TeleportedArray) -> Option<TeleportedArray> {
         if self.shape != other.shape || self.dtype != other.dtype {
@@ -1105,7 +1113,7 @@ impl TeleportedArray {
         }
 
         let mut result = TeleportedArray::zeros(self.shape.clone(), self.dtype);
-        
+
         unsafe {
             match self.dtype {
                 DType::Float64 => {
@@ -1154,7 +1162,7 @@ impl TeleportedArray {
         }
 
         let mut result = TeleportedArray::zeros(self.shape.clone(), self.dtype);
-        
+
         unsafe {
             match self.dtype {
                 DType::Float64 => {
@@ -1203,7 +1211,7 @@ impl TeleportedArray {
         }
 
         let mut result = TeleportedArray::zeros(self.shape.clone(), self.dtype);
-        
+
         unsafe {
             match self.dtype {
                 DType::Float64 => {
@@ -1252,7 +1260,7 @@ impl TeleportedArray {
         }
 
         let mut result = TeleportedArray::zeros(self.shape.clone(), self.dtype);
-        
+
         unsafe {
             match self.dtype {
                 DType::Float64 => {
@@ -1285,16 +1293,24 @@ impl TeleportedArray {
     /// Check if two shapes are broadcastable
     pub fn shapes_broadcastable(shape1: &[usize], shape2: &[usize]) -> bool {
         let max_len = shape1.len().max(shape2.len());
-        
+
         for i in 0..max_len {
-            let d1 = if i < shape1.len() { shape1[shape1.len() - 1 - i] } else { 1 };
-            let d2 = if i < shape2.len() { shape2[shape2.len() - 1 - i] } else { 1 };
-            
+            let d1 = if i < shape1.len() {
+                shape1[shape1.len() - 1 - i]
+            } else {
+                1
+            };
+            let d2 = if i < shape2.len() {
+                shape2[shape2.len() - 1 - i]
+            } else {
+                1
+            };
+
             if d1 != d2 && d1 != 1 && d2 != 1 {
                 return false;
             }
         }
-        
+
         true
     }
 
@@ -1306,18 +1322,26 @@ impl TeleportedArray {
 
         let max_len = shape1.len().max(shape2.len());
         let mut result = vec![0; max_len];
-        
+
         for i in 0..max_len {
-            let d1 = if i < shape1.len() { shape1[shape1.len() - 1 - i] } else { 1 };
-            let d2 = if i < shape2.len() { shape2[shape2.len() - 1 - i] } else { 1 };
+            let d1 = if i < shape1.len() {
+                shape1[shape1.len() - 1 - i]
+            } else {
+                1
+            };
+            let d2 = if i < shape2.len() {
+                shape2[shape2.len() - 1 - i]
+            } else {
+                1
+            };
             result[max_len - 1 - i] = d1.max(d2);
         }
-        
+
         Some(result)
     }
 
     /// Broadcast this array to a new shape
-    /// 
+    ///
     /// Returns a view (no data copy) if possible.
     pub fn broadcast_to(&self, new_shape: &[usize]) -> Option<TeleportedArray> {
         // Check if broadcast is valid
@@ -1370,7 +1394,7 @@ impl TeleportedArray {
     // =========================================================================
 
     /// Get a slice of the array along the first axis
-    /// 
+    ///
     /// Returns a view into the original data.
     pub fn slice_axis0(&self, start: usize, end: usize) -> Option<TeleportedArray> {
         if self.shape.is_empty() || start >= end || end > self.shape[0] {
@@ -1388,7 +1412,9 @@ impl TeleportedArray {
             shape: new_shape,
             strides: self.strides.clone(),
             dtype: self.dtype,
-            byte_size: (end - start) * self.shape[1..].iter().product::<usize>() * self.dtype.size(),
+            byte_size: (end - start)
+                * self.shape[1..].iter().product::<usize>()
+                * self.dtype.size(),
             readonly: self.readonly,
             _owner_refcount: self._owner_refcount,
             flags: ArrayFlags {
@@ -1403,34 +1429,34 @@ impl TeleportedArray {
     }
 
     /// Get a single element by flat index
-    /// 
+    ///
     /// # Safety
     /// The index must be in bounds.
     pub unsafe fn get_flat<T: Copy>(&self, index: usize) -> Option<T> {
         if index >= self.len() {
             return None;
         }
-        
+
         let ptr = self.data as *const T;
         Some(*ptr.add(index))
     }
 
     /// Set a single element by flat index
-    /// 
+    ///
     /// # Safety
     /// The index must be in bounds and the array must be writeable.
     pub unsafe fn set_flat<T: Copy>(&mut self, index: usize, value: T) -> bool {
         if self.readonly || index >= self.len() {
             return false;
         }
-        
+
         let ptr = self.data as *mut T;
         *ptr.add(index) = value;
         true
     }
 
     /// Get element at multi-dimensional index
-    /// 
+    ///
     /// # Safety
     /// All indices must be in bounds.
     pub unsafe fn get_at<T: Copy>(&self, indices: &[usize]) -> Option<T> {
@@ -1456,7 +1482,7 @@ impl TeleportedArray {
     }
 
     /// Set element at multi-dimensional index
-    /// 
+    ///
     /// # Safety
     /// All indices must be in bounds and the array must be writeable.
     pub unsafe fn set_at<T: Copy>(&mut self, indices: &[usize], value: T) -> bool {
@@ -1485,15 +1511,11 @@ impl TeleportedArray {
     /// Create a copy of the array
     pub fn copy(&self) -> TeleportedArray {
         let result = TeleportedArray::zeros(self.shape.clone(), self.dtype);
-        
+
         unsafe {
-            std::ptr::copy_nonoverlapping(
-                self.data,
-                result.data,
-                self.byte_size,
-            );
+            std::ptr::copy_nonoverlapping(self.data, result.data, self.byte_size);
         }
-        
+
         result
     }
 
@@ -1508,11 +1530,11 @@ impl TeleportedArray {
             self.data as usize,
             self.readonly,
         );
-        
+
         if !self.flags.c_contiguous {
             interface = interface.with_strides(self.strides.clone());
         }
-        
+
         interface
     }
 
@@ -1564,7 +1586,7 @@ impl TeleportedArray {
         // Check that total elements match
         let old_total: usize = self.shape.iter().product();
         let new_total: usize = new_shape.iter().product();
-        
+
         if old_total != new_total {
             return None;
         }
@@ -1605,7 +1627,7 @@ impl TeleportedArray {
     pub fn transpose(&self) -> TeleportedArray {
         let mut new_shape = self.shape.clone();
         let mut new_strides = self.strides.clone();
-        
+
         new_shape.reverse();
         new_strides.reverse();
 
@@ -1642,7 +1664,7 @@ impl TeleportedArray {
     // =========================================================================
 
     /// Dot product of two arrays
-    /// 
+    ///
     /// For 1-D arrays: inner product of vectors
     /// For 2-D arrays: matrix multiplication
     /// For N-D arrays: sum product over the last axis of a and second-to-last of b
@@ -1672,7 +1694,7 @@ impl TeleportedArray {
         }
 
         let n = self.shape[0];
-        
+
         unsafe {
             match self.dtype {
                 DType::Float64 => {
@@ -1720,7 +1742,7 @@ impl TeleportedArray {
     fn dot_2d_1d(&self, other: &TeleportedArray) -> Option<TeleportedArray> {
         let m = self.shape[0]; // rows
         let n = self.shape[1]; // cols
-        
+
         if n != other.shape[0] {
             return None;
         }
@@ -1731,26 +1753,26 @@ impl TeleportedArray {
                     let a: &[f64] = self.as_slice();
                     let b: &[f64] = other.as_slice();
                     let mut result = vec![0.0f64; m];
-                    
+
                     for i in 0..m {
                         for j in 0..n {
                             result[i] += a[i * n + j] * b[j];
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m]))
                 }
                 DType::Float32 => {
                     let a: &[f32] = self.as_slice();
                     let b: &[f32] = other.as_slice();
                     let mut result = vec![0.0f32; m];
-                    
+
                     for i in 0..m {
                         for j in 0..n {
                             result[i] += a[i * n + j] * b[j];
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m]))
                 }
                 _ => None,
@@ -1763,7 +1785,7 @@ impl TeleportedArray {
         let n = self.shape[0];
         let m = other.shape[0]; // rows
         let p = other.shape[1]; // cols
-        
+
         if n != m {
             return None;
         }
@@ -1774,26 +1796,26 @@ impl TeleportedArray {
                     let a: &[f64] = self.as_slice();
                     let b: &[f64] = other.as_slice();
                     let mut result = vec![0.0f64; p];
-                    
+
                     for j in 0..p {
                         for i in 0..n {
                             result[j] += a[i] * b[i * p + j];
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![p]))
                 }
                 DType::Float32 => {
                     let a: &[f32] = self.as_slice();
                     let b: &[f32] = other.as_slice();
                     let mut result = vec![0.0f32; p];
-                    
+
                     for j in 0..p {
                         for i in 0..n {
                             result[j] += a[i] * b[i * p + j];
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![p]))
                 }
                 _ => None,
@@ -1802,7 +1824,7 @@ impl TeleportedArray {
     }
 
     /// Matrix multiplication (2D @ 2D)
-    /// 
+    ///
     /// Computes the matrix product of two 2D arrays.
     /// For arrays a (m x n) and b (n x p), returns result (m x p).
     pub fn matmul(&self, other: &TeleportedArray) -> Option<TeleportedArray> {
@@ -1816,8 +1838,8 @@ impl TeleportedArray {
             return None;
         }
 
-        let m = self.shape[0];  // rows of A
-        let n = self.shape[1];  // cols of A = rows of B
+        let m = self.shape[0]; // rows of A
+        let n = self.shape[1]; // cols of A = rows of B
         let p = other.shape[1]; // cols of B
 
         // Inner dimensions must match
@@ -1831,7 +1853,7 @@ impl TeleportedArray {
                     let a: &[f64] = self.as_slice();
                     let b: &[f64] = other.as_slice();
                     let mut result = vec![0.0f64; m * p];
-                    
+
                     // Standard matrix multiplication: C[i,j] = sum(A[i,k] * B[k,j])
                     for i in 0..m {
                         for j in 0..p {
@@ -1842,14 +1864,14 @@ impl TeleportedArray {
                             result[i * p + j] = sum;
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m, p]))
                 }
                 DType::Float32 => {
                     let a: &[f32] = self.as_slice();
                     let b: &[f32] = other.as_slice();
                     let mut result = vec![0.0f32; m * p];
-                    
+
                     for i in 0..m {
                         for j in 0..p {
                             let mut sum = 0.0f32;
@@ -1859,14 +1881,14 @@ impl TeleportedArray {
                             result[i * p + j] = sum;
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m, p]))
                 }
                 DType::Int64 => {
                     let a: &[i64] = self.as_slice();
                     let b: &[i64] = other.as_slice();
                     let mut result = vec![0i64; m * p];
-                    
+
                     for i in 0..m {
                         for j in 0..p {
                             let mut sum = 0i64;
@@ -1876,14 +1898,14 @@ impl TeleportedArray {
                             result[i * p + j] = sum;
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m, p]))
                 }
                 DType::Int32 => {
                     let a: &[i32] = self.as_slice();
                     let b: &[i32] = other.as_slice();
                     let mut result = vec![0i32; m * p];
-                    
+
                     for i in 0..m {
                         for j in 0..p {
                             let mut sum = 0i32;
@@ -1893,7 +1915,7 @@ impl TeleportedArray {
                             result[i * p + j] = sum;
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m, p]))
                 }
                 _ => None,
@@ -1902,7 +1924,7 @@ impl TeleportedArray {
     }
 
     /// Outer product of two 1D vectors
-    /// 
+    ///
     /// For vectors a (m,) and b (n,), returns matrix (m x n) where
     /// result[i,j] = a[i] * b[j]
     pub fn outer(&self, other: &TeleportedArray) -> Option<TeleportedArray> {
@@ -1925,26 +1947,26 @@ impl TeleportedArray {
                     let a: &[f64] = self.as_slice();
                     let b: &[f64] = other.as_slice();
                     let mut result = vec![0.0f64; m * n];
-                    
+
                     for i in 0..m {
                         for j in 0..n {
                             result[i * n + j] = a[i] * b[j];
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m, n]))
                 }
                 DType::Float32 => {
                     let a: &[f32] = self.as_slice();
                     let b: &[f32] = other.as_slice();
                     let mut result = vec![0.0f32; m * n];
-                    
+
                     for i in 0..m {
                         for j in 0..n {
                             result[i * n + j] = a[i] * b[j];
                         }
                     }
-                    
+
                     Some(TeleportedArray::from_vec(result, vec![m, n]))
                 }
                 _ => None,
@@ -2164,7 +2186,7 @@ impl TeleportedArray {
     /// Create an identity matrix of size n x n
     pub fn eye(n: usize, dtype: DType) -> TeleportedArray {
         let mut arr = TeleportedArray::zeros(vec![n, n], dtype);
-        
+
         unsafe {
             match dtype {
                 DType::Float64 => {
@@ -2194,7 +2216,7 @@ impl TeleportedArray {
                 _ => {}
             }
         }
-        
+
         arr
     }
 }
@@ -2309,7 +2331,11 @@ mod tests {
 
     #[test]
     fn test_dtype_numpy_str() {
-        let endian = if cfg!(target_endian = "little") { '<' } else { '>' };
+        let endian = if cfg!(target_endian = "little") {
+            '<'
+        } else {
+            '>'
+        };
         assert_eq!(DType::Float64.numpy_dtype_str(), format!("{}d8", endian));
         assert_eq!(DType::Float32.numpy_dtype_str(), format!("{}f4", endian));
         assert_eq!(DType::Int32.numpy_dtype_str(), format!("{}i4", endian));
@@ -2394,11 +2420,11 @@ mod tests {
     #[test]
     fn test_zeros() {
         let array = TeleportedArray::zeros(vec![2, 3], DType::Float64);
-        
+
         assert_eq!(array.shape(), &[2, 3]);
         assert_eq!(array.dtype(), DType::Float64);
         assert_eq!(array.len(), 6);
-        
+
         unsafe {
             let slice: &[f64] = array.as_slice();
             assert!(slice.iter().all(|&x| x == 0.0));
@@ -2408,10 +2434,10 @@ mod tests {
     #[test]
     fn test_ones() {
         let array = TeleportedArray::ones(vec![2, 3], DType::Float64);
-        
+
         assert_eq!(array.shape(), &[2, 3]);
         assert_eq!(array.dtype(), DType::Float64);
-        
+
         unsafe {
             let slice: &[f64] = array.as_slice();
             assert!(slice.iter().all(|&x| x == 1.0));
@@ -2422,9 +2448,9 @@ mod tests {
     fn test_array_interface() {
         let data = vec![1.0f64, 2.0, 3.0, 4.0];
         let array = TeleportedArray::from_vec(data, vec![2, 2]);
-        
+
         let interface = array.array_interface();
-        
+
         assert_eq!(interface.shape, vec![2, 2]);
         assert_eq!(interface.version, 3);
         assert!(!interface.data.1); // Not read-only
@@ -2435,9 +2461,9 @@ mod tests {
     fn test_array_interface_dict() {
         let data = vec![1.0f64, 2.0, 3.0, 4.0];
         let array = TeleportedArray::from_vec(data, vec![2, 2]);
-        
+
         let dict = array.array_interface_dict();
-        
+
         assert!(dict.contains_key("shape"));
         assert!(dict.contains_key("typestr"));
         assert!(dict.contains_key("data"));
@@ -2448,9 +2474,9 @@ mod tests {
     fn test_reshape() {
         let data = vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0];
         let array = TeleportedArray::from_vec(data, vec![2, 3]);
-        
+
         let reshaped = array.reshape(vec![3, 2]).unwrap();
-        
+
         assert_eq!(reshaped.shape(), &[3, 2]);
         assert_eq!(reshaped.len(), 6);
     }
@@ -2459,7 +2485,7 @@ mod tests {
     fn test_reshape_invalid() {
         let data = vec![1.0f64, 2.0, 3.0, 4.0];
         let array = TeleportedArray::from_vec(data, vec![2, 2]);
-        
+
         // Wrong total elements
         assert!(array.reshape(vec![3, 2]).is_none());
     }
@@ -2468,9 +2494,9 @@ mod tests {
     fn test_transpose() {
         let data = vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0];
         let array = TeleportedArray::from_vec(data, vec![2, 3]);
-        
+
         let transposed = array.transpose();
-        
+
         assert_eq!(transposed.shape(), &[3, 2]);
     }
 
@@ -2478,9 +2504,9 @@ mod tests {
     fn test_flat_iterator() {
         let data = vec![1.0f64, 2.0, 3.0, 4.0];
         let array = TeleportedArray::from_vec(data, vec![2, 2]);
-        
+
         let offsets: Vec<usize> = array.flat_iter().collect();
-        
+
         assert_eq!(offsets.len(), 4);
     }
 
@@ -2488,9 +2514,9 @@ mod tests {
     fn test_array_flags() {
         let data = vec![1.0f64, 2.0, 3.0, 4.0];
         let array = TeleportedArray::from_vec(data, vec![2, 2]);
-        
+
         let flags = array.flags();
-        
+
         assert!(flags.c_contiguous);
         assert!(flags.writeable);
         assert!(flags.owndata);
@@ -2506,10 +2532,10 @@ mod tests {
             aligned: true,
             updateifcopy: false,
         };
-        
+
         let numpy_flags = flags.to_numpy_flags();
         let restored = ArrayFlags::from_numpy_flags(numpy_flags);
-        
+
         assert_eq!(flags.c_contiguous, restored.c_contiguous);
         assert_eq!(flags.f_contiguous, restored.f_contiguous);
         assert_eq!(flags.owndata, restored.owndata);
@@ -2533,9 +2559,13 @@ mod tests {
         assert_eq!(DType::Bool.byte_order_char(), '|');
         assert_eq!(DType::Int8.byte_order_char(), '|');
         assert_eq!(DType::UInt8.byte_order_char(), '|');
-        
+
         // Multi-byte types have byte order
-        let expected = if cfg!(target_endian = "little") { '<' } else { '>' };
+        let expected = if cfg!(target_endian = "little") {
+            '<'
+        } else {
+            '>'
+        };
         assert_eq!(DType::Int32.byte_order_char(), expected);
         assert_eq!(DType::Float64.byte_order_char(), expected);
     }
@@ -2554,11 +2584,11 @@ mod tests {
         // Float promotion
         assert_eq!(DType::Int32.promote_with(&DType::Float32), Some(DType::Float32));
         assert_eq!(DType::Float32.promote_with(&DType::Float64), Some(DType::Float64));
-        
+
         // Integer promotion
         assert_eq!(DType::Int16.promote_with(&DType::Int32), Some(DType::Int32));
         assert_eq!(DType::UInt8.promote_with(&DType::Int16), Some(DType::Int16));
-        
+
         // Complex promotion (complex takes precedence)
         assert_eq!(DType::Complex64.promote_with(&DType::Complex128), Some(DType::Complex128));
         assert_eq!(DType::Complex64.promote_with(&DType::Complex64), Some(DType::Complex64));
@@ -2568,14 +2598,14 @@ mod tests {
     fn test_dtype_compatibility() {
         // Same type
         assert!(DType::Float64.is_compatible_with(&DType::Float64));
-        
+
         // Numeric types
         assert!(DType::Int32.is_compatible_with(&DType::Float64));
         assert!(DType::Float32.is_compatible_with(&DType::Int64));
-        
+
         // String types
         assert!(DType::String(10).is_compatible_with(&DType::String(20)));
-        
+
         // Incompatible
         assert!(!DType::String(10).is_compatible_with(&DType::Int32));
     }
@@ -2601,7 +2631,7 @@ mod tests {
         assert_eq!(field.dtype, DType::Float64);
         assert_eq!(field.offset, 0);
         assert_eq!(field.size(), 8);
-        
+
         let (name, typestr) = field.to_descr();
         assert_eq!(name, "x");
         assert!(typestr.contains("d") || typestr.contains("f8"));
@@ -2620,10 +2650,10 @@ mod tests {
             ("y".to_string(), DType::Float64),
             ("z".to_string(), DType::Float64),
         ]);
-        
+
         assert_eq!(dtype.fields.len(), 3);
         assert_eq!(dtype.itemsize, 24); // 3 * 8 bytes
-        
+
         assert_eq!(dtype.field_offset("x"), Some(0));
         assert_eq!(dtype.field_offset("y"), Some(8));
         assert_eq!(dtype.field_offset("z"), Some(16));
@@ -2631,15 +2661,10 @@ mod tests {
 
     #[test]
     fn test_array_interface_builder() {
-        let interface = ArrayInterface::new(
-            vec![2, 3],
-            "<f8".to_string(),
-            0x1000,
-            false,
-        )
-        .with_strides(vec![24, 8])
-        .with_descr(vec![("value".to_string(), "<f8".to_string())]);
-        
+        let interface = ArrayInterface::new(vec![2, 3], "<f8".to_string(), 0x1000, false)
+            .with_strides(vec![24, 8])
+            .with_descr(vec![("value".to_string(), "<f8".to_string())]);
+
         assert_eq!(interface.shape, vec![2, 3]);
         assert_eq!(interface.strides, Some(vec![24, 8]));
         assert!(interface.descr.is_some());
@@ -2647,15 +2672,10 @@ mod tests {
 
     #[test]
     fn test_array_interface_to_dict() {
-        let interface = ArrayInterface::new(
-            vec![4],
-            "<f8".to_string(),
-            0x1000,
-            true,
-        );
-        
+        let interface = ArrayInterface::new(vec![4], "<f8".to_string(), 0x1000, true);
+
         let dict = interface.to_dict();
-        
+
         assert!(dict.contains_key("shape"));
         assert!(dict.contains_key("typestr"));
         assert!(dict.contains_key("data"));
@@ -2666,9 +2686,9 @@ mod tests {
     fn test_array_add() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![4]);
         let b = TeleportedArray::from_vec(vec![10.0f64, 20.0, 30.0, 40.0], vec![4]);
-        
+
         let result = a.add(&b).unwrap();
-        
+
         unsafe {
             let slice: &[f64] = result.as_slice();
             assert_eq!(slice, &[11.0, 22.0, 33.0, 44.0]);
@@ -2679,9 +2699,9 @@ mod tests {
     fn test_array_sub() {
         let a = TeleportedArray::from_vec(vec![10.0f64, 20.0, 30.0, 40.0], vec![4]);
         let b = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![4]);
-        
+
         let result = a.sub(&b).unwrap();
-        
+
         unsafe {
             let slice: &[f64] = result.as_slice();
             assert_eq!(slice, &[9.0, 18.0, 27.0, 36.0]);
@@ -2692,9 +2712,9 @@ mod tests {
     fn test_array_mul() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![4]);
         let b = TeleportedArray::from_vec(vec![2.0f64, 3.0, 4.0, 5.0], vec![4]);
-        
+
         let result = a.mul(&b).unwrap();
-        
+
         unsafe {
             let slice: &[f64] = result.as_slice();
             assert_eq!(slice, &[2.0, 6.0, 12.0, 20.0]);
@@ -2705,9 +2725,9 @@ mod tests {
     fn test_array_div() {
         let a = TeleportedArray::from_vec(vec![10.0f64, 20.0, 30.0, 40.0], vec![4]);
         let b = TeleportedArray::from_vec(vec![2.0f64, 4.0, 5.0, 8.0], vec![4]);
-        
+
         let result = a.div(&b).unwrap();
-        
+
         unsafe {
             let slice: &[f64] = result.as_slice();
             assert_eq!(slice, &[5.0, 5.0, 6.0, 5.0]);
@@ -2718,7 +2738,7 @@ mod tests {
     fn test_array_ops_shape_mismatch() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0], vec![3]);
         let b = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![4]);
-        
+
         assert!(a.add(&b).is_none());
         assert!(a.sub(&b).is_none());
         assert!(a.mul(&b).is_none());
@@ -2729,12 +2749,12 @@ mod tests {
     fn test_shapes_broadcastable() {
         // Same shapes
         assert!(TeleportedArray::shapes_broadcastable(&[3, 4], &[3, 4]));
-        
+
         // Broadcasting with 1
         assert!(TeleportedArray::shapes_broadcastable(&[3, 4], &[1, 4]));
         assert!(TeleportedArray::shapes_broadcastable(&[3, 4], &[3, 1]));
         assert!(TeleportedArray::shapes_broadcastable(&[3, 4], &[4]));
-        
+
         // Not broadcastable
         assert!(!TeleportedArray::shapes_broadcastable(&[3, 4], &[2, 4]));
         assert!(!TeleportedArray::shapes_broadcastable(&[3, 4], &[3, 5]));
@@ -2742,45 +2762,30 @@ mod tests {
 
     #[test]
     fn test_broadcast_shape() {
-        assert_eq!(
-            TeleportedArray::broadcast_shape(&[3, 4], &[1, 4]),
-            Some(vec![3, 4])
-        );
-        assert_eq!(
-            TeleportedArray::broadcast_shape(&[3, 1], &[1, 4]),
-            Some(vec![3, 4])
-        );
-        assert_eq!(
-            TeleportedArray::broadcast_shape(&[4], &[3, 4]),
-            Some(vec![3, 4])
-        );
-        assert_eq!(
-            TeleportedArray::broadcast_shape(&[3, 4], &[2, 4]),
-            None
-        );
+        assert_eq!(TeleportedArray::broadcast_shape(&[3, 4], &[1, 4]), Some(vec![3, 4]));
+        assert_eq!(TeleportedArray::broadcast_shape(&[3, 1], &[1, 4]), Some(vec![3, 4]));
+        assert_eq!(TeleportedArray::broadcast_shape(&[4], &[3, 4]), Some(vec![3, 4]));
+        assert_eq!(TeleportedArray::broadcast_shape(&[3, 4], &[2, 4]), None);
     }
 
     #[test]
     fn test_broadcast_to() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0], vec![1, 3]);
-        
+
         let broadcast = a.broadcast_to(&[4, 3]).unwrap();
-        
+
         assert_eq!(broadcast.shape(), &[4, 3]);
         assert!(broadcast.readonly); // Broadcast views are read-only
     }
 
     #[test]
     fn test_slice_axis0() {
-        let a = TeleportedArray::from_vec(
-            vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0],
-            vec![3, 2]
-        );
-        
+        let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0], vec![3, 2]);
+
         let slice = a.slice_axis0(1, 3).unwrap();
-        
+
         assert_eq!(slice.shape(), &[2, 2]);
-        
+
         unsafe {
             let data: &[f64] = slice.as_slice();
             // Should contain [3.0, 4.0, 5.0, 6.0]
@@ -2792,12 +2797,12 @@ mod tests {
     #[test]
     fn test_get_set_flat() {
         let mut a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![4]);
-        
+
         unsafe {
             assert_eq!(a.get_flat::<f64>(0), Some(1.0));
             assert_eq!(a.get_flat::<f64>(3), Some(4.0));
             assert_eq!(a.get_flat::<f64>(10), None);
-            
+
             assert!(a.set_flat(1, 99.0f64));
             assert_eq!(a.get_flat::<f64>(1), Some(99.0));
         }
@@ -2805,20 +2810,17 @@ mod tests {
 
     #[test]
     fn test_get_set_at() {
-        let mut a = TeleportedArray::from_vec(
-            vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0],
-            vec![2, 3]
-        );
-        
+        let mut a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0], vec![2, 3]);
+
         unsafe {
             assert_eq!(a.get_at::<f64>(&[0, 0]), Some(1.0));
             assert_eq!(a.get_at::<f64>(&[0, 2]), Some(3.0));
             assert_eq!(a.get_at::<f64>(&[1, 0]), Some(4.0));
             assert_eq!(a.get_at::<f64>(&[1, 2]), Some(6.0));
-            
+
             // Out of bounds
             assert_eq!(a.get_at::<f64>(&[2, 0]), None);
-            
+
             // Set value
             assert!(a.set_at(&[0, 1], 99.0f64));
             assert_eq!(a.get_at::<f64>(&[0, 1]), Some(99.0));
@@ -2829,16 +2831,16 @@ mod tests {
     fn test_array_copy() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![4]);
         let b = a.copy();
-        
+
         assert_eq!(a.shape(), b.shape());
         assert_eq!(a.dtype(), b.dtype());
-        
+
         unsafe {
             let a_data: &[f64] = a.as_slice();
             let b_data: &[f64] = b.as_slice();
             assert_eq!(a_data, b_data);
         }
-        
+
         // Verify they're independent (different memory)
         assert_ne!(a.data_ptr(), b.data_ptr());
     }
@@ -2851,9 +2853,9 @@ mod tests {
     fn test_dot_1d_1d() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0], vec![3]);
         let b = TeleportedArray::from_vec(vec![4.0f64, 5.0, 6.0], vec![3]);
-        
+
         let result = a.dot(&b).unwrap();
-        
+
         // 1*4 + 2*5 + 3*6 = 4 + 10 + 18 = 32
         assert_eq!(result.shape(), &[] as &[usize]); // Scalar result
         unsafe {
@@ -2865,14 +2867,11 @@ mod tests {
     #[test]
     fn test_dot_2d_1d() {
         // Matrix (2x3) dot vector (3,)
-        let a = TeleportedArray::from_vec(
-            vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0],
-            vec![2, 3]
-        );
+        let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0], vec![2, 3]);
         let b = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0], vec![3]);
-        
+
         let result = a.dot(&b).unwrap();
-        
+
         // [1*1 + 2*2 + 3*3, 4*1 + 5*2 + 6*3] = [14, 32]
         assert_eq!(result.shape(), &[2]);
         unsafe {
@@ -2886,13 +2885,10 @@ mod tests {
     fn test_dot_1d_2d() {
         // Vector (3,) dot matrix (3x2)
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0], vec![3]);
-        let b = TeleportedArray::from_vec(
-            vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0],
-            vec![3, 2]
-        );
-        
+        let b = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0], vec![3, 2]);
+
         let result = a.dot(&b).unwrap();
-        
+
         // [1*1 + 2*3 + 3*5, 1*2 + 2*4 + 3*6] = [22, 28]
         assert_eq!(result.shape(), &[2]);
         unsafe {
@@ -2905,17 +2901,11 @@ mod tests {
     #[test]
     fn test_matmul() {
         // Matrix (2x3) @ matrix (3x2)
-        let a = TeleportedArray::from_vec(
-            vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0],
-            vec![2, 3]
-        );
-        let b = TeleportedArray::from_vec(
-            vec![7.0f64, 8.0, 9.0, 10.0, 11.0, 12.0],
-            vec![3, 2]
-        );
-        
+        let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0], vec![2, 3]);
+        let b = TeleportedArray::from_vec(vec![7.0f64, 8.0, 9.0, 10.0, 11.0, 12.0], vec![3, 2]);
+
         let result = a.matmul(&b).unwrap();
-        
+
         // Result should be (2x2)
         // [1*7+2*9+3*11, 1*8+2*10+3*12]   = [58, 64]
         // [4*7+5*9+6*11, 4*8+5*10+6*12]   = [139, 154]
@@ -2933,7 +2923,7 @@ mod tests {
     fn test_matmul_dimension_mismatch() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![2, 2]);
         let b = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0], vec![3, 2]);
-        
+
         // Inner dimensions don't match (2 != 3)
         assert!(a.matmul(&b).is_none());
     }
@@ -2942,9 +2932,9 @@ mod tests {
     fn test_outer() {
         let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0], vec![3]);
         let b = TeleportedArray::from_vec(vec![4.0f64, 5.0], vec![2]);
-        
+
         let result = a.outer(&b).unwrap();
-        
+
         // Result should be (3x2)
         // [[1*4, 1*5], [2*4, 2*5], [3*4, 3*5]] = [[4, 5], [8, 10], [12, 15]]
         assert_eq!(result.shape(), &[3, 2]);
@@ -2984,7 +2974,7 @@ mod tests {
     fn test_trace() {
         let a = TeleportedArray::from_vec(
             vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0],
-            vec![3, 3]
+            vec![3, 3],
         );
         // trace = 1 + 5 + 9 = 15
         assert!((a.trace().unwrap() - 15.0).abs() < 1e-10);
@@ -2994,11 +2984,11 @@ mod tests {
     fn test_diag() {
         let a = TeleportedArray::from_vec(
             vec![1.0f64, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0],
-            vec![3, 3]
+            vec![3, 3],
         );
-        
+
         let diag = a.diag().unwrap();
-        
+
         assert_eq!(diag.shape(), &[3]);
         unsafe {
             let slice: &[f64] = diag.as_slice();
@@ -3009,7 +2999,7 @@ mod tests {
     #[test]
     fn test_eye() {
         let eye = TeleportedArray::eye(3, DType::Float64);
-        
+
         assert_eq!(eye.shape(), &[3, 3]);
         unsafe {
             let slice: &[f64] = eye.as_slice();
@@ -3020,14 +3010,11 @@ mod tests {
     #[test]
     fn test_matmul_identity() {
         // A @ I = A
-        let a = TeleportedArray::from_vec(
-            vec![1.0f64, 2.0, 3.0, 4.0],
-            vec![2, 2]
-        );
+        let a = TeleportedArray::from_vec(vec![1.0f64, 2.0, 3.0, 4.0], vec![2, 2]);
         let eye = TeleportedArray::eye(2, DType::Float64);
-        
+
         let result = a.matmul(&eye).unwrap();
-        
+
         unsafe {
             let a_slice: &[f64] = a.as_slice();
             let r_slice: &[f64] = result.as_slice();

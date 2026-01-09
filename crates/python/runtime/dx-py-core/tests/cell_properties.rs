@@ -41,7 +41,7 @@ proptest! {
     fn prop_cell_get_returns_stored_value(value in arb_pyvalue()) {
         let cell = PyCell::new(value.clone());
         let retrieved = cell.get();
-        
+
         prop_assert!(values_equal(&value, &retrieved),
             "Cell should return the stored value: expected {:?}, got {:?}", value, retrieved);
     }
@@ -57,7 +57,7 @@ proptest! {
         let cell = PyCell::new(initial);
         cell.set(updated.clone());
         let retrieved = cell.get();
-        
+
         prop_assert!(values_equal(&updated, &retrieved),
             "Cell should return the updated value after set: expected {:?}, got {:?}", updated, retrieved);
     }
@@ -68,16 +68,16 @@ proptest! {
     #[test]
     fn prop_cell_preserves_last_value(values in arb_value_sequence()) {
         let cell = PyCell::new(PyValue::None);
-        
+
         // Apply all updates
         for value in &values {
             cell.set(value.clone());
         }
-        
+
         // The cell should contain the last value
         let last_value = values.last().unwrap();
         let retrieved = cell.get();
-        
+
         prop_assert!(values_equal(last_value, &retrieved),
             "Cell should preserve the last set value: expected {:?}, got {:?}", last_value, retrieved);
     }
@@ -93,19 +93,19 @@ proptest! {
     ) {
         // Create a cell and share it (simulating closure capture)
         let cell = Arc::new(PyCell::new(initial));
-        
+
         // Create multiple "closures" that reference the same cell
         let closure1_cell = Arc::clone(&cell);
         let closure2_cell = Arc::clone(&cell);
-        
+
         // Update through one reference
         closure1_cell.set(updated.clone());
-        
+
         // The update should be visible through the other reference
         let retrieved = closure2_cell.get();
-        
+
         prop_assert!(values_equal(&updated, &retrieved),
-            "Shared cell updates should be visible across all references: expected {:?}, got {:?}", 
+            "Shared cell updates should be visible across all references: expected {:?}, got {:?}",
             updated, retrieved);
     }
 
@@ -117,7 +117,7 @@ proptest! {
         let cell = PyCell::new(value.clone());
         let is_empty = cell.is_empty();
         let should_be_empty = matches!(value, PyValue::None);
-        
+
         prop_assert_eq!(is_empty, should_be_empty,
             "is_empty() should return {} for value {:?}", should_be_empty, value);
     }
@@ -129,7 +129,7 @@ proptest! {
     fn prop_empty_cell_is_empty(_dummy in any::<u8>()) {
         let cell = PyCell::empty();
         prop_assert!(cell.is_empty(), "Empty cell should be empty");
-        
+
         // Verify it contains None
         let value = cell.get();
         prop_assert!(matches!(value, PyValue::None), "Empty cell should contain None");
@@ -142,7 +142,7 @@ proptest! {
     fn prop_cell_not_empty_after_set(value in arb_pyvalue().prop_filter("non-None", |v| !matches!(v, PyValue::None))) {
         let cell = PyCell::empty();
         prop_assert!(cell.is_empty(), "Cell should start empty");
-        
+
         cell.set(value);
         prop_assert!(!cell.is_empty(), "Cell should not be empty after setting non-None value");
     }
@@ -157,21 +157,17 @@ proptest! {
         updates in prop::collection::vec(any::<i64>(), 1..10)
     ) {
         // Simulate an enclosing function that creates a cell
-        let captured_cell = {
-            let cell = Arc::new(PyCell::new(PyValue::Int(initial)));
-            // Return the cell (simulating closure capture)
-            cell
-        };
+        let captured_cell = Arc::new(PyCell::new(PyValue::Int(initial)));
         // The "enclosing function" has now "returned", but the cell lives on
-        
+
         // Simulate multiple closures accessing and updating the cell
         for update_value in &updates {
             // One closure updates the value
             captured_cell.set(PyValue::Int(*update_value));
-            
+
             // Another closure reads the value
             let read_value = captured_cell.get();
-            
+
             // The read should see the update
             if let PyValue::Int(v) = read_value {
                 prop_assert_eq!(v, *update_value,
@@ -205,14 +201,14 @@ fn values_equal(a: &PyValue, b: &PyValue) -> bool {
 #[test]
 fn test_cell_basic_operations() {
     let cell = PyCell::new(PyValue::Int(42));
-    
+
     // Get initial value
     if let PyValue::Int(v) = cell.get() {
         assert_eq!(v, 42);
     } else {
         panic!("Expected Int");
     }
-    
+
     // Set new value
     cell.set(PyValue::Int(100));
     if let PyValue::Int(v) = cell.get() {
@@ -226,25 +222,25 @@ fn test_cell_basic_operations() {
 fn test_cell_shared_between_closures() {
     // Simulate two closures sharing a cell
     let cell = Arc::new(PyCell::new(PyValue::Int(0)));
-    
+
     let closure1 = Arc::clone(&cell);
     let closure2 = Arc::clone(&cell);
-    
+
     // Closure 1 increments
     if let PyValue::Int(v) = closure1.get() {
         closure1.set(PyValue::Int(v + 1));
     }
-    
+
     // Closure 2 should see the update
     if let PyValue::Int(v) = closure2.get() {
         assert_eq!(v, 1, "Closure 2 should see the update from Closure 1");
     }
-    
+
     // Closure 2 increments
     if let PyValue::Int(v) = closure2.get() {
         closure2.set(PyValue::Int(v + 1));
     }
-    
+
     // Closure 1 should see the update
     if let PyValue::Int(v) = closure1.get() {
         assert_eq!(v, 2, "Closure 1 should see the update from Closure 2");
@@ -254,11 +250,8 @@ fn test_cell_shared_between_closures() {
 #[test]
 fn test_cell_survives_scope() {
     // Simulate a cell that outlives its creating scope
-    let cell = {
-        let inner_cell = Arc::new(PyCell::new(PyValue::Str(Arc::from("captured"))));
-        inner_cell
-    };
-    
+    let cell = Arc::new(PyCell::new(PyValue::Str(Arc::from("captured"))));
+
     // Cell should still be accessible
     if let PyValue::Str(s) = cell.get() {
         assert_eq!(&*s, "captured");
@@ -271,14 +264,14 @@ fn test_cell_survives_scope() {
 fn test_cell_type_changes() {
     // Cell can hold different types over time
     let cell = PyCell::new(PyValue::Int(42));
-    
+
     cell.set(PyValue::Str(Arc::from("hello")));
     if let PyValue::Str(s) = cell.get() {
         assert_eq!(&*s, "hello");
     } else {
         panic!("Expected Str");
     }
-    
+
     cell.set(PyValue::Bool(true));
     if let PyValue::Bool(b) = cell.get() {
         assert!(b);

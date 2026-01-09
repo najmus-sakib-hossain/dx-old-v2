@@ -15,13 +15,13 @@ use thiserror::Error;
 pub enum RoutingError {
     #[error("Invalid route pattern: {0}")]
     InvalidPattern(String),
-    
+
     #[error("Route not found: {0}")]
     NotFound(String),
-    
+
     #[error("Method not allowed: {0}")]
     MethodNotAllowed(String),
-    
+
     #[error("Regex compilation error: {0}")]
     RegexError(#[from] regex::Error),
 }
@@ -31,13 +31,13 @@ pub enum RoutingError {
 pub enum RequestError {
     #[error("Invalid request: {0}")]
     Invalid(String),
-    
+
     #[error("Missing header: {0}")]
     MissingHeader(String),
-    
+
     #[error("Invalid content type: {0}")]
     InvalidContentType(String),
-    
+
     #[error("Body parsing error: {0}")]
     BodyParseError(String),
 }
@@ -55,7 +55,8 @@ pub enum HttpMethod {
 }
 
 impl HttpMethod {
-    pub fn from_str(s: &str) -> Option<Self> {
+    /// Parse HTTP method from string
+    pub fn parse(s: &str) -> Option<Self> {
         match s.to_uppercase().as_str() {
             "GET" => Some(Self::Get),
             "POST" => Some(Self::Post),
@@ -106,7 +107,7 @@ impl Route {
         let pattern = pattern.into();
         let endpoint = endpoint.into();
         let (regex, params) = Self::compile_pattern(&pattern)?;
-        
+
         Ok(Self {
             pattern,
             regex,
@@ -121,7 +122,7 @@ impl Route {
         let mut regex_str = String::from("^");
         let mut params = Vec::new();
         let mut chars = pattern.chars().peekable();
-        
+
         while let Some(c) = chars.next() {
             match c {
                 '<' => {
@@ -134,16 +135,16 @@ impl Route {
                         }
                         param_spec.push(chars.next().unwrap());
                     }
-                    
+
                     let (param_type, param_name) = if param_spec.contains(':') {
                         let parts: Vec<&str> = param_spec.splitn(2, ':').collect();
                         (parts[0], parts[1])
                     } else {
                         ("string", param_spec.as_str())
                     };
-                    
+
                     params.push(param_name.to_string());
-                    
+
                     // Add regex pattern based on type
                     let type_pattern = match param_type {
                         "int" => r"(\d+)",
@@ -164,9 +165,9 @@ impl Route {
                 }
             }
         }
-        
+
         regex_str.push('$');
-        
+
         let regex = Regex::new(&regex_str)?;
         Ok((regex, params))
     }
@@ -233,7 +234,7 @@ impl UrlRouter {
     /// Match a path and method against registered routes
     pub fn match_route(&self, path: &str, method: HttpMethod) -> Result<RouteMatch, RoutingError> {
         let mut method_not_allowed = false;
-        
+
         for route in &self.routes {
             if let Some(route_match) = route.matches(path) {
                 if route.allows_method(method) {
@@ -243,7 +244,7 @@ impl UrlRouter {
                 }
             }
         }
-        
+
         if method_not_allowed {
             Err(RoutingError::MethodNotAllowed(method.as_str().to_string()))
         } else {
@@ -272,7 +273,6 @@ impl Default for UrlRouter {
         Self::new()
     }
 }
-
 
 /// HTTP Request representation compatible with Werkzeug
 #[derive(Debug, Clone)]
@@ -335,9 +335,7 @@ impl Request {
     pub fn get_header(&self, name: &str) -> Option<&String> {
         // Case-insensitive header lookup
         let lower = name.to_lowercase();
-        self.headers.iter()
-            .find(|(k, _)| k.to_lowercase() == lower)
-            .map(|(_, v)| v)
+        self.headers.iter().find(|(k, _)| k.to_lowercase() == lower).map(|(_, v)| v)
     }
 
     /// Get a query parameter
@@ -347,8 +345,7 @@ impl Request {
 
     /// Parse body as JSON
     pub fn json<T: serde::de::DeserializeOwned>(&self) -> Result<T, RequestError> {
-        serde_json::from_slice(&self.body)
-            .map_err(|e| RequestError::BodyParseError(e.to_string()))
+        serde_json::from_slice(&self.body).map_err(|e| RequestError::BodyParseError(e.to_string()))
     }
 
     /// Get body as string
@@ -411,7 +408,8 @@ impl Response {
     /// Set response body as string
     pub fn with_text(mut self, text: impl Into<String>) -> Self {
         self.body = text.into().into_bytes();
-        self.headers.insert("Content-Type".to_string(), "text/plain; charset=utf-8".to_string());
+        self.headers
+            .insert("Content-Type".to_string(), "text/plain; charset=utf-8".to_string());
         self
     }
 
@@ -425,7 +423,8 @@ impl Response {
     /// Set response body as HTML
     pub fn with_html(mut self, html: impl Into<String>) -> Self {
         self.body = html.into().into_bytes();
-        self.headers.insert("Content-Type".to_string(), "text/html; charset=utf-8".to_string());
+        self.headers
+            .insert("Content-Type".to_string(), "text/html; charset=utf-8".to_string());
         self
     }
 
@@ -531,7 +530,8 @@ mod tests {
             "/users/<int:user_id>/posts/<int:post_id>",
             "user_post",
             vec![HttpMethod::Get],
-        ).unwrap();
+        )
+        .unwrap();
         let m = route.matches("/users/1/posts/42").unwrap();
         assert_eq!(m.params.get("user_id"), Some(&"1".to_string()));
         assert_eq!(m.params.get("post_id"), Some(&"42".to_string()));
@@ -541,7 +541,9 @@ mod tests {
     fn test_router_match() {
         let mut router = UrlRouter::new();
         router.route("/", "index", vec![HttpMethod::Get]).unwrap();
-        router.route("/users", "users", vec![HttpMethod::Get, HttpMethod::Post]).unwrap();
+        router
+            .route("/users", "users", vec![HttpMethod::Get, HttpMethod::Post])
+            .unwrap();
         router.route("/users/<int:id>", "user", vec![HttpMethod::Get]).unwrap();
 
         let m = router.match_route("/", HttpMethod::Get).unwrap();
@@ -584,18 +586,20 @@ mod tests {
 
     #[test]
     fn test_response_builder() {
-        let resp = Response::ok()
-            .with_text("Hello, World!");
+        let resp = Response::ok().with_text("Hello, World!");
 
         assert_eq!(resp.status_code, 200);
         assert_eq!(resp.body, b"Hello, World!");
-        assert_eq!(resp.headers.get("Content-Type"), Some(&"text/plain; charset=utf-8".to_string()));
+        assert_eq!(
+            resp.headers.get("Content-Type"),
+            Some(&"text/plain; charset=utf-8".to_string())
+        );
     }
 
     #[test]
     fn test_http_method_from_str() {
-        assert_eq!(HttpMethod::from_str("GET"), Some(HttpMethod::Get));
-        assert_eq!(HttpMethod::from_str("post"), Some(HttpMethod::Post));
-        assert_eq!(HttpMethod::from_str("INVALID"), None);
+        assert_eq!(HttpMethod::parse("GET"), Some(HttpMethod::Get));
+        assert_eq!(HttpMethod::parse("post"), Some(HttpMethod::Post));
+        assert_eq!(HttpMethod::parse("INVALID"), None);
     }
 }

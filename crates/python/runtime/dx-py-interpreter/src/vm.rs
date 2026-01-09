@@ -1,5 +1,7 @@
 //! Virtual Machine for DX-Py runtime
 
+#![allow(clippy::result_large_err)]
+
 use crate::Dispatcher;
 use crate::{InterpreterError, InterpreterResult};
 use dashmap::DashMap;
@@ -276,11 +278,11 @@ impl VirtualMachine {
         }
 
         // Create dispatcher and execute with globals and builtins
-        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> = 
+        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> =
             self.builtins.iter().map(|r| (r.key().clone(), r.value().clone())).collect();
         let dispatcher = Dispatcher::with_globals(
-            bytecode.clone(), 
-            constants, 
+            bytecode.clone(),
+            constants,
             names,
             Arc::clone(&self.globals),
             builtins_map,
@@ -298,11 +300,11 @@ impl VirtualMachine {
         let constants = self.constants_store.get(func_name).map(|c| c.clone()).unwrap_or_default();
         let names = self.names_store.get(func_name).map(|n| n.clone()).unwrap_or_default();
 
-        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> = 
+        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> =
             self.builtins.iter().map(|r| (r.key().clone(), r.value().clone())).collect();
         let dispatcher = Dispatcher::with_globals(
-            bytecode.clone(), 
-            constants, 
+            bytecode.clone(),
+            constants,
             names,
             Arc::clone(&self.globals),
             builtins_map,
@@ -343,7 +345,7 @@ impl VirtualMachine {
 
         let mut frame = PyFrame::new(func, None);
 
-        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> = 
+        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> =
             self.builtins.iter().map(|r| (r.key().clone(), r.value().clone())).collect();
         let dispatcher = Dispatcher::with_modules(
             bytecode,
@@ -358,7 +360,7 @@ impl VirtualMachine {
     }
 
     /// Import a module by name
-    /// 
+    ///
     /// This method provides module import functionality with caching.
     /// Modules are cached in self.modules (equivalent to sys.modules).
     pub fn import_module(&self, name: &str) -> InterpreterResult<Arc<PyModule>> {
@@ -369,9 +371,22 @@ impl VirtualMachine {
 
         // List of built-in modules that we support
         let builtin_modules = [
-            "sys", "builtins", "os", "io", "json", "re", "math",
-            "collections", "itertools", "functools", "typing",
-            "pathlib", "datetime", "time", "random", "string",
+            "sys",
+            "builtins",
+            "os",
+            "io",
+            "json",
+            "re",
+            "math",
+            "collections",
+            "itertools",
+            "functools",
+            "typing",
+            "pathlib",
+            "datetime",
+            "time",
+            "random",
+            "string",
         ];
 
         // Check if it's a built-in module
@@ -425,38 +440,56 @@ impl VirtualMachine {
     /// Create a built-in module with standard attributes
     fn create_builtin_module(&self, name: &str) -> InterpreterResult<PyModule> {
         let mut module = PyModule::new(name);
-        
+
         // Set standard module attributes
         module.dict.insert("__name__".to_string(), PyValue::Str(Arc::from(name)));
         module.dict.insert("__doc__".to_string(), PyValue::None);
         module.dict.insert("__package__".to_string(), PyValue::Str(Arc::from("")));
-        module.dict.insert("__loader__".to_string(), PyValue::Str(Arc::from("<built-in>")));
+        module
+            .dict
+            .insert("__loader__".to_string(), PyValue::Str(Arc::from("<built-in>")));
         module.dict.insert("__spec__".to_string(), PyValue::None);
-        
+
         // Add module-specific attributes based on the module name
         match name {
             "sys" => {
-                module.dict.insert("version".to_string(), 
-                    PyValue::Str(Arc::from("3.12.0 (dx-py)")));
-                module.dict.insert("platform".to_string(), 
-                    PyValue::Str(Arc::from(std::env::consts::OS)));
-                module.dict.insert("executable".to_string(), 
-                    PyValue::Str(Arc::from(std::env::current_exe()
-                        .map(|p| p.to_string_lossy().to_string())
-                        .unwrap_or_default())));
-                let path_list: Vec<PyValue> = self.sys_path.iter()
+                module
+                    .dict
+                    .insert("version".to_string(), PyValue::Str(Arc::from("3.12.0 (dx-py)")));
+                module
+                    .dict
+                    .insert("platform".to_string(), PyValue::Str(Arc::from(std::env::consts::OS)));
+                module.dict.insert(
+                    "executable".to_string(),
+                    PyValue::Str(Arc::from(
+                        std::env::current_exe()
+                            .map(|p| p.to_string_lossy().to_string())
+                            .unwrap_or_default(),
+                    )),
+                );
+                let path_list: Vec<PyValue> = self
+                    .sys_path
+                    .iter()
                     .map(|p| PyValue::Str(Arc::from(p.to_string_lossy().as_ref())))
                     .collect();
-                module.dict.insert("path".to_string(), 
-                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(path_list))));
+                module.dict.insert(
+                    "path".to_string(),
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(path_list))),
+                );
             }
             "os" => {
-                module.dict.insert("name".to_string(), 
-                    PyValue::Str(Arc::from(if cfg!(windows) { "nt" } else { "posix" })));
-                module.dict.insert("sep".to_string(), 
-                    PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())));
-                module.dict.insert("linesep".to_string(), 
-                    PyValue::Str(Arc::from(if cfg!(windows) { "\r\n" } else { "\n" })));
+                module.dict.insert(
+                    "name".to_string(),
+                    PyValue::Str(Arc::from(if cfg!(windows) { "nt" } else { "posix" })),
+                );
+                module.dict.insert(
+                    "sep".to_string(),
+                    PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())),
+                );
+                module.dict.insert(
+                    "linesep".to_string(),
+                    PyValue::Str(Arc::from(if cfg!(windows) { "\r\n" } else { "\n" })),
+                );
             }
             "math" => {
                 module.dict.insert("pi".to_string(), PyValue::Float(std::f64::consts::PI));
@@ -467,32 +500,39 @@ impl VirtualMachine {
             }
             _ => {}
         }
-        
+
         module.mark_initialized();
         Ok(module)
     }
 
     /// Load a Python source module from a file
-    fn load_source_module(&self, name: &str, path: &std::path::Path, is_package: bool) -> InterpreterResult<PyModule> {
-        let source = std::fs::read_to_string(path)
-            .map_err(|e| InterpreterError::ImportError(format!("Cannot read '{}': {}", path.display(), e)))?;
-        
-        let mut module = PyModule::new(name)
-            .with_file(path.to_path_buf());
-        
+    fn load_source_module(
+        &self,
+        name: &str,
+        path: &std::path::Path,
+        is_package: bool,
+    ) -> InterpreterResult<PyModule> {
+        let source = std::fs::read_to_string(path).map_err(|e| {
+            InterpreterError::ImportError(format!("Cannot read '{}': {}", path.display(), e))
+        })?;
+
+        let mut module = PyModule::new(name).with_file(path.to_path_buf());
+
         if is_package {
             module = module.with_package(name);
             if let Some(parent) = path.parent() {
-                module.dict.insert("__path__".to_string(), 
-                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(vec![
-                        PyValue::Str(Arc::from(parent.to_string_lossy().as_ref()))
-                    ]))));
+                module.dict.insert(
+                    "__path__".to_string(),
+                    PyValue::List(Arc::new(dx_py_core::PyList::from_values(vec![PyValue::Str(
+                        Arc::from(parent.to_string_lossy().as_ref()),
+                    )]))),
+                );
             }
         }
-        
+
         // Extract simple definitions from source
         Self::extract_definitions(&source, &module);
-        
+
         module.mark_initialized();
         Ok(module)
     }
@@ -501,27 +541,29 @@ impl VirtualMachine {
     fn extract_definitions(source: &str, module: &PyModule) {
         for line in source.lines() {
             let trimmed = line.trim();
-            
+
             if line.starts_with("def ") {
                 if let Some(name) = trimmed.strip_prefix("def ") {
                     let name = name.split('(').next().unwrap_or("").trim();
                     if !name.is_empty() {
-                        module.set_attr(name, PyValue::Str(Arc::from(format!("<function {}>", name))));
+                        module.set_attr(
+                            name,
+                            PyValue::Str(Arc::from(format!("<function {}>", name))),
+                        );
                     }
                 }
-            }
-            else if line.starts_with("class ") {
+            } else if line.starts_with("class ") {
                 if let Some(name) = trimmed.strip_prefix("class ") {
                     let name = name.split(['(', ':']).next().unwrap_or("").trim();
                     if !name.is_empty() {
                         module.set_attr(name, PyValue::Str(Arc::from(format!("<class {}>", name))));
                     }
                 }
-            }
-            else if !line.starts_with(' ') && !line.starts_with('\t') && !line.starts_with('#') {
+            } else if !line.starts_with(' ') && !line.starts_with('\t') && !line.starts_with('#') {
                 if let Some(eq_pos) = line.find('=') {
                     let before_eq = &line[..eq_pos];
-                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^']) {
+                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^'])
+                    {
                         let name = before_eq.trim();
                         if !name.is_empty()
                             && name.chars().all(|c| c.is_alphanumeric() || c == '_')
@@ -543,12 +585,22 @@ impl VirtualMachine {
     /// Parse simple Python values
     fn parse_simple_value(value: &str) -> Option<PyValue> {
         let value = value.trim();
-        
-        if value == "None" { return Some(PyValue::None); }
-        if value == "True" { return Some(PyValue::Bool(true)); }
-        if value == "False" { return Some(PyValue::Bool(false)); }
-        if let Ok(i) = value.parse::<i64>() { return Some(PyValue::Int(i)); }
-        if let Ok(f) = value.parse::<f64>() { return Some(PyValue::Float(f)); }
+
+        if value == "None" {
+            return Some(PyValue::None);
+        }
+        if value == "True" {
+            return Some(PyValue::Bool(true));
+        }
+        if value == "False" {
+            return Some(PyValue::Bool(false));
+        }
+        if let Ok(i) = value.parse::<i64>() {
+            return Some(PyValue::Int(i));
+        }
+        if let Ok(f) = value.parse::<f64>() {
+            return Some(PyValue::Float(f));
+        }
         if (value.starts_with('\'') && value.ends_with('\''))
             || (value.starts_with('"') && value.ends_with('"'))
         {
@@ -598,8 +650,12 @@ impl VirtualMachine {
                     (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x + y)),
                     (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 + y)),
                     (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x + y as f64)),
-                    (PyValue::Str(x), PyValue::Str(y)) => Ok(PyValue::Str(Arc::from(format!("{}{}", x, y)))),
-                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for +".into())),
+                    (PyValue::Str(x), PyValue::Str(y)) => {
+                        Ok(PyValue::Str(Arc::from(format!("{}{}", x, y))))
+                    }
+                    _ => {
+                        Err(InterpreterError::TypeError("unsupported operand type(s) for +".into()))
+                    }
                 }
             } as fn(PyValue, PyValue) -> InterpreterResult<PyValue>),
             ("-", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
@@ -608,7 +664,9 @@ impl VirtualMachine {
                     (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x - y)),
                     (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 - y)),
                     (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x - y as f64)),
-                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for -".into())),
+                    _ => {
+                        Err(InterpreterError::TypeError("unsupported operand type(s) for -".into()))
+                    }
                 }
             }),
             ("**", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
@@ -623,7 +681,9 @@ impl VirtualMachine {
                     (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x.powf(y))),
                     (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float((x as f64).powf(y))),
                     (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x.powi(y as i32))),
-                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for **".into())),
+                    _ => Err(InterpreterError::TypeError(
+                        "unsupported operand type(s) for **".into(),
+                    )),
                 }
             }),
             ("*", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
@@ -639,7 +699,9 @@ impl VirtualMachine {
                             Ok(PyValue::Str(Arc::from(s.repeat(n as usize))))
                         }
                     }
-                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for *".into())),
+                    _ => {
+                        Err(InterpreterError::TypeError("unsupported operand type(s) for *".into()))
+                    }
                 }
             }),
             ("//", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
@@ -652,9 +714,15 @@ impl VirtualMachine {
                         }
                     }
                     (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float((x / y).floor())),
-                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float((x as f64 / y).floor())),
-                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float((x / y as f64).floor())),
-                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for //".into())),
+                    (PyValue::Int(x), PyValue::Float(y)) => {
+                        Ok(PyValue::Float((x as f64 / y).floor()))
+                    }
+                    (PyValue::Float(x), PyValue::Int(y)) => {
+                        Ok(PyValue::Float((x / y as f64).floor()))
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "unsupported operand type(s) for //".into(),
+                    )),
                 }
             }),
             ("/", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
@@ -669,7 +737,9 @@ impl VirtualMachine {
                     (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x / y)),
                     (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 / y)),
                     (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x / y as f64)),
-                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for /".into())),
+                    _ => {
+                        Err(InterpreterError::TypeError("unsupported operand type(s) for /".into()))
+                    }
                 }
             }),
             ("%", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
@@ -684,7 +754,9 @@ impl VirtualMachine {
                     (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x % y)),
                     (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 % y)),
                     (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x % y as f64)),
-                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for %".into())),
+                    _ => {
+                        Err(InterpreterError::TypeError("unsupported operand type(s) for %".into()))
+                    }
                 }
             }),
         ] {
@@ -742,7 +814,7 @@ impl VirtualMachine {
         let mut string_char = ' ';
         let chars: Vec<char> = expr.chars().collect();
         let op_chars: Vec<char> = op.chars().collect();
-        
+
         // For ** we need to search from right to left to handle precedence correctly
         // For other operators, search from left to right
         if op == "**" {
@@ -750,20 +822,20 @@ impl VirtualMachine {
             while i > 0 {
                 i -= 1;
                 let c = chars[i];
-                
+
                 if in_string {
                     if c == string_char && (i == 0 || chars[i - 1] != '\\') {
                         in_string = false;
                     }
                     continue;
                 }
-                
+
                 if c == '"' || c == '\'' {
                     in_string = true;
                     string_char = c;
                     continue;
                 }
-                
+
                 if c == ')' {
                     paren_depth += 1;
                     continue;
@@ -772,11 +844,12 @@ impl VirtualMachine {
                     paren_depth -= 1;
                     continue;
                 }
-                
+
                 if paren_depth == 0 && i + op_chars.len() <= chars.len() {
-                    let matches = op_chars.iter().enumerate().all(|(j, &oc)| {
-                        i + j < chars.len() && chars[i + j] == oc
-                    });
+                    let matches = op_chars
+                        .iter()
+                        .enumerate()
+                        .all(|(j, &oc)| i + j < chars.len() && chars[i + j] == oc);
                     if matches {
                         return Some(i);
                     }
@@ -786,20 +859,20 @@ impl VirtualMachine {
             // For // we need to check it before / to avoid false matches
             for i in 0..chars.len() {
                 let c = chars[i];
-                
+
                 if in_string {
                     if c == string_char && (i == 0 || chars[i - 1] != '\\') {
                         in_string = false;
                     }
                     continue;
                 }
-                
+
                 if c == '"' || c == '\'' {
                     in_string = true;
                     string_char = c;
                     continue;
                 }
-                
+
                 if c == '(' {
                     paren_depth += 1;
                     continue;
@@ -808,11 +881,12 @@ impl VirtualMachine {
                     paren_depth -= 1;
                     continue;
                 }
-                
+
                 if paren_depth == 0 && i + op_chars.len() <= chars.len() {
-                    let matches = op_chars.iter().enumerate().all(|(j, &oc)| {
-                        i + j < chars.len() && chars[i + j] == oc
-                    });
+                    let matches = op_chars
+                        .iter()
+                        .enumerate()
+                        .all(|(j, &oc)| i + j < chars.len() && chars[i + j] == oc);
                     if matches {
                         // For / make sure it's not //
                         if op == "/" && i + 1 < chars.len() && chars[i + 1] == '/' {
@@ -823,7 +897,7 @@ impl VirtualMachine {
                 }
             }
         }
-        
+
         None
     }
 
@@ -834,7 +908,7 @@ impl VirtualMachine {
         let mut paren_depth = 0;
         let mut in_string = false;
         let mut string_char = ' ';
-        
+
         for c in args_str.chars() {
             if in_string {
                 current.push(c);
@@ -843,26 +917,26 @@ impl VirtualMachine {
                 }
                 continue;
             }
-            
+
             if c == '"' || c == '\'' {
                 in_string = true;
                 string_char = c;
                 current.push(c);
                 continue;
             }
-            
+
             if c == '(' {
                 paren_depth += 1;
                 current.push(c);
                 continue;
             }
-            
+
             if c == ')' {
                 paren_depth -= 1;
                 current.push(c);
                 continue;
             }
-            
+
             if c == ',' && paren_depth == 0 {
                 let trimmed = current.trim();
                 if !trimmed.is_empty() {
@@ -871,15 +945,15 @@ impl VirtualMachine {
                 current.clear();
                 continue;
             }
-            
+
             current.push(c);
         }
-        
+
         let trimmed = current.trim();
         if !trimmed.is_empty() {
             args.push(self.eval_expr(trimmed)?);
         }
-        
+
         Ok(args)
     }
 }

@@ -101,9 +101,7 @@ impl BytecodeLoader {
         for _ in 0..count {
             // Read source path
             if offset + 2 > data.len() {
-                return Err(BytecodeLoadError::InvalidFormat(
-                    "Unexpected end of data".to_string(),
-                ));
+                return Err(BytecodeLoadError::InvalidFormat("Unexpected end of data".to_string()));
             }
             let path_len =
                 u16::from_le_bytes(data[offset..offset + 2].try_into().unwrap()) as usize;
@@ -156,7 +154,8 @@ impl BytecodeLoader {
             offset += bytecode_len;
 
             // Check version compatibility
-            let entry = LoadedBytecode::new(source_path.clone(), source_hash, python_version, bytecode);
+            let entry =
+                LoadedBytecode::new(source_path.clone(), source_hash, python_version, bytecode);
 
             if entry.is_compatible(&self.target_version) {
                 self.cache.insert(source_path, entry);

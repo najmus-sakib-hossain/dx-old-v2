@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// A Python cell for closure variables
-/// 
+///
 /// Cells are used to implement closures - they hold a reference to a value
 /// that can be shared between a function and its enclosing scope.
 #[derive(Debug, Clone)]
@@ -71,10 +71,10 @@ impl PyModule {
     pub fn new(name: impl Into<Arc<str>>) -> Self {
         let name = name.into();
         let dict = Arc::new(DashMap::new());
-        
+
         // Set __name__ attribute
         dict.insert("__name__".to_string(), PyValue::Str(Arc::clone(&name)));
-        
+
         Self {
             header: PyObjectHeader::new(TypeTag::Module, ObjectFlags::NONE),
             name,
@@ -144,7 +144,7 @@ impl PyModule {
 }
 
 /// A Python code object (compiled bytecode)
-/// 
+///
 /// This is a simplified representation for use in PyValue.
 /// The full CodeObject is in dx-py-bytecode.
 #[derive(Debug, Clone)]
@@ -520,7 +520,11 @@ impl PyValue {
                 }
             }
             // Exception, BoundMethod, Builtin, Function, Iterator don't have headers in current implementation
-            PyValue::Exception(_) | PyValue::BoundMethod(_) | PyValue::Builtin(_) | PyValue::Function(_) | PyValue::Iterator(_) => {}
+            PyValue::Exception(_)
+            | PyValue::BoundMethod(_)
+            | PyValue::Builtin(_)
+            | PyValue::Function(_)
+            | PyValue::Iterator(_) => {}
             // Module has a header but uses Arc for reference counting
             PyValue::Module(module) => {
                 if module.header.refcount() > 1 {
@@ -882,7 +886,7 @@ impl std::fmt::Debug for PyList {
 }
 
 /// Python set object
-/// 
+///
 /// A set is an unordered collection of unique elements.
 /// For simplicity, this implementation uses a Vec and checks for duplicates on add.
 pub struct PySet {
@@ -1124,7 +1128,7 @@ mod tests {
     fn test_pycell_empty() {
         let cell = PyCell::empty();
         assert!(cell.is_empty());
-        
+
         cell.set(PyValue::Int(1));
         assert!(!cell.is_empty());
     }
@@ -1134,7 +1138,7 @@ mod tests {
         let module = PyModule::new("test_module");
         assert_eq!(&*module.name, "test_module");
         assert!(!module.initialized);
-        
+
         // Check __name__ is set
         if let Some(PyValue::Str(name)) = module.get_attr("__name__") {
             assert_eq!(&*name, "test_module");
@@ -1147,24 +1151,23 @@ mod tests {
     fn test_pymodule_attributes() {
         let module = PyModule::new("mymod");
         module.set_attr("x", PyValue::Int(42));
-        
+
         assert!(module.has_attr("x"));
         if let Some(PyValue::Int(v)) = module.get_attr("x") {
             assert_eq!(v, 42);
         } else {
             panic!("Expected Int");
         }
-        
+
         assert!(module.del_attr("x"));
         assert!(!module.has_attr("x"));
     }
 
     #[test]
     fn test_pymodule_with_doc() {
-        let module = PyModule::new("documented")
-            .with_doc("This is a test module");
-        
-        assert_eq!(module.doc.as_ref().map(|s| &**s), Some("This is a test module"));
+        let module = PyModule::new("documented").with_doc("This is a test module");
+
+        assert_eq!(module.doc.as_deref(), Some("This is a test module"));
     }
 
     #[test]
@@ -1181,14 +1184,14 @@ mod tests {
         code.flags = 0x0020; // GENERATOR
         assert!(code.is_generator());
         assert!(!code.is_coroutine());
-        
+
         code.flags = 0x0080; // COROUTINE
         assert!(!code.is_generator());
         assert!(code.is_coroutine());
-        
+
         code.flags = 0x0004; // VARARGS
         assert!(code.has_varargs());
-        
+
         code.flags = 0x0008; // VARKEYWORDS
         assert!(code.has_varkeywords());
     }
@@ -1198,7 +1201,7 @@ mod tests {
         let module = Arc::new(PyModule::new("test"));
         let code = Arc::new(PyCode::new("func", "test.py"));
         let cell = Arc::new(PyCell::new(PyValue::Int(1)));
-        
+
         assert_eq!(PyValue::Module(module).type_name(), "module");
         assert_eq!(PyValue::Code(code).type_name(), "code");
         assert_eq!(PyValue::Cell(cell).type_name(), "cell");
@@ -1210,7 +1213,7 @@ mod tests {
         let code = Arc::new(PyCode::new("func", "test.py"));
         let cell_with_value = Arc::new(PyCell::new(PyValue::Int(1)));
         let cell_empty = Arc::new(PyCell::empty());
-        
+
         assert!(PyValue::Module(module).to_bool());
         assert!(PyValue::Code(code).to_bool());
         assert!(PyValue::Cell(cell_with_value).to_bool());
@@ -1222,13 +1225,13 @@ mod tests {
         let module = Arc::new(PyModule::new("mymodule"));
         let code = Arc::new(PyCode::new("myfunc", "test.py"));
         let cell = Arc::new(PyCell::new(PyValue::Int(42)));
-        
+
         let module_debug = format!("{:?}", PyValue::Module(module));
         assert!(module_debug.contains("mymodule"));
-        
+
         let code_debug = format!("{:?}", PyValue::Code(code));
         assert!(code_debug.contains("myfunc"));
-        
+
         let cell_debug = format!("{:?}", PyValue::Cell(cell));
         assert!(cell_debug.contains("42"));
     }

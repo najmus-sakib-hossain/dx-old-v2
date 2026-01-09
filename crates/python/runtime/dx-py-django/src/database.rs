@@ -4,28 +4,28 @@
 //! - SQLite3 C extension support
 //! - psycopg2 (PostgreSQL) compatibility layer
 
-use thiserror::Error;
 use std::collections::HashMap;
 use std::path::Path;
+use thiserror::Error;
 
 /// Errors that can occur during database operations
 #[derive(Debug, Error)]
 pub enum DatabaseError {
     #[error("Connection error: {0}")]
     ConnectionError(String),
-    
+
     #[error("Query error: {0}")]
     QueryError(String),
-    
+
     #[error("Type conversion error: {0}")]
     TypeConversionError(String),
-    
+
     #[error("Unsupported operation: {0}")]
     UnsupportedOperation(String),
-    
+
     #[error("Transaction error: {0}")]
     TransactionError(String),
-    
+
     #[error("Constraint violation: {0}")]
     ConstraintViolation(String),
 }
@@ -40,8 +40,8 @@ pub enum DbValue {
     Blob(Vec<u8>),
     Boolean(bool),
     Timestamp(i64),
-    Date(i32, u8, u8),  // year, month, day
-    Time(u8, u8, u8, u32),  // hour, minute, second, microsecond
+    Date(i32, u8, u8),     // year, month, day
+    Time(u8, u8, u8, u32), // hour, minute, second, microsecond
 }
 
 impl DbValue {
@@ -108,7 +108,8 @@ impl DbRow {
     }
 
     pub fn get(&self, column: &str) -> Option<&DbValue> {
-        self.columns.iter()
+        self.columns
+            .iter()
             .position(|c| c.eq_ignore_ascii_case(column))
             .and_then(|i| self.values.get(i))
     }
@@ -169,7 +170,7 @@ pub struct SqliteAdapter {
     last_rowid: Option<i64>,
     last_description: Option<Vec<ColumnDescription>>,
     isolation_level: IsolationLevel,
-    rows: Vec<DbRow>,  // In-memory storage for stub
+    rows: Vec<DbRow>, // In-memory storage for stub
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,13 +217,15 @@ impl SqliteAdapter {
     }
 
     /// Create table (stub implementation)
-    pub fn create_table(&mut self, name: &str, columns: &[(&str, &str)]) -> Result<(), DatabaseError> {
+    pub fn create_table(
+        &mut self,
+        name: &str,
+        columns: &[(&str, &str)],
+    ) -> Result<(), DatabaseError> {
         if !self.connected {
             return Err(DatabaseError::ConnectionError("Not connected".into()));
         }
-        let cols: Vec<String> = columns.iter()
-            .map(|(n, t)| format!("{} {}", n, t))
-            .collect();
+        let cols: Vec<String> = columns.iter().map(|(n, t)| format!("{} {}", n, t)).collect();
         let sql = format!("CREATE TABLE {} ({})", name, cols.join(", "));
         self.execute(&sql, &[])?;
         Ok(())
@@ -379,7 +382,7 @@ impl DatabaseAdapter for PostgresAdapter {
     fn connect(&mut self, connection_string: &str) -> Result<(), DatabaseError> {
         self.parse_connection_string(connection_string);
         self.connected = true;
-        self.server_version = Some((15, 0, 0));  // Stub version
+        self.server_version = Some((15, 0, 0)); // Stub version
         Ok(())
     }
 
@@ -470,7 +473,8 @@ impl<A: DatabaseAdapter + Default> ConnectionPool<A> {
             conn.connect(&self.connection_string)?;
             self.connections.push(conn);
         }
-        self.connections.last_mut()
+        self.connections
+            .last_mut()
             .ok_or_else(|| DatabaseError::ConnectionError("Pool exhausted".into()))
     }
 }
@@ -485,14 +489,14 @@ mod tests {
         assert_eq!(int_val.as_integer(), Some(42));
         assert_eq!(int_val.as_real(), Some(42.0));
         assert_eq!(int_val.type_name(), "int");
-        
-        let real_val = DbValue::Real(3.14);
-        assert_eq!(real_val.as_real(), Some(3.14));
+
+        let real_val = DbValue::Real(3.125);
+        assert_eq!(real_val.as_real(), Some(3.125));
         assert_eq!(real_val.as_integer(), Some(3));
-        
+
         let text_val = DbValue::Text("hello".to_string());
         assert_eq!(text_val.as_text(), Some("hello".to_string()));
-        
+
         let null_val = DbValue::Null;
         assert!(null_val.is_null());
         assert_eq!(null_val.type_name(), "NoneType");
@@ -504,9 +508,9 @@ mod tests {
             vec!["id".to_string(), "name".to_string()],
             vec![DbValue::Integer(1), DbValue::Text("test".to_string())],
         );
-        
+
         assert_eq!(row.get("id"), Some(&DbValue::Integer(1)));
-        assert_eq!(row.get("ID"), Some(&DbValue::Integer(1)));  // Case insensitive
+        assert_eq!(row.get("ID"), Some(&DbValue::Integer(1))); // Case insensitive
         assert_eq!(row.get("name"), Some(&DbValue::Text("test".to_string())));
         assert_eq!(row.get("unknown"), None);
         assert_eq!(row.len(), 2);
@@ -515,7 +519,7 @@ mod tests {
     #[test]
     fn test_sqlite_adapter() {
         let mut adapter = SqliteAdapter::new();
-        
+
         assert!(adapter.connect(":memory:").is_ok());
         assert!(adapter.is_connected());
         assert!(adapter.begin_transaction().is_ok());
@@ -533,7 +537,9 @@ mod tests {
     #[test]
     fn test_sqlite_insert() {
         let mut adapter = SqliteAdapter::memory().unwrap();
-        let rowid = adapter.insert("test", &[DbValue::Integer(1), DbValue::Text("hello".into())]).unwrap();
+        let rowid = adapter
+            .insert("test", &[DbValue::Integer(1), DbValue::Text("hello".into())])
+            .unwrap();
         assert_eq!(rowid, 1);
         assert_eq!(adapter.last_insert_rowid(), Some(1));
     }
@@ -543,7 +549,7 @@ mod tests {
         let mut adapter = PostgresAdapter::new()
             .with_param("host", "localhost")
             .with_param("port", "5432");
-        
+
         assert!(adapter.connect("dbname=test").is_ok());
         assert!(adapter.is_connected());
         assert_eq!(adapter.get_param("host"), Some(&"localhost".to_string()));
@@ -556,12 +562,12 @@ mod tests {
         let mut adapter = PostgresAdapter::new();
         adapter.connect("").unwrap();
         adapter.set_autocommit(true);
-        assert!(adapter.commit().is_ok());  // Should work with autocommit
+        assert!(adapter.commit().is_ok()); // Should work with autocommit
     }
 
     #[test]
     fn test_executemany() {
-        let mut adapter = SqliteAdapter::memory().unwrap();
+        let adapter = SqliteAdapter::memory().unwrap();
         let params = vec![
             vec![DbValue::Integer(1)],
             vec![DbValue::Integer(2)],

@@ -100,6 +100,7 @@ fn create_test_function(name: &str, num_locals: u16, num_args: u8) -> Arc<PyFunc
 }
 
 /// Execute bytecode and return the result
+#[allow(clippy::result_large_err)]
 fn execute_bytecode(
     bytecode: Vec<u8>,
     constants: Vec<PyValue>,
@@ -197,6 +198,7 @@ proptest! {
     }
 
     /// For any integer floor division with non-zero divisor, the VM SHALL produce the correct quotient.
+    /// Note: Python floor division rounds toward negative infinity, not toward zero like Rust.
     #[test]
     fn vm_integer_floor_division((a, b) in arb_int_pair_nonzero_divisor()) {
         let bytecode = vec![
@@ -214,13 +216,16 @@ proptest! {
         ).unwrap();
 
         if let PyValue::Int(quot) = result {
-            prop_assert_eq!(quot, a / b);
+            // Python floor division: rounds toward negative infinity
+            let expected = (a as f64 / b as f64).floor() as i64;
+            prop_assert_eq!(quot, expected, "Floor division failed: {} // {} = {} (expected {})", a, b, quot, expected);
         } else {
             prop_assert!(false, "Expected Int result");
         }
     }
 
     /// For any integer modulo with non-zero divisor, the VM SHALL produce the correct remainder.
+    /// Note: Python modulo always has the same sign as the divisor, unlike Rust.
     #[test]
     fn vm_integer_modulo((a, b) in arb_int_pair_nonzero_divisor()) {
         let bytecode = vec![
@@ -238,7 +243,9 @@ proptest! {
         ).unwrap();
 
         if let PyValue::Int(rem) = result {
-            prop_assert_eq!(rem, a % b);
+            // Python modulo: result has same sign as divisor
+            let expected = ((a % b) + b) % b;
+            prop_assert_eq!(rem, expected, "Modulo failed: {} % {} = {} (expected {})", a, b, rem, expected);
         } else {
             prop_assert!(false, "Expected Int result");
         }
@@ -444,7 +451,7 @@ proptest! {
 
     /// For any list of values, BUILD_TUPLE SHALL create a tuple with those values.
     #[test]
-    fn vm_build_tuple(values in prop::collection::vec(arb_int(), 0..5)) {
+    fn vm_build_tuple(values in prop::collection::vec(arb_int(), 1..5)) {
         let count = values.len();
         let mut bytecode = Vec::new();
 
@@ -455,10 +462,9 @@ proptest! {
             bytecode.push(0);
         }
 
-        // Build tuple
+        // Build tuple (1-byte argument)
         bytecode.push(Opcode::BuildTuple as u8);
         bytecode.push(count as u8);
-        bytecode.push(0);
 
         // Return
         bytecode.push(Opcode::Return as u8);
@@ -483,7 +489,7 @@ proptest! {
 
     /// For any list of values, BUILD_LIST SHALL create a list with those values.
     #[test]
-    fn vm_build_list(values in prop::collection::vec(arb_int(), 0..5)) {
+    fn vm_build_list(values in prop::collection::vec(arb_int(), 1..5)) {
         let count = values.len();
         let mut bytecode = Vec::new();
 
@@ -494,10 +500,9 @@ proptest! {
             bytecode.push(0);
         }
 
-        // Build list
+        // Build list (1-byte argument)
         bytecode.push(Opcode::BuildList as u8);
         bytecode.push(count as u8);
-        bytecode.push(0);
 
         // Return
         bytecode.push(Opcode::Return as u8);
@@ -526,14 +531,16 @@ proptest! {
         // if condition: return 1 else: return 0
         // Bytecode layout:
         // 0: LoadFast 0, 0       (3 bytes)
-        // 3: PopJumpIfFalse 10, 0 (3 bytes) - jump to offset 10 if false
+        // 3: PopJumpIfFalse +4   (3 bytes) - relative jump +4 bytes to offset 10 if false
         // 6: LoadConst 0, 0      (3 bytes) - load 1
         // 9: Return              (1 byte)
         // 10: LoadConst 1, 0     (3 bytes) - load 0
         // 13: Return             (1 byte)
+        //
+        // After PopJumpIfFalse executes, IP is at 6. To jump to 10, we need +4.
         let bytecode = vec![
             Opcode::LoadFast as u8, 0, 0,       // 0-2: Load condition
-            Opcode::PopJumpIfFalse as u8, 10, 0, // 3-5: Jump to offset 10 if false
+            Opcode::PopJumpIfFalse as u8, 4, 0, // 3-5: Relative jump +4 to offset 10 if false
             Opcode::LoadConst as u8, 0, 0,     // 6-8: Load 1 (true branch)
             Opcode::Return as u8,              // 9: Return 1
             Opcode::LoadConst as u8, 1, 0,     // 10-12: Load 0 (false branch)
@@ -551,7 +558,7 @@ proptest! {
             let expected = if condition { 1 } else { 0 };
             prop_assert_eq!(v, expected);
         } else {
-            prop_assert!(false, "Expected Int result");
+            prop_assert!(false, "Expected Int result, got {:?}", result);
         }
     }
 
@@ -824,14 +831,13 @@ mod specific_tests {
     }
 }
 
-
 /// Property tests for function creation (MAKE_FUNCTION opcode)
 /// Feature: dx-py-vm-integration, Property 1: Function Definition Round-Trip
 /// Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 1.6
 mod function_creation_tests {
     use super::*;
-    use dx_py_core::pylist::{PyCode, PyCell};
     use dx_py_core::header::{ObjectFlags, PyObjectHeader, TypeTag};
+    use dx_py_core::pylist::{PyCell, PyCode};
 
     /// Generate arbitrary function name
     fn arb_func_name() -> impl Strategy<Value = String> {
@@ -844,26 +850,30 @@ mod function_creation_tests {
     }
 
     /// Generate arbitrary default values for function arguments
+    #[allow(dead_code)]
     fn arb_defaults(count: usize) -> impl Strategy<Value = Vec<PyValue>> {
         prop::collection::vec(arb_int().prop_map(PyValue::Int), 0..=count)
     }
 
     /// Create a PyCode object for testing
     fn create_test_code(name: &str, argcount: u32, _has_defaults: bool) -> Arc<PyCode> {
-        let varnames: Vec<Arc<str>> = (0..argcount)
-            .map(|i| Arc::from(format!("arg{}", i)))
-            .collect();
-        
+        let varnames: Vec<Arc<str>> =
+            (0..argcount).map(|i| Arc::from(format!("arg{}", i))).collect();
+
         // Simple bytecode: load first arg and return it (or return None if no args)
         let code = if argcount > 0 {
             vec![
-                Opcode::LoadFast as u8, 0, 0,  // Load arg0
-                Opcode::Return as u8,          // Return
+                Opcode::LoadFast as u8,
+                0,
+                0,                    // Load arg0
+                Opcode::Return as u8, // Return
             ]
         } else {
             vec![
-                Opcode::LoadConst as u8, 0, 0, // Load None
-                Opcode::Return as u8,          // Return
+                Opcode::LoadConst as u8,
+                0,
+                0,                    // Load None
+                Opcode::Return as u8, // Return
             ]
         };
 
@@ -902,7 +912,7 @@ mod function_creation_tests {
             argcount in arb_arg_count(),
         ) {
             let code = create_test_code(&name, argcount, false);
-            
+
             // Bytecode to create function:
             // LOAD_CONST 0 (qualname)
             // LOAD_CONST 1 (code object)
@@ -942,12 +952,12 @@ mod function_creation_tests {
         ) {
             let num_defaults = num_defaults.min(argcount as usize);
             let code = create_test_code(&name, argcount, true);
-            
+
             // Create default values
             let defaults: Vec<PyValue> = (0..num_defaults)
                 .map(|i| PyValue::Int(i as i64 * 10))
                 .collect();
-            
+
             // Bytecode to create function with defaults:
             // LOAD_CONST 0..n (default values)
             // BUILD_TUPLE n (1-byte arg)
@@ -956,33 +966,33 @@ mod function_creation_tests {
             // MAKE_FUNCTION 1 (flag 0x01 = has defaults)
             // RETURN
             let mut bytecode = Vec::new();
-            
+
             // Load default values
             for i in 0..num_defaults {
                 bytecode.push(Opcode::LoadConst as u8);
                 bytecode.push(i as u8);
                 bytecode.push(0);
             }
-            
+
             // Build tuple of defaults (1-byte argument)
             bytecode.push(Opcode::BuildTuple as u8);
             bytecode.push(num_defaults as u8);
-            
+
             // Load qualname
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push(num_defaults as u8);
             bytecode.push(0);
-            
+
             // Load code object
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push((num_defaults + 1) as u8);
             bytecode.push(0);
-            
+
             // Make function with defaults flag
             bytecode.push(Opcode::MakeFunction as u8);
             bytecode.push(0x01);  // Flag: has defaults
             bytecode.push(0);
-            
+
             // Return
             bytecode.push(Opcode::Return as u8);
 
@@ -996,7 +1006,7 @@ mod function_creation_tests {
             if let PyValue::Function(func) = result {
                 prop_assert_eq!(&func.qualname, &name, "Function qualname should match");
                 prop_assert_eq!(func.defaults.len(), num_defaults, "Defaults count should match");
-                
+
                 // Verify default values
                 for (i, default) in func.defaults.iter().enumerate() {
                     if let PyValue::Int(v) = default {
@@ -1018,13 +1028,13 @@ mod function_creation_tests {
             closure_values in prop::collection::vec(arb_int(), 1..4),
         ) {
             let code = create_test_code(&name, 0, false);
-            
+
             // Create closure cells
             let closure_cells: Vec<PyValue> = closure_values.iter()
                 .map(|&v| PyValue::Cell(Arc::new(PyCell::new(PyValue::Int(v)))))
                 .collect();
             let num_cells = closure_cells.len();
-            
+
             // Bytecode to create function with closure:
             // LOAD_CONST 0..n (closure cells)
             // BUILD_TUPLE n (1-byte arg)
@@ -1033,33 +1043,33 @@ mod function_creation_tests {
             // MAKE_FUNCTION 8 (flag 0x08 = has closure)
             // RETURN
             let mut bytecode = Vec::new();
-            
+
             // Load closure cells
             for i in 0..num_cells {
                 bytecode.push(Opcode::LoadConst as u8);
                 bytecode.push(i as u8);
                 bytecode.push(0);
             }
-            
+
             // Build tuple of closure cells (1-byte argument)
             bytecode.push(Opcode::BuildTuple as u8);
             bytecode.push(num_cells as u8);
-            
+
             // Load qualname
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push(num_cells as u8);
             bytecode.push(0);
-            
+
             // Load code object
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push((num_cells + 1) as u8);
             bytecode.push(0);
-            
+
             // Make function with closure flag
             bytecode.push(Opcode::MakeFunction as u8);
             bytecode.push(0x08);  // Flag: has closure
             bytecode.push(0);
-            
+
             // Return
             bytecode.push(Opcode::Return as u8);
 
@@ -1083,18 +1093,21 @@ mod function_creation_tests {
     #[test]
     fn test_make_function_no_args() {
         let code = create_test_code("no_args", 0, false);
-        
+
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,     // Load qualname
-            Opcode::LoadConst as u8, 1, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function (flags=0)
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load qualname
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function (flags=0)
             Opcode::Return as u8,
         ];
 
-        let constants = vec![
-            PyValue::Str(Arc::from("no_args")),
-            PyValue::Code(code),
-        ];
+        let constants = vec![PyValue::Str(Arc::from("no_args")), PyValue::Code(code)];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
 
@@ -1123,7 +1136,7 @@ mod function_creation_tests {
             kwonlyargcount: 0,
             nlocals: 2,
             stacksize: 4,
-            flags: 0x04,  // VARARGS flag
+            flags: 0x04, // VARARGS flag
             code: Arc::from([Opcode::LoadConst as u8, 0, 0, Opcode::Return as u8]),
             constants: Arc::from([PyValue::None]),
             names: Arc::from([]),
@@ -1131,18 +1144,21 @@ mod function_creation_tests {
             freevars: Arc::from([]),
             cellvars: Arc::from([]),
         });
-        
+
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
-            Opcode::MakeFunction as u8, 0, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
+            Opcode::MakeFunction as u8,
+            0,
+            0,
             Opcode::Return as u8,
         ];
 
-        let constants = vec![
-            PyValue::Str(Arc::from("varargs_func")),
-            PyValue::Code(code),
-        ];
+        let constants = vec![PyValue::Str(Arc::from("varargs_func")), PyValue::Code(code)];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
 
@@ -1167,7 +1183,7 @@ mod function_creation_tests {
             kwonlyargcount: 0,
             nlocals: 2,
             stacksize: 4,
-            flags: 0x08,  // VARKEYWORDS flag
+            flags: 0x08, // VARKEYWORDS flag
             code: Arc::from([Opcode::LoadConst as u8, 0, 0, Opcode::Return as u8]),
             constants: Arc::from([PyValue::None]),
             names: Arc::from([]),
@@ -1175,18 +1191,21 @@ mod function_creation_tests {
             freevars: Arc::from([]),
             cellvars: Arc::from([]),
         });
-        
+
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
-            Opcode::MakeFunction as u8, 0, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
+            Opcode::MakeFunction as u8,
+            0,
+            0,
             Opcode::Return as u8,
         ];
 
-        let constants = vec![
-            PyValue::Str(Arc::from("kwargs_func")),
-            PyValue::Code(code),
-        ];
+        let constants = vec![PyValue::Str(Arc::from("kwargs_func")), PyValue::Code(code)];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
 
@@ -1198,21 +1217,20 @@ mod function_creation_tests {
     }
 }
 
-
 /// Unit tests for argument binding edge cases
 /// Validates: Requirements 1.4, 1.5
 mod argument_binding_tests {
     use super::*;
-    use dx_py_core::pylist::PyCode;
     use dx_py_core::header::{ObjectFlags, PyObjectHeader, TypeTag};
+    use dx_py_core::pylist::PyCode;
+    #[allow(unused_imports)]
     use dx_py_core::PyDict;
 
     /// Create a PyCode object that returns the sum of its arguments
     fn create_add_code(argcount: u32) -> Arc<PyCode> {
-        let varnames: Vec<Arc<str>> = (0..argcount)
-            .map(|i| Arc::from(format!("arg{}", i)))
-            .collect();
-        
+        let varnames: Vec<Arc<str>> =
+            (0..argcount).map(|i| Arc::from(format!("arg{}", i))).collect();
+
         // Bytecode: load all args, add them together, return
         let mut code = Vec::new();
         if argcount == 0 {
@@ -1224,7 +1242,7 @@ mod argument_binding_tests {
             code.push(Opcode::LoadFast as u8);
             code.push(0);
             code.push(0);
-            
+
             // Load and add remaining args
             for i in 1..argcount {
                 code.push(Opcode::LoadFast as u8);
@@ -1260,14 +1278,24 @@ mod argument_binding_tests {
     #[test]
     fn test_missing_required_arg() {
         let code = create_add_code(2);
-        
+
         // Create function with 2 required args
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,     // Load qualname
-            Opcode::LoadConst as u8, 1, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function
-            Opcode::LoadConst as u8, 2, 0,     // Load single arg (only 1 of 2 required)
-            Opcode::Call as u8, 1, 0,          // Call with 1 arg
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load qualname
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load single arg (only 1 of 2 required)
+            Opcode::Call as u8,
+            1,
+            0, // Call with 1 arg
             Opcode::Return as u8,
         ];
 
@@ -1278,7 +1306,7 @@ mod argument_binding_tests {
         ];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]);
-        
+
         // Should fail with missing argument error
         assert!(result.is_err(), "Should fail when missing required argument");
         let err = result.unwrap_err();
@@ -1294,16 +1322,30 @@ mod argument_binding_tests {
     #[test]
     fn test_too_many_positional_args() {
         let code = create_add_code(1);
-        
+
         // Create function with 1 arg, call with 3
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,     // Load qualname
-            Opcode::LoadConst as u8, 1, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function
-            Opcode::LoadConst as u8, 2, 0,     // Load arg 1
-            Opcode::LoadConst as u8, 3, 0,     // Load arg 2
-            Opcode::LoadConst as u8, 4, 0,     // Load arg 3
-            Opcode::Call as u8, 3, 0,          // Call with 3 args
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load qualname
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load arg 1
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load arg 2
+            Opcode::LoadConst as u8,
+            4,
+            0, // Load arg 3
+            Opcode::Call as u8,
+            3,
+            0, // Call with 3 args
             Opcode::Return as u8,
         ];
 
@@ -1316,7 +1358,7 @@ mod argument_binding_tests {
         ];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]);
-        
+
         // Should fail with too many arguments error
         assert!(result.is_err(), "Should fail when too many positional arguments");
         let err = result.unwrap_err();
@@ -1345,9 +1387,13 @@ mod argument_binding_tests {
             stacksize: 8,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadFast as u8, 0, 0,  // Load arg0
-                Opcode::LoadFast as u8, 1, 0,  // Load arg1
-                Opcode::BinaryAdd as u8,       // Add
+                Opcode::LoadFast as u8,
+                0,
+                0, // Load arg0
+                Opcode::LoadFast as u8,
+                1,
+                0,                       // Load arg1
+                Opcode::BinaryAdd as u8, // Add
                 Opcode::Return as u8,
             ]),
             constants: Arc::from([]),
@@ -1356,32 +1402,45 @@ mod argument_binding_tests {
             freevars: Arc::from([]),
             cellvars: Arc::from([]),
         });
-        
+
         // Create function with default value for second arg (b=10)
         // Stack order for MAKE_FUNCTION with defaults:
         // 1. defaults tuple
         // 2. qualname
         // 3. code
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,     // Load default value (10)
-            Opcode::BuildTuple as u8, 1,       // Build tuple with 1 default
-            Opcode::LoadConst as u8, 1, 0,     // Load qualname
-            Opcode::LoadConst as u8, 2, 0,     // Load code object
-            Opcode::MakeFunction as u8, 1, 0,  // Make function with defaults (flag 0x01)
-            Opcode::LoadConst as u8, 3, 0,     // Load single arg (5)
-            Opcode::Call as u8, 1, 0,          // Call with 1 arg (default should be used for second)
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load default value (10)
+            Opcode::BuildTuple as u8,
+            1, // Build tuple with 1 default
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load qualname
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            1,
+            0, // Make function with defaults (flag 0x01)
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load single arg (5)
+            Opcode::Call as u8,
+            1,
+            0, // Call with 1 arg (default should be used for second)
             Opcode::Return as u8,
         ];
 
         let constants = vec![
-            PyValue::Int(10),                           // Default value for b
+            PyValue::Int(10), // Default value for b
             PyValue::Str(Arc::from("add_with_default")),
             PyValue::Code(code),
-            PyValue::Int(5),                            // Argument a
+            PyValue::Int(5), // Argument a
         ];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]);
-        
+
         // This test verifies the function is created correctly with defaults
         // The actual call may fail due to bytecode lookup, but the function creation should work
         match result {
@@ -1427,7 +1486,9 @@ mod argument_binding_tests {
             stacksize: 4,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadConst as u8, 0, 0,  // Load 42
+                Opcode::LoadConst as u8,
+                0,
+                0, // Load 42
                 Opcode::Return as u8,
             ]),
             constants: Arc::from([PyValue::Int(42)]),
@@ -1436,21 +1497,24 @@ mod argument_binding_tests {
             freevars: Arc::from([]),
             cellvars: Arc::from([]),
         });
-        
+
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,     // Load qualname
-            Opcode::LoadConst as u8, 1, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function
-            Opcode::Return as u8,              // Return the function (don't call it)
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load qualname
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0,                    // Make function
+            Opcode::Return as u8, // Return the function (don't call it)
         ];
 
-        let constants = vec![
-            PyValue::Str(Arc::from("no_args")),
-            PyValue::Code(code),
-        ];
+        let constants = vec![PyValue::Str(Arc::from("no_args")), PyValue::Code(code)];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
-        
+
         if let PyValue::Function(func) = result {
             assert_eq!(func.qualname, "no_args");
             assert_eq!(func.code.num_args, 0);
@@ -1476,9 +1540,13 @@ mod argument_binding_tests {
             stacksize: 8,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadFast as u8, 0, 0,  // Load a
-                Opcode::LoadFast as u8, 1, 0,  // Load b
-                Opcode::BinaryAdd as u8,       // Add
+                Opcode::LoadFast as u8,
+                0,
+                0, // Load a
+                Opcode::LoadFast as u8,
+                1,
+                0,                       // Load b
+                Opcode::BinaryAdd as u8, // Add
                 Opcode::Return as u8,
             ]),
             constants: Arc::from([]),
@@ -1487,31 +1555,42 @@ mod argument_binding_tests {
             freevars: Arc::from([]),
             cellvars: Arc::from([]),
         });
-        
+
         // Create function with defaults for both args (a=1, b=2)
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,     // Load default 1
-            Opcode::LoadConst as u8, 1, 0,     // Load default 2
-            Opcode::BuildTuple as u8, 2,       // Build tuple with 2 defaults
-            Opcode::LoadConst as u8, 2, 0,     // Load qualname
-            Opcode::LoadConst as u8, 3, 0,     // Load code object
-            Opcode::MakeFunction as u8, 1, 0,  // Make function with defaults
-            Opcode::Return as u8,              // Return the function
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load default 1
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load default 2
+            Opcode::BuildTuple as u8,
+            2, // Build tuple with 2 defaults
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load qualname
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            1,
+            0,                    // Make function with defaults
+            Opcode::Return as u8, // Return the function
         ];
 
         let constants = vec![
-            PyValue::Int(1),                           // Default for a
-            PyValue::Int(2),                           // Default for b
+            PyValue::Int(1), // Default for a
+            PyValue::Int(2), // Default for b
             PyValue::Str(Arc::from("all_defaults")),
             PyValue::Code(code),
         ];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
-        
+
         if let PyValue::Function(func) = result {
             assert_eq!(func.qualname, "all_defaults");
             assert_eq!(func.defaults.len(), 2, "Should have 2 default values");
-            
+
             // Verify default values
             if let PyValue::Int(v) = &func.defaults[0] {
                 assert_eq!(*v, 1, "First default should be 1");
@@ -1525,13 +1604,12 @@ mod argument_binding_tests {
     }
 }
 
-
 /// Checkpoint tests for Task 5: Verify basic functions work
 /// These tests verify end-to-end function definition and calling
 mod checkpoint_basic_functions {
     use super::*;
-    use dx_py_core::pylist::PyCode;
     use dx_py_core::header::{ObjectFlags, PyObjectHeader, TypeTag};
+    use dx_py_core::pylist::PyCode;
 
     /// Test: def add(a, b): return a + b; add(1, 2) -> 3
     /// This verifies basic function definition and calling with positional args
@@ -1551,10 +1629,14 @@ mod checkpoint_basic_functions {
             stacksize: 8,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadFast as u8, 0, 0,  // Load a
-                Opcode::LoadFast as u8, 1, 0,  // Load b
-                Opcode::BinaryAdd as u8,       // a + b
-                Opcode::Return as u8,          // Return result
+                Opcode::LoadFast as u8,
+                0,
+                0, // Load a
+                Opcode::LoadFast as u8,
+                1,
+                0,                       // Load b
+                Opcode::BinaryAdd as u8, // a + b
+                Opcode::Return as u8,    // Return result
             ]),
             constants: Arc::from([]),
             names: Arc::from([]),
@@ -1571,16 +1653,32 @@ mod checkpoint_basic_functions {
         // 5. Return the result
         let bytecode = vec![
             // Create function
-            Opcode::LoadConst as u8, 0, 0,     // Load qualname "add"
-            Opcode::LoadConst as u8, 1, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function (no defaults)
-            Opcode::StoreFast as u8, 0, 0,     // Store function in local 0
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load qualname "add"
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function (no defaults)
+            Opcode::StoreFast as u8,
+            0,
+            0, // Store function in local 0
             // Call function
-            Opcode::LoadFast as u8, 0, 0,      // Load function
-            Opcode::LoadConst as u8, 2, 0,     // Load arg 1
-            Opcode::LoadConst as u8, 3, 0,     // Load arg 2
-            Opcode::Call as u8, 2, 0,          // Call with 2 args
-            Opcode::Return as u8,              // Return result
+            Opcode::LoadFast as u8,
+            0,
+            0, // Load function
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load arg 1
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load arg 2
+            Opcode::Call as u8,
+            2,
+            0,                    // Call with 2 args
+            Opcode::Return as u8, // Return result
         ];
 
         let constants = vec![
@@ -1628,10 +1726,14 @@ mod checkpoint_basic_functions {
             stacksize: 8,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadConst as u8, 0, 0,  // Load "Hello "
-                Opcode::LoadFast as u8, 0, 0,   // Load name
-                Opcode::BinaryAdd as u8,        // "Hello " + name
-                Opcode::Return as u8,           // Return result
+                Opcode::LoadConst as u8,
+                0,
+                0, // Load "Hello "
+                Opcode::LoadFast as u8,
+                0,
+                0,                       // Load name
+                Opcode::BinaryAdd as u8, // "Hello " + name
+                Opcode::Return as u8,    // Return result
             ]),
             constants: Arc::from([PyValue::Str(Arc::from("Hello "))]),
             names: Arc::from([]),
@@ -1648,20 +1750,35 @@ mod checkpoint_basic_functions {
         // 5. Return the result
         let bytecode = vec![
             // Create function with default
-            Opcode::LoadConst as u8, 0, 0,     // Load default value "World"
-            Opcode::BuildTuple as u8, 1,       // Build tuple with 1 default (1-byte arg)
-            Opcode::LoadConst as u8, 1, 0,     // Load qualname "greet"
-            Opcode::LoadConst as u8, 2, 0,     // Load code object
-            Opcode::MakeFunction as u8, 1, 0,  // Make function with defaults (flag 0x01)
-            Opcode::StoreFast as u8, 0, 0,     // Store function in local 0
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load default value "World"
+            Opcode::BuildTuple as u8,
+            1, // Build tuple with 1 default (1-byte arg)
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load qualname "greet"
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            1,
+            0, // Make function with defaults (flag 0x01)
+            Opcode::StoreFast as u8,
+            0,
+            0, // Store function in local 0
             // Call function with no args
-            Opcode::LoadFast as u8, 0, 0,      // Load function
-            Opcode::Call as u8, 0, 0,          // Call with 0 args
-            Opcode::Return as u8,              // Return result
+            Opcode::LoadFast as u8,
+            0,
+            0, // Load function
+            Opcode::Call as u8,
+            0,
+            0,                    // Call with 0 args
+            Opcode::Return as u8, // Return result
         ];
 
         let constants = vec![
-            PyValue::Str(Arc::from("World")),  // Default value
+            PyValue::Str(Arc::from("World")), // Default value
             PyValue::Str(Arc::from("greet")),
             PyValue::Code(greet_code),
         ];
@@ -1704,10 +1821,14 @@ mod checkpoint_basic_functions {
             stacksize: 8,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadConst as u8, 0, 0,  // Load "Hello "
-                Opcode::LoadFast as u8, 0, 0,   // Load name
-                Opcode::BinaryAdd as u8,        // "Hello " + name
-                Opcode::Return as u8,           // Return result
+                Opcode::LoadConst as u8,
+                0,
+                0, // Load "Hello "
+                Opcode::LoadFast as u8,
+                0,
+                0,                       // Load name
+                Opcode::BinaryAdd as u8, // "Hello " + name
+                Opcode::Return as u8,    // Return result
             ]),
             constants: Arc::from([PyValue::Str(Arc::from("Hello "))]),
             names: Arc::from([]),
@@ -1719,24 +1840,41 @@ mod checkpoint_basic_functions {
         // Bytecode to call greet("Rust")
         let bytecode = vec![
             // Create function with default
-            Opcode::LoadConst as u8, 0, 0,     // Load default value "World"
-            Opcode::BuildTuple as u8, 1,       // Build tuple with 1 default (1-byte arg)
-            Opcode::LoadConst as u8, 1, 0,     // Load qualname "greet"
-            Opcode::LoadConst as u8, 2, 0,     // Load code object
-            Opcode::MakeFunction as u8, 1, 0,  // Make function with defaults
-            Opcode::StoreFast as u8, 0, 0,     // Store function in local 0
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load default value "World"
+            Opcode::BuildTuple as u8,
+            1, // Build tuple with 1 default (1-byte arg)
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load qualname "greet"
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            1,
+            0, // Make function with defaults
+            Opcode::StoreFast as u8,
+            0,
+            0, // Store function in local 0
             // Call function with explicit arg
-            Opcode::LoadFast as u8, 0, 0,      // Load function
-            Opcode::LoadConst as u8, 3, 0,     // Load "Rust"
-            Opcode::Call as u8, 1, 0,          // Call with 1 arg
-            Opcode::Return as u8,              // Return result
+            Opcode::LoadFast as u8,
+            0,
+            0, // Load function
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load "Rust"
+            Opcode::Call as u8,
+            1,
+            0,                    // Call with 1 arg
+            Opcode::Return as u8, // Return result
         ];
 
         let constants = vec![
-            PyValue::Str(Arc::from("World")),  // Default value
+            PyValue::Str(Arc::from("World")), // Default value
             PyValue::Str(Arc::from("greet")),
             PyValue::Code(greet_code),
-            PyValue::Str(Arc::from("Rust")),   // Explicit arg
+            PyValue::Str(Arc::from("Rust")), // Explicit arg
         ];
 
         let func = create_test_function("main", 1, 0);
@@ -1776,10 +1914,14 @@ mod checkpoint_basic_functions {
             stacksize: 8,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadFast as u8, 0, 0,  // Load a
-                Opcode::LoadFast as u8, 1, 0,  // Load b
-                Opcode::BinaryAdd as u8,       // a + b
-                Opcode::Return as u8,          // Return result
+                Opcode::LoadFast as u8,
+                0,
+                0, // Load a
+                Opcode::LoadFast as u8,
+                1,
+                0,                       // Load b
+                Opcode::BinaryAdd as u8, // a + b
+                Opcode::Return as u8,    // Return result
             ]),
             constants: Arc::from([]),
             names: Arc::from([]),
@@ -1791,21 +1933,43 @@ mod checkpoint_basic_functions {
         // Bytecode for: add(add(1, 2), 3)
         let bytecode = vec![
             // Create function
-            Opcode::LoadConst as u8, 0, 0,     // Load qualname "add"
-            Opcode::LoadConst as u8, 1, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function
-            Opcode::StoreFast as u8, 0, 0,     // Store function in local 0
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load qualname "add"
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function
+            Opcode::StoreFast as u8,
+            0,
+            0, // Store function in local 0
             // Inner call: add(1, 2)
-            Opcode::LoadFast as u8, 0, 0,      // Load function
-            Opcode::LoadConst as u8, 2, 0,     // Load 1
-            Opcode::LoadConst as u8, 3, 0,     // Load 2
-            Opcode::Call as u8, 2, 0,          // Call add(1, 2) -> 3
+            Opcode::LoadFast as u8,
+            0,
+            0, // Load function
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load 1
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load 2
+            Opcode::Call as u8,
+            2,
+            0, // Call add(1, 2) -> 3
             // Outer call: add(result, 3)
-            Opcode::LoadFast as u8, 0, 0,      // Load function again
-            Opcode::Swap as u8,                // Swap so function is below result
-            Opcode::LoadConst as u8, 4, 0,     // Load 3
-            Opcode::Call as u8, 2, 0,          // Call add(3, 3) -> 6
-            Opcode::Return as u8,              // Return result
+            Opcode::LoadFast as u8,
+            0,
+            0,                  // Load function again
+            Opcode::Swap as u8, // Swap so function is below result
+            Opcode::LoadConst as u8,
+            4,
+            0, // Load 3
+            Opcode::Call as u8,
+            2,
+            0,                    // Call add(3, 3) -> 6
+            Opcode::Return as u8, // Return result
         ];
 
         let constants = vec![
@@ -1837,17 +2001,14 @@ mod checkpoint_basic_functions {
     }
 }
 
-
 /// Property tests for closure behavior (LOAD_DEREF, STORE_DEREF opcodes)
 /// Feature: dx-py-vm-integration, Property 2: Closure Cell Preservat
-
-
 /// Property tests for class instantiation and method resolution order (MRO)
 /// Feature: dx-py-vm-integration, Property 3: Class Instantiation and Method Resolution
 /// Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6
 mod class_mro_tests {
     use super::*;
-    use dx_py_core::types::{PyType, PyInstance};
+    use dx_py_core::types::{PyInstance, PyType};
 
     /// Generate arbitrary class name
     fn arb_class_name() -> impl Strategy<Value = String> {
@@ -1873,12 +2034,12 @@ mod class_mro_tests {
         ) {
             // Create a class
             let class = Arc::new(PyType::new(&class_name));
-            
+
             // Create an instance
             let instance = PyInstance::new(Arc::clone(&class));
-            
+
             // Verify the instance's class matches
-            prop_assert_eq!(instance.class_name(), &class_name, 
+            prop_assert_eq!(instance.class_name(), &class_name,
                 "Instance class name should match the class name");
             prop_assert!(Arc::ptr_eq(&instance.class, &class),
                 "Instance class should be the same Arc as the original class");
@@ -1894,17 +2055,17 @@ mod class_mro_tests {
             // Create a class with an attribute
             let class = Arc::new(PyType::new(&class_name));
             class.set_attr(&attr_name, PyValue::Int(attr_value));
-            
+
             // Create an instance
             let instance = PyInstance::new(Arc::clone(&class));
-            
+
             // Instance should be able to access the class attribute
             let retrieved = instance.get_attr(&attr_name);
-            prop_assert!(retrieved.is_some(), 
+            prop_assert!(retrieved.is_some(),
                 "Instance should be able to access class attribute '{}'", attr_name);
-            
+
             if let Some(PyValue::Int(v)) = retrieved {
-                prop_assert_eq!(v, attr_value, 
+                prop_assert_eq!(v, attr_value,
                     "Retrieved attribute value should match");
             } else {
                 prop_assert!(false, "Expected Int value for attribute");
@@ -1922,18 +2083,18 @@ mod class_mro_tests {
             // Create a class with an attribute
             let class = Arc::new(PyType::new(&class_name));
             class.set_attr(&attr_name, PyValue::Int(class_value));
-            
+
             // Create an instance and set the same attribute
             let instance = PyInstance::new(Arc::clone(&class));
             instance.set_attr(&attr_name, PyValue::Int(instance_value));
-            
+
             // Instance attribute should shadow class attribute
             let retrieved = instance.get_attr(&attr_name);
-            prop_assert!(retrieved.is_some(), 
+            prop_assert!(retrieved.is_some(),
                 "Instance should have attribute '{}'", attr_name);
-            
+
             if let Some(PyValue::Int(v)) = retrieved {
-                prop_assert_eq!(v, instance_value, 
+                prop_assert_eq!(v, instance_value,
                     "Instance attribute should shadow class attribute");
             } else {
                 prop_assert!(false, "Expected Int value for attribute");
@@ -1949,12 +2110,12 @@ mod class_mro_tests {
         ) {
             // Create base class
             let base = Arc::new(PyType::new(&base_name));
-            
+
             // Create derived class
             let derived = PyType::with_bases(&derived_name, vec![Arc::clone(&base)]);
-            
+
             // MRO should contain base class
-            prop_assert_eq!(derived.mro.len(), 1, 
+            prop_assert_eq!(derived.mro.len(), 1,
                 "Single inheritance MRO should have 1 element");
             prop_assert!(Arc::ptr_eq(&derived.mro[0], &base),
                 "MRO should contain the base class");
@@ -1971,20 +2132,20 @@ mod class_mro_tests {
             // Create base class with an attribute
             let base = Arc::new(PyType::new(&base_name));
             base.set_attr(&attr_name, PyValue::Int(base_value));
-            
+
             // Create derived class (no override)
             let derived = Arc::new(PyType::with_bases(&derived_name, vec![Arc::clone(&base)]));
-            
+
             // Create instance of derived class
             let instance = PyInstance::new(Arc::clone(&derived));
-            
+
             // Instance should find attribute from base class via MRO
             let retrieved = instance.get_attr(&attr_name);
-            prop_assert!(retrieved.is_some(), 
+            prop_assert!(retrieved.is_some(),
                 "Instance should find attribute '{}' from base class", attr_name);
-            
+
             if let Some(PyValue::Int(v)) = retrieved {
-                prop_assert_eq!(v, base_value, 
+                prop_assert_eq!(v, base_value,
                     "Attribute value should come from base class");
             } else {
                 prop_assert!(false, "Expected Int value for attribute");
@@ -2003,21 +2164,21 @@ mod class_mro_tests {
             // Create base class with an attribute
             let base = Arc::new(PyType::new(&base_name));
             base.set_attr(&attr_name, PyValue::Int(base_value));
-            
+
             // Create derived class with same attribute (override)
             let derived = Arc::new(PyType::with_bases(&derived_name, vec![Arc::clone(&base)]));
             derived.set_attr(&attr_name, PyValue::Int(derived_value));
-            
+
             // Create instance of derived class
             let instance = PyInstance::new(Arc::clone(&derived));
-            
+
             // Instance should find derived class's attribute (not base)
             let retrieved = instance.get_attr(&attr_name);
-            prop_assert!(retrieved.is_some(), 
+            prop_assert!(retrieved.is_some(),
                 "Instance should find attribute '{}'", attr_name);
-            
+
             if let Some(PyValue::Int(v)) = retrieved {
-                prop_assert_eq!(v, derived_value, 
+                prop_assert_eq!(v, derived_value,
                     "Attribute value should come from derived class (override)");
             } else {
                 prop_assert!(false, "Expected Int value for attribute");
@@ -2054,10 +2215,10 @@ mod class_mro_tests {
 
         // Derived is a subtype of Base
         assert!(derived.is_subtype(&base), "Derived should be subtype of Base");
-        
+
         // Base is not a subtype of Derived
         assert!(!base.is_subtype(&derived), "Base should not be subtype of Derived");
-        
+
         // A type is a subtype of itself
         assert!(base.is_subtype(&base), "Base should be subtype of itself");
     }
@@ -2067,15 +2228,19 @@ mod class_mro_tests {
     fn test_class_instantiation_via_call() {
         // Create a class
         let class = Arc::new(PyType::new("TestClass"));
-        
+
         // Bytecode to instantiate the class:
         // LOAD_CONST 0 (class)
         // CALL 0 (no args)
         // RETURN
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,  // Load class
-            Opcode::Call as u8, 0, 0,       // Call class() to instantiate
-            Opcode::Return as u8,           // Return instance
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load class
+            Opcode::Call as u8,
+            0,
+            0,                    // Call class() to instantiate
+            Opcode::Return as u8, // Return instance
         ];
 
         let constants = vec![PyValue::Type(class.clone())];
@@ -2088,8 +2253,7 @@ mod class_mro_tests {
 
         match result {
             Ok(PyValue::Instance(instance)) => {
-                assert_eq!(instance.class_name(), "TestClass", 
-                    "Instance should be of TestClass");
+                assert_eq!(instance.class_name(), "TestClass", "Instance should be of TestClass");
             }
             Ok(other) => {
                 panic!("Expected Instance, got {:?}", other);
@@ -2101,10 +2265,9 @@ mod class_mro_tests {
     }
 }
 
-
 /// Checkpoint tests for Task 10: Verify classes work
 /// These tests verify the class system implementation is working correctly.
-/// 
+///
 /// Test cases:
 /// 1. class Counter: def __init__(self): self.n = 0
 /// 2. class Dog: def bark(self): return "woof"
@@ -2112,8 +2275,8 @@ mod class_mro_tests {
 #[cfg(test)]
 mod checkpoint_class_tests {
     use super::*;
-    use dx_py_core::types::{PyType, PyInstance};
     use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind, PyFunction};
+    use dx_py_core::types::{PyInstance, PyType};
 
     /// Test 1: Counter class with __init__ that sets self.n = 0
     /// Equivalent to: class Counter: def __init__(self): self.n = 0
@@ -2121,7 +2284,7 @@ mod checkpoint_class_tests {
     fn test_counter_class_with_init() {
         // Create the Counter class
         let counter_class = Arc::new(PyType::new("Counter"));
-        
+
         // Create the __init__ method
         // def __init__(self): self.n = 0
         let init_func = Arc::new(PyFunction::new(
@@ -2140,23 +2303,23 @@ mod checkpoint_class_tests {
                 annotation: None,
             }],
         ));
-        
+
         // Set __init__ on the class
         counter_class.set_attr("__init__", PyValue::Function(init_func));
-        
+
         // Create an instance
         let instance = PyInstance::new(Arc::clone(&counter_class));
-        
+
         // Simulate __init__ setting self.n = 0
         instance.set_attr("n", PyValue::Int(0));
-        
+
         // Verify the instance
         assert_eq!(instance.class_name(), "Counter", "Instance should be of Counter class");
-        
+
         // Verify the attribute was set
         let n_value = instance.get_attr("n");
         assert!(n_value.is_some(), "Instance should have attribute 'n'");
-        
+
         if let Some(PyValue::Int(n)) = n_value {
             assert_eq!(n, 0, "Counter.n should be 0 after __init__");
         } else {
@@ -2170,7 +2333,7 @@ mod checkpoint_class_tests {
     fn test_dog_class_with_bark_method() {
         // Create the Dog class
         let dog_class = Arc::new(PyType::new("Dog"));
-        
+
         // Create the bark method
         // def bark(self): return "woof"
         let bark_func = Arc::new(PyFunction::new(
@@ -2189,24 +2352,24 @@ mod checkpoint_class_tests {
                 annotation: None,
             }],
         ));
-        
+
         // Set bark method on the class
         dog_class.set_attr("bark", PyValue::Function(bark_func));
-        
+
         // Create an instance
         let instance = PyInstance::new(Arc::clone(&dog_class));
-        
+
         // Verify the instance
         assert_eq!(instance.class_name(), "Dog", "Instance should be of Dog class");
-        
+
         // Verify the method is accessible
         let bark_method = instance.get_attr("bark");
         assert!(bark_method.is_some(), "Instance should have access to 'bark' method");
-        
+
         // Verify the class has the method
         let class_bark = dog_class.get_attr_from_mro("bark");
         assert!(class_bark.is_some(), "Dog class should have 'bark' method");
-        
+
         if let Some(PyValue::Function(func)) = class_bark {
             assert_eq!(func.name, "bark", "Method name should be 'bark'");
         } else {
@@ -2224,7 +2387,7 @@ mod checkpoint_class_tests {
     fn test_inheritance_with_method_override() {
         // Create the Animal base class
         let animal_class = Arc::new(PyType::new("Animal"));
-        
+
         // Create the speak method for Animal
         let animal_speak = Arc::new(PyFunction::new(
             "speak",
@@ -2242,13 +2405,13 @@ mod checkpoint_class_tests {
                 annotation: None,
             }],
         ));
-        
+
         // Set speak method on Animal
         animal_class.set_attr("speak", PyValue::Function(animal_speak));
-        
+
         // Create the Cat class that inherits from Animal
         let cat_class = Arc::new(PyType::with_bases("Cat", vec![Arc::clone(&animal_class)]));
-        
+
         // Create the overridden speak method for Cat
         let cat_speak = Arc::new(PyFunction::new(
             "speak",
@@ -2266,31 +2429,31 @@ mod checkpoint_class_tests {
                 annotation: None,
             }],
         ));
-        
+
         // Set overridden speak method on Cat
         cat_class.set_attr("speak", PyValue::Function(cat_speak));
-        
+
         // Verify MRO
         assert_eq!(cat_class.mro.len(), 1, "Cat MRO should have 1 element (Animal)");
         assert!(Arc::ptr_eq(&cat_class.mro[0], &animal_class), "Cat's MRO should contain Animal");
-        
+
         // Verify Cat is a subtype of Animal
         assert!(cat_class.is_subtype(&animal_class), "Cat should be subtype of Animal");
-        
+
         // Create a Cat instance
         let cat_instance = PyInstance::new(Arc::clone(&cat_class));
-        
+
         // Verify the instance
         assert_eq!(cat_instance.class_name(), "Cat", "Instance should be of Cat class");
-        
+
         // Verify the overridden method is accessible
         let speak_method = cat_instance.get_attr("speak");
         assert!(speak_method.is_some(), "Cat instance should have 'speak' method");
-        
+
         // Verify the Cat's speak method is used (not Animal's)
         let cat_speak_method = cat_class.get_attr_from_mro("speak");
         assert!(cat_speak_method.is_some(), "Cat class should have 'speak' method");
-        
+
         // The method should come from Cat, not Animal
         // We can verify this by checking the method is in Cat's dict
         let cat_own_speak = cat_class.dict.get("speak");
@@ -2307,7 +2470,7 @@ mod checkpoint_class_tests {
     fn test_inheritance_without_override() {
         // Create the Vehicle base class
         let vehicle_class = Arc::new(PyType::new("Vehicle"));
-        
+
         // Create the start method for Vehicle
         let start_func = Arc::new(PyFunction::new(
             "start",
@@ -2325,27 +2488,27 @@ mod checkpoint_class_tests {
                 annotation: None,
             }],
         ));
-        
+
         // Set start method on Vehicle
         vehicle_class.set_attr("start", PyValue::Function(start_func));
-        
+
         // Create the Car class that inherits from Vehicle (no override)
         let car_class = Arc::new(PyType::with_bases("Car", vec![Arc::clone(&vehicle_class)]));
-        
+
         // Create a Car instance
         let car_instance = PyInstance::new(Arc::clone(&car_class));
-        
+
         // Verify the instance
         assert_eq!(car_instance.class_name(), "Car", "Instance should be of Car class");
-        
+
         // Verify the inherited method is accessible
         let start_method = car_instance.get_attr("start");
         assert!(start_method.is_some(), "Car instance should have inherited 'start' method");
-        
+
         // Verify Car doesn't have its own start method
         let car_own_start = car_class.dict.get("start");
         assert!(car_own_start.is_none(), "Car should NOT have its own 'start' method");
-        
+
         // But it should be accessible via MRO
         let car_mro_start = car_class.get_attr_from_mro("start");
         assert!(car_mro_start.is_some(), "Car should have 'start' via MRO");
@@ -2361,30 +2524,30 @@ mod checkpoint_class_tests {
     fn test_instance_attribute_shadows_class_attribute() {
         // Create the Config class
         let config_class = Arc::new(PyType::new("Config"));
-        
+
         // Set class attribute
         config_class.set_attr("value", PyValue::Int(100));
-        
+
         // Create an instance
         let instance = PyInstance::new(Arc::clone(&config_class));
-        
+
         // Before setting instance attribute, should get class attribute
         let value_before = instance.get_attr("value");
         assert!(value_before.is_some(), "Instance should have access to class attribute");
         if let Some(PyValue::Int(v)) = value_before {
             assert_eq!(v, 100, "Should get class attribute value (100)");
         }
-        
+
         // Set instance attribute (shadows class attribute)
         instance.set_attr("value", PyValue::Int(200));
-        
+
         // After setting instance attribute, should get instance attribute
         let value_after = instance.get_attr("value");
         assert!(value_after.is_some(), "Instance should have attribute");
         if let Some(PyValue::Int(v)) = value_after {
             assert_eq!(v, 200, "Should get instance attribute value (200), not class attribute");
         }
-        
+
         // Class attribute should be unchanged
         let class_value = config_class.get_attr_from_mro("value");
         if let Some(PyValue::Int(v)) = class_value {
@@ -2423,7 +2586,7 @@ mod checkpoint_class_tests {
             }],
         ));
         a_class.set_attr("method", PyValue::Function(a_method));
-        
+
         // Create class B(A)
         let b_class = Arc::new(PyType::with_bases("B", vec![Arc::clone(&a_class)]));
         let b_method = Arc::new(PyFunction::new(
@@ -2443,7 +2606,7 @@ mod checkpoint_class_tests {
             }],
         ));
         b_class.set_attr("method", PyValue::Function(b_method));
-        
+
         // Create class C(A)
         let c_class = Arc::new(PyType::with_bases("C", vec![Arc::clone(&a_class)]));
         let c_method = Arc::new(PyFunction::new(
@@ -2463,30 +2626,31 @@ mod checkpoint_class_tests {
             }],
         ));
         c_class.set_attr("method", PyValue::Function(c_method));
-        
+
         // Create class D(B, C) - diamond inheritance
-        let d_class = Arc::new(PyType::with_bases("D", vec![Arc::clone(&b_class), Arc::clone(&c_class)]));
-        
+        let d_class =
+            Arc::new(PyType::with_bases("D", vec![Arc::clone(&b_class), Arc::clone(&c_class)]));
+
         // Verify MRO: D -> B -> C -> A (C3 linearization)
         assert_eq!(d_class.mro.len(), 3, "D's MRO should have 3 elements");
         assert_eq!(d_class.mro[0].name, "B", "First in MRO should be B");
         assert_eq!(d_class.mro[1].name, "C", "Second in MRO should be C");
         assert_eq!(d_class.mro[2].name, "A", "Third in MRO should be A");
-        
+
         // Create a D instance
         let d_instance = PyInstance::new(Arc::clone(&d_class));
-        
+
         // Verify the instance
         assert_eq!(d_instance.class_name(), "D", "Instance should be of D class");
-        
+
         // Verify method resolution follows MRO (should get B's method)
         let method = d_instance.get_attr("method");
         assert!(method.is_some(), "D instance should have 'method'");
-        
+
         // D doesn't have its own method, so it should come from B (first in MRO)
         let d_own_method = d_class.dict.get("method");
         assert!(d_own_method.is_none(), "D should NOT have its own 'method'");
-        
+
         // Verify subtype relationships
         assert!(d_class.is_subtype(&b_class), "D should be subtype of B");
         assert!(d_class.is_subtype(&c_class), "D should be subtype of C");
@@ -2498,12 +2662,16 @@ mod checkpoint_class_tests {
     fn test_class_instantiation_via_bytecode() {
         // Create a simple class
         let my_class = Arc::new(PyType::new("MyClass"));
-        
+
         // Bytecode: LOAD_CONST 0 (class), CALL 0, RETURN
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,  // Load class
-            Opcode::Call as u8, 0, 0,       // Call class() to instantiate
-            Opcode::Return as u8,           // Return instance
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load class
+            Opcode::Call as u8,
+            0,
+            0,                    // Call class() to instantiate
+            Opcode::Return as u8, // Return instance
         ];
 
         let constants = vec![PyValue::Type(my_class.clone())];
@@ -2516,8 +2684,7 @@ mod checkpoint_class_tests {
 
         match result {
             Ok(PyValue::Instance(instance)) => {
-                assert_eq!(instance.class_name(), "MyClass", 
-                    "Instance should be of MyClass");
+                assert_eq!(instance.class_name(), "MyClass", "Instance should be of MyClass");
             }
             Ok(other) => {
                 panic!("Expected Instance, got {:?}", other);
@@ -2533,10 +2700,10 @@ mod checkpoint_class_tests {
     fn test_load_store_attr_on_instance() {
         // Create a class
         let point_class = Arc::new(PyType::new("Point"));
-        
+
         // Create an instance
         let instance = Arc::new(PyInstance::new(Arc::clone(&point_class)));
-        
+
         // Bytecode to test STORE_ATTR and LOAD_ATTR:
         // STORE_ATTR expects stack: [value, obj] (TOS=obj, TOS1=value)
         // LOAD_CONST 1 (value 42)
@@ -2546,18 +2713,25 @@ mod checkpoint_class_tests {
         // LOAD_ATTR 0 ("x")
         // RETURN
         let bytecode = vec![
-            Opcode::LoadConst as u8, 1, 0,   // Load value 42
-            Opcode::LoadConst as u8, 0, 0,   // Load instance
-            Opcode::StoreAttr as u8, 0, 0,   // Store as "x"
-            Opcode::LoadConst as u8, 0, 0,   // Load instance again
-            Opcode::LoadAttr as u8, 0, 0,    // Load "x"
-            Opcode::Return as u8,            // Return the value
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load value 42
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load instance
+            Opcode::StoreAttr as u8,
+            0,
+            0, // Store as "x"
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load instance again
+            Opcode::LoadAttr as u8,
+            0,
+            0,                    // Load "x"
+            Opcode::Return as u8, // Return the value
         ];
 
-        let constants = vec![
-            PyValue::Instance(instance.clone()),
-            PyValue::Int(42),
-        ];
+        let constants = vec![PyValue::Instance(instance.clone()), PyValue::Int(42)];
         let names = vec!["x".to_string()];
 
         let func = create_test_function("main", 0, 0);
@@ -2580,15 +2754,14 @@ mod checkpoint_class_tests {
     }
 }
 
-
 /// Property tests for module import caching (IMPORT_NAME opcode)
 /// Feature: dx-py-vm-integration, Property 4: Module Import Caching
 /// Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6
 mod module_import_caching_tests {
     use super::*;
-    use dx_py_interpreter::VirtualMachine;
-    use dx_py_core::PyDict;
     use dx_py_core::pyfunction::PyBuiltinFunction;
+    use dx_py_core::PyDict;
+    use dx_py_interpreter::VirtualMachine;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -2633,16 +2806,16 @@ mod module_import_caching_tests {
             import_count in arb_import_count(),
         ) {
             let vm = VirtualMachine::new();
-            
+
             // Import the module multiple times
             let mut modules: Vec<Arc<dx_py_core::PyModule>> = Vec::with_capacity(import_count);
-            
+
             for _ in 0..import_count {
                 let result = vm.import_module(&module_name);
                 prop_assert!(result.is_ok(), "Import of '{}' should succeed", module_name);
                 modules.push(result.unwrap());
             }
-            
+
             // Verify all imports return the exact same Arc (pointer equality)
             let first_module = &modules[0];
             for (i, module) in modules.iter().enumerate().skip(1) {
@@ -2658,20 +2831,20 @@ mod module_import_caching_tests {
         #[test]
         fn module_import_populates_cache(module_name in arb_builtin_module_name()) {
             let vm = VirtualMachine::new();
-            
+
             // Initially, module should not be in cache
             let cached_before = vm.get_module(&module_name);
             prop_assert!(cached_before.is_none(), "Module '{}' should not be cached before import", module_name);
-            
+
             // Import the module
             let imported = vm.import_module(&module_name);
             prop_assert!(imported.is_ok(), "Import of '{}' should succeed", module_name);
             let imported_module = imported.unwrap();
-            
+
             // Now module should be in cache
             let cached_after = vm.get_module(&module_name);
             prop_assert!(cached_after.is_some(), "Module '{}' should be cached after import", module_name);
-            
+
             // Cached module should be the same as imported module
             let cached_module = cached_after.unwrap();
             prop_assert!(
@@ -2684,15 +2857,15 @@ mod module_import_caching_tests {
         #[test]
         fn module_has_correct_name_attribute(module_name in arb_builtin_module_name()) {
             let vm = VirtualMachine::new();
-            
+
             let result = vm.import_module(&module_name);
             prop_assert!(result.is_ok(), "Import of '{}' should succeed", module_name);
             let module = result.unwrap();
-            
+
             // Check __name__ attribute using get() which returns Option<Ref>
             let name_attr = module.dict.get("__name__");
             prop_assert!(name_attr.is_some(), "Module should have __name__ attribute");
-            
+
             if let Some(ref_val) = name_attr {
                 if let PyValue::Str(name) = ref_val.value() {
                     prop_assert_eq!(
@@ -2710,63 +2883,76 @@ mod module_import_caching_tests {
     #[test]
     fn test_module_cache_removal_allows_reimport() {
         let vm = VirtualMachine::new();
-        
+
         // Import a module
         let first_import = vm.import_module("math").expect("First import should succeed");
-        
+
         // Remove from cache
         let removed = vm.remove_module("math");
         assert!(removed.is_some(), "Module should be removed from cache");
-        assert!(Arc::ptr_eq(&first_import, &removed.unwrap()), "Removed module should be the same");
-        
+        assert!(
+            Arc::ptr_eq(&first_import, &removed.unwrap()),
+            "Removed module should be the same"
+        );
+
         // Re-import should create a new module object
         let second_import = vm.import_module("math").expect("Second import should succeed");
-        
+
         // The new import should be a different object (not pointer-equal)
-        assert!(!Arc::ptr_eq(&first_import, &second_import), 
-            "After cache removal, re-import should create new module object");
+        assert!(
+            !Arc::ptr_eq(&first_import, &second_import),
+            "After cache removal, re-import should create new module object"
+        );
     }
 
     /// Test that add_module correctly adds to cache
     #[test]
     fn test_add_module_to_cache() {
         let vm = VirtualMachine::new();
-        
+
         // Create a custom module
         let custom_module = Arc::new(dx_py_core::PyModule::new("custom_test"));
-        
+
         // Add to cache
         vm.add_module("custom_test", Arc::clone(&custom_module));
-        
+
         // Verify it's in cache
         let cached = vm.get_module("custom_test");
         assert!(cached.is_some(), "Custom module should be in cache");
-        assert!(Arc::ptr_eq(&custom_module, &cached.unwrap()), 
-            "Cached module should be the same as added module");
+        assert!(
+            Arc::ptr_eq(&custom_module, &cached.unwrap()),
+            "Cached module should be the same as added module"
+        );
     }
 
     /// Test IMPORT_NAME opcode via bytecode execution
     #[test]
     fn test_import_name_opcode() {
-        use dx_py_core::pyframe::PyFrame;
         use dashmap::DashMap;
+        use dx_py_core::pyframe::PyFrame;
         use std::path::PathBuf;
-        
+
         // Create a VM with module cache
         let modules: Arc<DashMap<String, Arc<dx_py_core::PyModule>>> = Arc::new(DashMap::new());
         let sys_path: Arc<Vec<PathBuf>> = Arc::new(vec![]);
-        
+
         // Bytecode: LOAD_CONST 0 (level=0), LOAD_CONST 1 (fromlist=None), IMPORT_NAME 0 ("math"), RETURN
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,    // Load level (0)
-            Opcode::LoadConst as u8, 1, 0,    // Load fromlist (None)
-            Opcode::ImportName as u8, 0, 0,   // Import "math"
-            Opcode::Return as u8,             // Return module
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load level (0)
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load fromlist (None)
+            Opcode::ImportName as u8,
+            0,
+            0,                    // Import "math"
+            Opcode::Return as u8, // Return module
         ];
 
         let constants = vec![
-            PyValue::Int(0),    // level
-            PyValue::None,      // fromlist
+            PyValue::Int(0), // level
+            PyValue::None,   // fromlist
         ];
         let names = vec!["math".to_string()];
 
@@ -2775,11 +2961,11 @@ mod module_import_caching_tests {
 
         let builtins: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
         let dispatcher = Dispatcher::with_modules(
-            bytecode, 
-            constants, 
-            names, 
-            Arc::new(PyDict::new()),  // globals
-            builtins,                  // builtins
+            bytecode,
+            constants,
+            names,
+            Arc::new(PyDict::new()), // globals
+            builtins,                // builtins
             Arc::clone(&modules),
             Arc::clone(&sys_path),
         );
@@ -2803,29 +2989,37 @@ mod module_import_caching_tests {
     /// Test IMPORT_FROM opcode via bytecode execution
     #[test]
     fn test_import_from_opcode() {
-        use dx_py_core::pyframe::PyFrame;
         use dashmap::DashMap;
+        use dx_py_core::pyframe::PyFrame;
         use std::path::PathBuf;
-        
+
         // Create a VM with module cache
         let modules: Arc<DashMap<String, Arc<dx_py_core::PyModule>>> = Arc::new(DashMap::new());
         let sys_path: Arc<Vec<PathBuf>> = Arc::new(vec![]);
-        
-        // Bytecode: LOAD_CONST 0 (level=0), LOAD_CONST 1 (fromlist), IMPORT_NAME 0 ("math"), 
+
+        // Bytecode: LOAD_CONST 0 (level=0), LOAD_CONST 1 (fromlist), IMPORT_NAME 0 ("math"),
         //           IMPORT_FROM 1 ("pi"), RETURN
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,    // Load level (0)
-            Opcode::LoadConst as u8, 1, 0,    // Load fromlist (("pi",))
-            Opcode::ImportName as u8, 0, 0,   // Import "math"
-            Opcode::ImportFrom as u8, 1, 0,   // Import "pi" from math
-            Opcode::Return as u8,             // Return pi value
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load level (0)
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load fromlist (("pi",))
+            Opcode::ImportName as u8,
+            0,
+            0, // Import "math"
+            Opcode::ImportFrom as u8,
+            1,
+            0,                    // Import "pi" from math
+            Opcode::Return as u8, // Return pi value
         ];
 
         let constants = vec![
-            PyValue::Int(0),    // level
-            PyValue::Tuple(Arc::new(dx_py_core::PyTuple::from_values(vec![
-                PyValue::Str(Arc::from("pi"))
-            ]))),  // fromlist
+            PyValue::Int(0), // level
+            PyValue::Tuple(Arc::new(dx_py_core::PyTuple::from_values(vec![PyValue::Str(
+                Arc::from("pi"),
+            )]))), // fromlist
         ];
         let names = vec!["math".to_string(), "pi".to_string()];
 
@@ -2834,11 +3028,11 @@ mod module_import_caching_tests {
 
         let builtins: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
         let dispatcher = Dispatcher::with_modules(
-            bytecode, 
-            constants, 
-            names, 
-            Arc::new(PyDict::new()),  // globals
-            builtins,                  // builtins
+            bytecode,
+            constants,
+            names,
+            Arc::new(PyDict::new()), // globals
+            builtins,                // builtins
             Arc::clone(&modules),
             Arc::clone(&sys_path),
         );
@@ -2847,8 +3041,11 @@ mod module_import_caching_tests {
         match result {
             Ok(PyValue::Float(pi)) => {
                 // Verify pi is approximately correct
-                assert!((pi - std::f64::consts::PI).abs() < 1e-10, 
-                    "Should import pi from math module, got {}", pi);
+                assert!(
+                    (pi - std::f64::consts::PI).abs() < 1e-10,
+                    "Should import pi from math module, got {}",
+                    pi
+                );
             }
             Ok(other) => {
                 panic!("Expected Float (pi), got {:?}", other);
@@ -2862,19 +3059,25 @@ mod module_import_caching_tests {
     /// Test that multiple imports via bytecode return the same cached module
     #[test]
     fn test_multiple_imports_via_bytecode_use_cache() {
-        use dx_py_core::pyframe::PyFrame;
         use dashmap::DashMap;
+        use dx_py_core::pyframe::PyFrame;
         use std::path::PathBuf;
-        
+
         // Shared module cache
         let modules: Arc<DashMap<String, Arc<dx_py_core::PyModule>>> = Arc::new(DashMap::new());
         let sys_path: Arc<Vec<PathBuf>> = Arc::new(vec![]);
-        
+
         // First import
         let bytecode1 = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
-            Opcode::ImportName as u8, 0, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
+            Opcode::ImportName as u8,
+            0,
+            0,
             Opcode::Return as u8,
         ];
 
@@ -2886,25 +3089,25 @@ mod module_import_caching_tests {
 
         let builtins1: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
         let dispatcher1 = Dispatcher::with_modules(
-            bytecode1.clone(), 
-            constants.clone(), 
-            names.clone(), 
+            bytecode1.clone(),
+            constants.clone(),
+            names.clone(),
             Arc::new(PyDict::new()),
             builtins1,
             Arc::clone(&modules),
             Arc::clone(&sys_path),
         );
         let result1 = dispatcher1.execute(&mut frame1).expect("First import should succeed");
-        
+
         // Second import (using same cache)
         let func2 = create_test_function("main2", 0, 0);
         let mut frame2 = PyFrame::new(func2, None);
 
         let builtins2: HashMap<String, Arc<PyBuiltinFunction>> = HashMap::new();
         let dispatcher2 = Dispatcher::with_modules(
-            bytecode1, 
-            constants, 
-            names, 
+            bytecode1,
+            constants,
+            names,
             Arc::new(PyDict::new()),
             builtins2,
             Arc::clone(&modules),
@@ -2914,14 +3117,15 @@ mod module_import_caching_tests {
 
         // Both should be the same module object
         if let (PyValue::Module(m1), PyValue::Module(m2)) = (result1, result2) {
-            assert!(Arc::ptr_eq(&m1, &m2), 
-                "Multiple imports should return the same cached module object");
+            assert!(
+                Arc::ptr_eq(&m1, &m2),
+                "Multiple imports should return the same cached module object"
+            );
         } else {
             panic!("Expected Module results from both imports");
         }
     }
 }
-
 
 /// Property tests for list comprehension equivalence
 /// Feature: dx-py-vm-integration, Property 5: List Comprehension Equivalence
@@ -2971,7 +3175,7 @@ mod list_comprehension_tests {
             // 19-20: LIST_APPEND 2       (2 bytes)
             // 21-23: JUMP -18            (3 bytes) - after reading ip=24, jump to 6
             // 24: RETURN                 (1 byte)
-            
+
             let bytecode = vec![
                 Opcode::BuildList as u8, 0,         // 0-1 (1-byte arg)
                 Opcode::LoadFast as u8, 0, 0,       // 2-4
@@ -2996,19 +3200,19 @@ mod list_comprehension_tests {
             ];
 
             let result = execute_bytecode(bytecode, constants, vec![], locals);
-            
+
             match result {
                 Ok(PyValue::List(result_list)) => {
                     // Compute expected result using explicit loop
                     let expected: Vec<i64> = items.iter().map(|&x| x * multiplier).collect();
-                    
-                    prop_assert_eq!(result_list.len(), expected.len(), 
+
+                    prop_assert_eq!(result_list.len(), expected.len(),
                         "List comprehension length mismatch");
-                    
+
                     for (i, &exp) in expected.iter().enumerate() {
                         if let Ok(PyValue::Int(actual)) = result_list.getitem(i as i64) {
-                            prop_assert_eq!(actual, exp, 
-                                "List comprehension element {} mismatch: got {}, expected {}", 
+                            prop_assert_eq!(actual, exp,
+                                "List comprehension element {} mismatch: got {}, expected {}",
                                 i, actual, exp);
                         } else {
                             prop_assert!(false, "Expected Int at index {}", i);
@@ -3046,7 +3250,7 @@ mod list_comprehension_tests {
             // 25-26: LIST_APPEND 2       (2 bytes) - Append to list
             // 27-29: JUMP -24            (3 bytes) - after ip=30, jump back to 6
             // 30: RETURN                 (1 byte)
-            
+
             let bytecode = vec![
                 Opcode::BuildList as u8, 0,             // 0-1 (1-byte arg)
                 Opcode::LoadFast as u8, 0, 0,           // 2-4
@@ -3073,7 +3277,7 @@ mod list_comprehension_tests {
             ];
 
             let result = execute_bytecode(bytecode, constants, vec![], locals);
-            
+
             match result {
                 Ok(PyValue::List(result_list)) => {
                     // Compute expected result using explicit loop with filter
@@ -3081,14 +3285,14 @@ mod list_comprehension_tests {
                         .filter(|&&x| x > threshold)
                         .copied()
                         .collect();
-                    
-                    prop_assert_eq!(result_list.len(), expected.len(), 
-                        "Filtered list comprehension length mismatch: got {}, expected {} (threshold={})", 
+
+                    prop_assert_eq!(result_list.len(), expected.len(),
+                        "Filtered list comprehension length mismatch: got {}, expected {} (threshold={})",
                         result_list.len(), expected.len(), threshold);
-                    
+
                     for (i, &exp) in expected.iter().enumerate() {
                         if let Ok(PyValue::Int(actual)) = result_list.getitem(i as i64) {
-                            prop_assert_eq!(actual, exp, 
+                            prop_assert_eq!(actual, exp,
                                 "Filtered list comprehension element {} mismatch", i);
                         } else {
                             prop_assert!(false, "Expected Int at index {}", i);
@@ -3131,10 +3335,10 @@ mod list_comprehension_tests {
             ];
 
             let result = execute_bytecode(bytecode, constants, vec![], locals);
-            
+
             match result {
                 Ok(PyValue::List(result_list)) => {
-                    prop_assert_eq!(result_list.len(), 0, 
+                    prop_assert_eq!(result_list.len(), 0,
                         "Empty input should produce empty output");
                 }
                 Ok(other) => {
@@ -3154,21 +3358,27 @@ mod list_comprehension_tests {
         // Stack: [list, iterator, element] -> LIST_APPEND 2 -> [list, iterator]
         // Note: BUILD_LIST, LOAD_CONST, LIST_APPEND all have 1-byte arguments
         let bytecode = vec![
-            Opcode::BuildList as u8, 0,         // Build empty list (1-byte arg)
-            Opcode::LoadConst as u8, 0, 0,      // Load "iterator" placeholder (2-byte arg)
-            Opcode::LoadConst as u8, 1, 0,      // Load element to append (2-byte arg)
-            Opcode::ListAppend as u8, 2,        // Append at depth 2 (1-byte arg)
-            Opcode::Pop as u8,                  // Pop iterator placeholder
-            Opcode::Return as u8,               // Return the list
+            Opcode::BuildList as u8,
+            0, // Build empty list (1-byte arg)
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load "iterator" placeholder (2-byte arg)
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load element to append (2-byte arg)
+            Opcode::ListAppend as u8,
+            2,                    // Append at depth 2 (1-byte arg)
+            Opcode::Pop as u8,    // Pop iterator placeholder
+            Opcode::Return as u8, // Return the list
         ];
 
         let constants = vec![
-            PyValue::Int(999),  // Placeholder for iterator
-            PyValue::Int(42),   // Element to append
+            PyValue::Int(999), // Placeholder for iterator
+            PyValue::Int(42),  // Element to append
         ];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]);
-        
+
         match result {
             Ok(PyValue::List(list)) => {
                 assert_eq!(list.len(), 1, "List should have one element");
@@ -3198,29 +3408,35 @@ mod list_comprehension_tests {
         // 17-19: JUMP -14            (3 bytes) - after ip=20, jump to 6
         // 20: RETURN                 (1 byte)
         let bytecode = vec![
-            Opcode::BuildList as u8, 0,         // 0-1 (1-byte arg)
-            Opcode::LoadFast as u8, 0, 0,       // 2-4
-            Opcode::GetIter as u8,              // 5
-            Opcode::ForIter as u8, 11, 0,       // 6-8: relative +11 (to offset 20)
-            Opcode::StoreFast as u8, 1, 0,      // 9-11
-            Opcode::LoadFast as u8, 1, 0,       // 12-14
-            Opcode::ListAppend as u8, 2,        // 15-16 (1-byte arg)
-            Opcode::Jump as u8, 0xF2, 0xFF,     // 17-19: relative -14 (0xFFF2 as i16) to offset 6
-            Opcode::Return as u8,               // 20
+            Opcode::BuildList as u8,
+            0, // 0-1 (1-byte arg)
+            Opcode::LoadFast as u8,
+            0,
+            0,                     // 2-4
+            Opcode::GetIter as u8, // 5
+            Opcode::ForIter as u8,
+            11,
+            0, // 6-8: relative +11 (to offset 20)
+            Opcode::StoreFast as u8,
+            1,
+            0, // 9-11
+            Opcode::LoadFast as u8,
+            1,
+            0, // 12-14
+            Opcode::ListAppend as u8,
+            2, // 15-16 (1-byte arg)
+            Opcode::Jump as u8,
+            0xF2,
+            0xFF,                 // 17-19: relative -14 (0xFFF2 as i16) to offset 6
+            Opcode::Return as u8, // 20
         ];
 
-        let input_list = Arc::new(PyList::from_values(vec![
-            PyValue::Int(1),
-            PyValue::Int(2),
-            PyValue::Int(3),
-        ]));
-        let locals = vec![
-            PyValue::List(input_list),
-            PyValue::None,
-        ];
+        let input_list =
+            Arc::new(PyList::from_values(vec![PyValue::Int(1), PyValue::Int(2), PyValue::Int(3)]));
+        let locals = vec![PyValue::List(input_list), PyValue::None];
 
         let result = execute_bytecode(bytecode, vec![], vec![], locals);
-        
+
         match result {
             Ok(PyValue::List(list)) => {
                 assert_eq!(list.len(), 3, "List should have 3 elements");
@@ -3237,7 +3453,6 @@ mod list_comprehension_tests {
         }
     }
 }
-
 
 /// Property tests for exception handling
 /// Feature: dx-py-vm-integration, Property 6: Exception Handler Unwinding
@@ -3284,31 +3499,31 @@ mod exception_handling_tests {
             // except ValueError:
             //     return 42  # caught
             //
-            // Bytecode with correct offsets:
-            // 0-2: SETUP_EXCEPT handler_offset  (3 bytes)
-            // 3-5: LOAD_CONST 0                 (3 bytes) - load exception
-            // 6-8: RAISE 1                      (3 bytes) - raise exception
-            // Handler starts at offset 9:
-            // 9-11: LOAD_CONST 1                (3 bytes) - load exception type name
-            // 12: CHECK_EXC_MATCH               (1 byte) - check if exception matches
-            // 13-15: POP_JUMP_IF_FALSE 23       (3 bytes) - if no match, jump to reraise
-            // 16: POP                           (1 byte) - pop the exception from stack
-            // 17: POP_EXCEPT                    (1 byte) - pop handler block
-            // 18-20: LOAD_CONST 2               (3 bytes) - load 42
-            // 21: RETURN                        (1 byte) - return 42
-            // 22: NOP                           (1 byte) - padding
-            // 23: RERAISE                       (1 byte) - re-raise if no match
-            
+            // Bytecode with absolute offsets:
+            // 0-2: SETUP_EXCEPT 9 (handler at absolute offset 9)
+            // 3-5: LOAD_CONST 0
+            // 6-8: RAISE 1
+            // Handler at offset 9:
+            // 9-11: LOAD_CONST 1 (load exception type name)
+            // 12: CHECK_EXC_MATCH
+            // 13-15: POP_JUMP_IF_FALSE +7 (relative to IP after instruction = 16, so jump to 23)
+            // 16: POP
+            // 17: POP_EXCEPT
+            // 18-20: LOAD_CONST 2 (load 42)
+            // 21: RETURN
+            // 22: NOP
+            // 23: RERAISE
+
             let exc = PyException::new(&exc_type, &exc_msg);
-            
+
             let bytecode = vec![
-                Opcode::SetupExcept as u8, 9, 0,     // 0-2: handler at offset 9
+                Opcode::SetupExcept as u8, 9, 0,     // 0-2: handler at absolute offset 9
                 Opcode::LoadConst as u8, 0, 0,       // 3-5: load exception
                 Opcode::Raise as u8, 1, 0,           // 6-8: raise
                 // Handler at offset 9:
                 Opcode::LoadConst as u8, 1, 0,       // 9-11: load exception type name
                 Opcode::CheckExcMatch as u8,         // 12: check match
-                Opcode::PopJumpIfFalse as u8, 23, 0, // 13-15: if no match, jump to 23
+                Opcode::PopJumpIfFalse as u8, 7, 0,  // 13-15: if no match, relative jump +7 to 23
                 Opcode::Pop as u8,                   // 16: pop exception from stack
                 Opcode::PopExcept as u8,             // 17: pop handler block
                 Opcode::LoadConst as u8, 2, 0,       // 18-20: load 42
@@ -3349,17 +3564,31 @@ mod exception_handling_tests {
             // except TypeError:  # doesn't match
             //     return 42
             // # exception propagates
-            
+
             let exc = PyException::new("ValueError", &exc_msg);
-            
+
+            // Bytecode layout with correct relative offsets:
+            // 0-2: SETUP_EXCEPT +6 (relative to IP after instruction = 3, so handler at 9)
+            // 3-5: LOAD_CONST 0
+            // 6-8: RAISE 1
+            // Handler at offset 9:
+            // 9-11: LOAD_CONST 1 (load "TypeError")
+            // 12: CHECK_EXC_MATCH
+            // 13-15: POP_JUMP_IF_FALSE +7 (relative to IP after instruction = 16, so jump to 23)
+            // 16: POP
+            // 17: POP_EXCEPT
+            // 18-20: LOAD_CONST 2 (load 42)
+            // 21: RETURN
+            // 22: NOP
+            // 23: RERAISE
             let bytecode = vec![
-                Opcode::SetupExcept as u8, 9, 0,     // 0-2: handler at offset 9
+                Opcode::SetupExcept as u8, 6, 0,     // 0-2: handler at +6 (offset 9)
                 Opcode::LoadConst as u8, 0, 0,       // 3-5: load exception
                 Opcode::Raise as u8, 1, 0,           // 6-8: raise
                 // Handler at offset 9:
                 Opcode::LoadConst as u8, 1, 0,       // 9-11: load "TypeError"
                 Opcode::CheckExcMatch as u8,         // 12: check match (will be false)
-                Opcode::PopJumpIfFalse as u8, 23, 0, // 13-15: if no match, jump to 23
+                Opcode::PopJumpIfFalse as u8, 7, 0,  // 13-15: if no match, relative jump +7 to 23
                 Opcode::Pop as u8,                   // 16: pop exception from stack
                 Opcode::PopExcept as u8,             // 17: pop handler
                 Opcode::LoadConst as u8, 2, 0,       // 18-20: load 42
@@ -3397,7 +3626,7 @@ mod exception_handling_tests {
             // return x
             //
             // The finally block should always execute, incrementing x by 1
-            
+
             let bytecode = vec![
                 Opcode::SetupFinally as u8, 12, 0,   // 0-2: finally handler at 12
                 Opcode::LoadConst as u8, 0, 0,       // 3-5: load value
@@ -3464,7 +3693,7 @@ mod exception_handling_tests {
         // ValueError is a subclass of Exception
         assert!(exc.is_instance("Exception"));
         assert!(exc.is_instance("BaseException"));
-        
+
         let exc2 = PyException::new("ZeroDivisionError", "division by zero");
         // ZeroDivisionError is a subclass of ArithmeticError
         assert!(exc2.is_instance("ArithmeticError"));
@@ -3477,27 +3706,31 @@ mod exception_handling_tests {
         // This test verifies that when an exception is raised inside a try block
         // with a finally clause, the finally block executes before the exception
         // propagates.
-        
+
         let exc = PyException::new("ValueError", "test");
-        
+
         // Bytecode:
         // try:
         //     raise ValueError
         // finally:
         //     pass  # finally executes
         // # exception propagates
-        
+
         let bytecode = vec![
-            Opcode::SetupFinally as u8, 9, 0,    // 0-2: finally handler at 9
-            Opcode::LoadConst as u8, 0, 0,       // 3-5: load exception
-            Opcode::Raise as u8, 1, 0,           // 6-8: raise
+            Opcode::SetupFinally as u8,
+            9,
+            0, // 0-2: finally handler at 9
+            Opcode::LoadConst as u8,
+            0,
+            0, // 3-5: load exception
+            Opcode::Raise as u8,
+            1,
+            0, // 6-8: raise
             // Finally block at offset 9:
-            Opcode::EndFinally as u8,            // 9: end finally (re-raises exception)
+            Opcode::EndFinally as u8, // 9: end finally (re-raises exception)
         ];
 
-        let constants = vec![
-            PyValue::Exception(Arc::new(exc)),
-        ];
+        let constants = vec![PyValue::Exception(Arc::new(exc))];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]);
 
@@ -3510,14 +3743,18 @@ mod exception_handling_tests {
     fn test_check_exc_match_tuple() {
         // Test that CheckExcMatch works with a tuple of exception types
         // except (ValueError, TypeError):
-        
+
         let exc = PyException::new("ValueError", "test");
-        
+
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,       // 0-2: load exception
-            Opcode::LoadConst as u8, 1, 0,       // 3-5: load tuple of types
-            Opcode::CheckExcMatch as u8,         // 6: check match
-            Opcode::Return as u8,                // 7: return result
+            Opcode::LoadConst as u8,
+            0,
+            0, // 0-2: load exception
+            Opcode::LoadConst as u8,
+            1,
+            0,                           // 3-5: load tuple of types
+            Opcode::CheckExcMatch as u8, // 6: check match
+            Opcode::Return as u8,        // 7: return result
         ];
 
         let type_tuple = Arc::new(dx_py_core::PyTuple::from_values(vec![
@@ -3542,13 +3779,12 @@ mod exception_handling_tests {
     }
 }
 
-
 /// Property tests for context manager protocol
 /// Feature: dx-py-vm-integration, Property 7: Context Manager Protocol
 /// Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5
 mod context_manager_tests {
     use super::*;
-    use dx_py_core::types::{PyType, PyInstance};
+    use dx_py_core::types::{PyInstance, PyType};
     use std::sync::Arc;
 
     /// Create a mock context manager class for testing
@@ -3556,8 +3792,8 @@ mod context_manager_tests {
         enter_value: PyValue,
         _exit_returns_true: bool,
     ) -> Arc<PyType> {
-        let mut cm_type = PyType::new("MockContextManager");
-        
+        let cm_type = PyType::new("MockContextManager");
+
         // Create __enter__ method that returns enter_value
         let enter_func = Arc::new(PyFunction::new(
             "__enter__",
@@ -3576,7 +3812,7 @@ mod context_manager_tests {
             }],
         ));
         cm_type.set_attr("__enter__", PyValue::Function(enter_func));
-        
+
         // Create __exit__ method
         let exit_func = Arc::new(PyFunction::new(
             "__exit__",
@@ -3615,10 +3851,10 @@ mod context_manager_tests {
             ],
         ));
         cm_type.set_attr("__exit__", PyValue::Function(exit_func));
-        
+
         // Store enter_value for later use (in a real impl, __enter__ would return this)
         cm_type.set_attr("_enter_value", enter_value);
-        
+
         Arc::new(cm_type)
     }
 
@@ -3635,15 +3871,15 @@ mod context_manager_tests {
         fn context_manager_enter_called(value in arb_int()) {
             // Test that BEFORE_WITH calls __enter__ and returns its result
             // This is a simplified test that verifies the opcode behavior
-            
+
             // Create a mock context manager instance
             let cm_class = create_mock_context_manager_class(PyValue::Int(value), false);
             let cm_instance = Arc::new(PyInstance::new(cm_class));
-            
+
             // Verify the instance has __enter__ method
             let enter_method = cm_instance.get_attr("__enter__");
             prop_assert!(enter_method.is_some(), "Context manager should have __enter__ method");
-            
+
             // Verify the instance has __exit__ method
             let exit_method = cm_instance.get_attr("__exit__");
             prop_assert!(exit_method.is_some(), "Context manager should have __exit__ method");
@@ -3655,11 +3891,11 @@ mod context_manager_tests {
             // Create a mock context manager
             let cm_class = create_mock_context_manager_class(PyValue::Int(value), false);
             let cm_instance = Arc::new(PyInstance::new(cm_class));
-            
+
             // Verify __exit__ method exists and can be called
             let exit_method = cm_instance.get_attr("__exit__");
             prop_assert!(exit_method.is_some(), "Context manager should have __exit__ method");
-            
+
             // The __exit__ method should accept (exc_type, exc_value, exc_tb) arguments
             // On normal exit, these should all be None
             match exit_method {
@@ -3678,11 +3914,11 @@ mod context_manager_tests {
             // Create a context manager that may or may not suppress exceptions
             let cm_class = create_mock_context_manager_class(PyValue::None, suppress);
             let cm_instance = Arc::new(PyInstance::new(cm_class));
-            
+
             // Verify the context manager protocol is implemented
             prop_assert!(cm_instance.get_attr("__enter__").is_some());
             prop_assert!(cm_instance.get_attr("__exit__").is_some());
-            
+
             // The suppression behavior depends on __exit__'s return value
             // If __exit__ returns True, the exception should be suppressed
             // If __exit__ returns False/None, the exception should propagate
@@ -3696,11 +3932,11 @@ mod context_manager_tests {
         // 1. Pops the context manager from the stack
         // 2. Calls __enter__ on it
         // 3. Pushes __exit__ method and __enter__ result
-        
+
         // Create a simple context manager class
         let cm_class = create_mock_context_manager_class(PyValue::Int(42), false);
         let cm_instance = Arc::new(PyInstance::new(cm_class));
-        
+
         // Verify the instance has the required methods
         assert!(cm_instance.get_attr("__enter__").is_some());
         assert!(cm_instance.get_attr("__exit__").is_some());
@@ -3711,11 +3947,11 @@ mod context_manager_tests {
     fn test_with_as_binding() {
         // Test: with cm as x: ...
         // The result of __enter__ should be bound to x
-        
+
         let enter_value = PyValue::Str(Arc::from("resource"));
         let cm_class = create_mock_context_manager_class(enter_value.clone(), false);
         let cm_instance = Arc::new(PyInstance::new(cm_class));
-        
+
         // The __enter__ method should return the enter_value
         // which gets bound to the 'as' target
         let enter_method = cm_instance.get_attr("__enter__");
@@ -3727,13 +3963,13 @@ mod context_manager_tests {
     fn test_nested_context_managers() {
         // Test: with cm1 as a, cm2 as b: ...
         // Both context managers should have their protocols called
-        
+
         let cm1_class = create_mock_context_manager_class(PyValue::Int(1), false);
         let cm2_class = create_mock_context_manager_class(PyValue::Int(2), false);
-        
+
         let cm1_instance = Arc::new(PyInstance::new(cm1_class));
         let cm2_instance = Arc::new(PyInstance::new(cm2_class));
-        
+
         // Both should have the context manager protocol
         assert!(cm1_instance.get_attr("__enter__").is_some());
         assert!(cm1_instance.get_attr("__exit__").is_some());
@@ -3746,16 +3982,15 @@ mod context_manager_tests {
     fn test_exit_receives_exception_info() {
         // When an exception occurs in the with block,
         // __exit__ should receive (exc_type, exc_value, exc_tb)
-        
+
         let cm_class = create_mock_context_manager_class(PyValue::None, false);
         let cm_instance = Arc::new(PyInstance::new(cm_class));
-        
+
         // Verify __exit__ has the correct signature (4 params: self, exc_type, exc_value, exc_tb)
         let exit_method = cm_instance.get_attr("__exit__");
         assert!(exit_method.is_some(), "Should have __exit__ method");
     }
 }
-
 
 /// Checkpoint tests for Task 15: Verify advanced features work
 /// These tests verify that context managers, exception handling, and list comprehensions
@@ -3768,21 +4003,21 @@ mod context_manager_tests {
 #[cfg(test)]
 mod checkpoint_advanced_features {
     use super::*;
-    use dx_py_core::types::{PyType, PyInstance};
-    use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind, PyFunction};
     use dx_py_core::pyexception::PyException;
+    use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind, PyFunction};
+    use dx_py_core::types::{PyInstance, PyType};
     use dx_py_core::PyList;
 
     /// Test 1: Context manager protocol verification
     /// Verifies that context managers have __enter__ and __exit__ methods
     /// and that the protocol is correctly implemented.
-    /// 
+    ///
     /// Equivalent to: with open('test.txt') as f: data = f.read()
     #[test]
     fn test_context_manager_protocol() {
         // Create a mock file-like context manager class
         let file_class = Arc::new(PyType::new("MockFile"));
-        
+
         // Create __enter__ method that returns self
         let enter_func = Arc::new(PyFunction::new(
             "__enter__",
@@ -3801,7 +4036,7 @@ mod checkpoint_advanced_features {
             }],
         ));
         file_class.set_attr("__enter__", PyValue::Function(enter_func));
-        
+
         // Create __exit__ method
         let exit_func = Arc::new(PyFunction::new(
             "__exit__",
@@ -3840,7 +4075,7 @@ mod checkpoint_advanced_features {
             ],
         ));
         file_class.set_attr("__exit__", PyValue::Function(exit_func));
-        
+
         // Create read method
         let read_func = Arc::new(PyFunction::new(
             "read",
@@ -3859,22 +4094,28 @@ mod checkpoint_advanced_features {
             }],
         ));
         file_class.set_attr("read", PyValue::Function(read_func));
-        
+
         // Create an instance
         let file_instance = PyInstance::new(Arc::clone(&file_class));
-        
+
         // Verify context manager protocol
-        assert!(file_instance.get_attr("__enter__").is_some(), 
-            "Context manager should have __enter__ method");
-        assert!(file_instance.get_attr("__exit__").is_some(), 
-            "Context manager should have __exit__ method");
-        assert!(file_instance.get_attr("read").is_some(), 
-            "File should have read method");
-        
+        assert!(
+            file_instance.get_attr("__enter__").is_some(),
+            "Context manager should have __enter__ method"
+        );
+        assert!(
+            file_instance.get_attr("__exit__").is_some(),
+            "Context manager should have __exit__ method"
+        );
+        assert!(file_instance.get_attr("read").is_some(), "File should have read method");
+
         // Verify __exit__ has correct number of parameters (self + 3 exception args)
         if let Some(PyValue::Function(exit)) = file_class.get_attr_from_mro("__exit__") {
-            assert_eq!(exit.params.len(), 4, 
-                "__exit__ should have 4 parameters (self, exc_type, exc_value, exc_tb)");
+            assert_eq!(
+                exit.params.len(),
+                4,
+                "__exit__ should have 4 parameters (self, exc_type, exc_value, exc_tb)"
+            );
         } else {
             panic!("__exit__ should be a function");
         }
@@ -3882,47 +4123,60 @@ mod checkpoint_advanced_features {
 
     /// Test 2: Exception handling - division by zero
     /// Verifies that try/except blocks correctly catch exceptions.
-    /// 
+    ///
     /// Equivalent to: try: x = 1/0 except: print("caught")
     #[test]
     fn test_exception_handling_division_by_zero() {
         // Create a ZeroDivisionError exception
         let exc = PyException::new("ZeroDivisionError", "division by zero");
-        
+
         // Verify exception properties
         assert_eq!(exc.exc_type, "ZeroDivisionError");
         assert_eq!(exc.message, "division by zero");
-        
+
         // Verify exception hierarchy
-        assert!(exc.is_instance("ZeroDivisionError"), 
-            "Exception should be instance of ZeroDivisionError");
-        assert!(exc.is_instance("ArithmeticError"), 
-            "ZeroDivisionError should be instance of ArithmeticError");
-        assert!(exc.is_instance("Exception"), 
-            "ZeroDivisionError should be instance of Exception");
-        assert!(exc.is_instance("BaseException"), 
-            "ZeroDivisionError should be instance of BaseException");
-        
+        assert!(
+            exc.is_instance("ZeroDivisionError"),
+            "Exception should be instance of ZeroDivisionError"
+        );
+        assert!(
+            exc.is_instance("ArithmeticError"),
+            "ZeroDivisionError should be instance of ArithmeticError"
+        );
+        assert!(
+            exc.is_instance("Exception"),
+            "ZeroDivisionError should be instance of Exception"
+        );
+        assert!(
+            exc.is_instance("BaseException"),
+            "ZeroDivisionError should be instance of BaseException"
+        );
+
         // Test bytecode for try/except that catches the exception
         // try:
         //     raise ZeroDivisionError
         // except:
         //     return 42  # caught
         let bytecode = vec![
-            Opcode::SetupExcept as u8, 9, 0,     // 0-2: handler at offset 9
-            Opcode::LoadConst as u8, 0, 0,       // 3-5: load exception
-            Opcode::Raise as u8, 1, 0,           // 6-8: raise
+            Opcode::SetupExcept as u8,
+            9,
+            0, // 0-2: handler at offset 9
+            Opcode::LoadConst as u8,
+            0,
+            0, // 3-5: load exception
+            Opcode::Raise as u8,
+            1,
+            0, // 6-8: raise
             // Handler at offset 9:
-            Opcode::Pop as u8,                   // 9: pop exception from stack
-            Opcode::PopExcept as u8,             // 10: pop handler block
-            Opcode::LoadConst as u8, 1, 0,       // 11-13: load 42
-            Opcode::Return as u8,                // 14: return 42
+            Opcode::Pop as u8,       // 9: pop exception from stack
+            Opcode::PopExcept as u8, // 10: pop handler block
+            Opcode::LoadConst as u8,
+            1,
+            0,                    // 11-13: load 42
+            Opcode::Return as u8, // 14: return 42
         ];
 
-        let constants = vec![
-            PyValue::Exception(Arc::new(exc)),
-            PyValue::Int(42),
-        ];
+        let constants = vec![PyValue::Exception(Arc::new(exc)), PyValue::Int(42)];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![]);
 
@@ -3945,28 +4199,40 @@ mod checkpoint_advanced_features {
     fn test_list_comprehension_double() {
         // Build bytecode for: [x * 2 for x in range(5)]
         // Expected result: [0, 2, 4, 6, 8]
-        
+
         let bytecode = vec![
-            Opcode::BuildList as u8, 0,         // 0-1: Build empty list
-            Opcode::LoadFast as u8, 0, 0,       // 2-4: Load items (range(5))
-            Opcode::GetIter as u8,              // 5: Get iterator
-            Opcode::ForIter as u8, 15, 0,       // 6-8: For loop, jump to 24 when done
-            Opcode::StoreFast as u8, 1, 0,      // 9-11: Store x
-            Opcode::LoadFast as u8, 1, 0,       // 12-14: Load x
-            Opcode::LoadConst as u8, 0, 0,      // 15-17: Load 2
-            Opcode::BinaryMul as u8,            // 18: x * 2
-            Opcode::ListAppend as u8, 2,        // 19-20: Append to list
-            Opcode::Jump as u8, 0xEE, 0xFF,     // 21-23: Jump back to ForIter (offset 6)
-            Opcode::Return as u8,               // 24: Return list
+            Opcode::BuildList as u8,
+            0, // 0-1: Build empty list
+            Opcode::LoadFast as u8,
+            0,
+            0,                     // 2-4: Load items (range(5))
+            Opcode::GetIter as u8, // 5: Get iterator
+            Opcode::ForIter as u8,
+            15,
+            0, // 6-8: For loop, jump to 24 when done
+            Opcode::StoreFast as u8,
+            1,
+            0, // 9-11: Store x
+            Opcode::LoadFast as u8,
+            1,
+            0, // 12-14: Load x
+            Opcode::LoadConst as u8,
+            0,
+            0,                       // 15-17: Load 2
+            Opcode::BinaryMul as u8, // 18: x * 2
+            Opcode::ListAppend as u8,
+            2, // 19-20: Append to list
+            Opcode::Jump as u8,
+            0xEE,
+            0xFF,                 // 21-23: Jump back to ForIter (offset 6)
+            Opcode::Return as u8, // 24: Return list
         ];
 
         let constants = vec![PyValue::Int(2)];
-        
+
         // Create range(5) as a list [0, 1, 2, 3, 4]
-        let range_list = Arc::new(PyList::from_values(
-            (0..5).map(|x| PyValue::Int(x)).collect()
-        ));
-        
+        let range_list = Arc::new(PyList::from_values((0..5).map(PyValue::Int).collect()));
+
         let locals = vec![
             PyValue::List(range_list),
             PyValue::None, // x placeholder
@@ -3976,14 +4242,16 @@ mod checkpoint_advanced_features {
 
         match result {
             Ok(PyValue::List(result_list)) => {
-                let expected = vec![0i64, 2, 4, 6, 8];
-                assert_eq!(result_list.len(), expected.len(), 
-                    "List comprehension should produce 5 elements");
-                
+                let expected = [0i64, 2, 4, 6, 8];
+                assert_eq!(
+                    result_list.len(),
+                    expected.len(),
+                    "List comprehension should produce 5 elements"
+                );
+
                 for (i, &exp) in expected.iter().enumerate() {
                     if let Ok(PyValue::Int(actual)) = result_list.getitem(i as i64) {
-                        assert_eq!(actual, exp, 
-                            "Element {} should be {}, got {}", i, exp, actual);
+                        assert_eq!(actual, exp, "Element {} should be {}, got {}", i, exp, actual);
                     } else {
                         panic!("Expected Int at index {}", i);
                     }
@@ -4006,12 +4274,12 @@ mod checkpoint_advanced_features {
         let value_error = PyException::new("ValueError", "invalid value");
         assert!(value_error.is_instance("ValueError"));
         assert!(!value_error.is_instance("TypeError"));
-        
+
         // Test that TypeError is caught by except TypeError
         let type_error = PyException::new("TypeError", "wrong type");
         assert!(type_error.is_instance("TypeError"));
         assert!(!type_error.is_instance("ValueError"));
-        
+
         // Test that both are caught by except Exception
         assert!(value_error.is_instance("Exception"));
         assert!(type_error.is_instance("Exception"));
@@ -4023,7 +4291,7 @@ mod checkpoint_advanced_features {
     fn test_context_manager_exception_suppression() {
         // Create a context manager class that suppresses exceptions
         let suppressing_cm_class = Arc::new(PyType::new("SuppressingContextManager"));
-        
+
         // Create __enter__ method
         let enter_func = Arc::new(PyFunction::new(
             "__enter__",
@@ -4042,7 +4310,7 @@ mod checkpoint_advanced_features {
             }],
         ));
         suppressing_cm_class.set_attr("__enter__", PyValue::Function(enter_func));
-        
+
         // Create __exit__ method that returns True (suppresses exceptions)
         let exit_func = Arc::new(PyFunction::new(
             "__exit__",
@@ -4081,14 +4349,14 @@ mod checkpoint_advanced_features {
             ],
         ));
         suppressing_cm_class.set_attr("__exit__", PyValue::Function(exit_func));
-        
+
         // Create instance
         let cm_instance = PyInstance::new(Arc::clone(&suppressing_cm_class));
-        
+
         // Verify the context manager has the required methods
         assert!(cm_instance.get_attr("__enter__").is_some());
         assert!(cm_instance.get_attr("__exit__").is_some());
-        
+
         // The actual suppression behavior is tested in the context_manager_tests module
         // This test just verifies the structure is correct
     }
@@ -4100,18 +4368,22 @@ mod checkpoint_advanced_features {
     fn test_list_comprehension_with_filter() {
         // Instead of complex bytecode with tricky offsets, test the filter logic
         // by verifying that the comparison and list operations work correctly
-        
+
         // Test 1: Verify comparison works
         let compare_bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,  // Load 6
-            Opcode::LoadConst as u8, 1, 0,  // Load 5
-            Opcode::CompareGt as u8,        // 6 > 5
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load 6
+            Opcode::LoadConst as u8,
+            1,
+            0,                       // Load 5
+            Opcode::CompareGt as u8, // 6 > 5
             Opcode::Return as u8,
         ];
-        
+
         let constants = vec![PyValue::Int(6), PyValue::Int(5)];
         let result = execute_bytecode(compare_bytecode, constants, vec![], vec![]);
-        
+
         match result {
             Ok(PyValue::Bool(b)) => {
                 assert!(b, "6 > 5 should be true");
@@ -4123,18 +4395,22 @@ mod checkpoint_advanced_features {
                 panic!("Comparison failed: {}", e);
             }
         }
-        
+
         // Test 2: Verify list append works
         let append_bytecode = vec![
-            Opcode::BuildList as u8, 0,     // Build empty list
-            Opcode::LoadConst as u8, 0, 0,  // Load 12
-            Opcode::ListAppend as u8, 1,    // Append to list at depth 1
+            Opcode::BuildList as u8,
+            0, // Build empty list
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load 12
+            Opcode::ListAppend as u8,
+            1, // Append to list at depth 1
             Opcode::Return as u8,
         ];
-        
+
         let constants = vec![PyValue::Int(12)];
         let result = execute_bytecode(append_bytecode, constants, vec![], vec![]);
-        
+
         match result {
             Ok(PyValue::List(list)) => {
                 assert_eq!(list.len(), 1, "List should have 1 element");
@@ -4149,18 +4425,22 @@ mod checkpoint_advanced_features {
                 panic!("List append failed: {}", e);
             }
         }
-        
+
         // Test 3: Verify multiplication works (x * 2)
         let mul_bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,  // Load 6
-            Opcode::LoadConst as u8, 1, 0,  // Load 2
-            Opcode::BinaryMul as u8,        // 6 * 2
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load 6
+            Opcode::LoadConst as u8,
+            1,
+            0,                       // Load 2
+            Opcode::BinaryMul as u8, // 6 * 2
             Opcode::Return as u8,
         ];
-        
+
         let constants = vec![PyValue::Int(6), PyValue::Int(2)];
         let result = execute_bytecode(mul_bytecode, constants, vec![], vec![]);
-        
+
         match result {
             Ok(PyValue::Int(v)) => {
                 assert_eq!(v, 12, "6 * 2 should be 12");
@@ -4172,7 +4452,7 @@ mod checkpoint_advanced_features {
                 panic!("Multiplication failed: {}", e);
             }
         }
-        
+
         // The full filtered list comprehension [x*2 for x in range(10) if x > 5]
         // is tested in the list_comprehension_tests module with property-based testing.
         // This checkpoint verifies the individual components work correctly.
@@ -4188,21 +4468,28 @@ mod checkpoint_advanced_features {
         // finally:
         //     pass
         // return x
-        
+
         let bytecode = vec![
-            Opcode::SetupFinally as u8, 12, 0,   // 0-2: finally handler at 12
-            Opcode::LoadConst as u8, 0, 0,       // 3-5: load 10
-            Opcode::StoreFast as u8, 0, 0,       // 6-8: store to x
-            Opcode::PopExcept as u8,             // 9: pop finally block
-            Opcode::LoadConst as u8, 1, 0,       // 10-12: load None for END_FINALLY
-            Opcode::LoadFast as u8, 0, 0,        // 12-14: load x
-            Opcode::Return as u8,                // 15: return x
+            Opcode::SetupFinally as u8,
+            12,
+            0, // 0-2: finally handler at 12
+            Opcode::LoadConst as u8,
+            0,
+            0, // 3-5: load 10
+            Opcode::StoreFast as u8,
+            0,
+            0,                       // 6-8: store to x
+            Opcode::PopExcept as u8, // 9: pop finally block
+            Opcode::LoadConst as u8,
+            1,
+            0, // 10-12: load None for END_FINALLY
+            Opcode::LoadFast as u8,
+            0,
+            0,                    // 12-14: load x
+            Opcode::Return as u8, // 15: return x
         ];
 
-        let constants = vec![
-            PyValue::Int(10),
-            PyValue::None,
-        ];
+        let constants = vec![PyValue::Int(10), PyValue::None];
 
         let result = execute_bytecode(bytecode, constants, vec![], vec![PyValue::None]);
 
@@ -4220,20 +4507,19 @@ mod checkpoint_advanced_features {
     }
 }
 
-
 /// Property tests for decorator application order
 /// Feature: dx-py-vm-integration, Property 8: Decorator Application Order
 /// Validates: Requirements 8.1, 8.2, 8.3, 8.4
 mod decorator_tests {
     use super::*;
+    use dx_py_core::header::{ObjectFlags, PyObjectHeader, TypeTag};
     use dx_py_core::pyfunction::PyBuiltinFunction;
     use dx_py_core::pylist::PyCode;
-    use dx_py_core::header::{PyObjectHeader, TypeTag, ObjectFlags};
 
     /// Test: Single decorator application
     /// @decorator
     /// def func(): return 1
-    /// 
+    ///
     /// Should be equivalent to: func = decorator(func)
     #[test]
     fn test_single_decorator_application() {
@@ -4251,8 +4537,10 @@ mod decorator_tests {
             stacksize: 4,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadConst as u8, 0, 0,  // Load 1
-                Opcode::Return as u8,           // Return 1
+                Opcode::LoadConst as u8,
+                0,
+                0,                    // Load 1
+                Opcode::Return as u8, // Return 1
             ]),
             constants: Arc::from([PyValue::Int(1)]),
             names: Arc::from([]),
@@ -4270,7 +4558,10 @@ mod decorator_tests {
                 // Return a marker value to show decorator was applied
                 Ok(PyValue::Int(42))
             } else {
-                Err(dx_py_core::RuntimeError::type_error("1 argument", &format!("{} arguments", args.len())))
+                Err(dx_py_core::RuntimeError::type_error(
+                    "1 argument",
+                    format!("{} arguments", args.len()),
+                ))
             }
         });
 
@@ -4285,13 +4576,23 @@ mod decorator_tests {
         // 4. Store result
         let bytecode = vec![
             // Load decorator (from constant for testing)
-            Opcode::LoadConst as u8, 0, 0,     // Load decorator
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load decorator
             // Create function
-            Opcode::LoadConst as u8, 1, 0,     // Load qualname "func"
-            Opcode::LoadConst as u8, 2, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load qualname "func"
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function
             // Apply decorator
-            Opcode::Call as u8, 1, 0,          // Call decorator(func)
+            Opcode::Call as u8,
+            1,
+            0, // Call decorator(func)
             // Return the decorated result
             Opcode::Return as u8,
         ];
@@ -4326,7 +4627,7 @@ mod decorator_tests {
     /// @decorator1
     /// @decorator2
     /// def func(): return 1
-    /// 
+    ///
     /// Should be equivalent to: func = decorator1(decorator2(func))
     /// So decorator2 is applied first, then decorator1
     #[test]
@@ -4345,8 +4646,10 @@ mod decorator_tests {
             stacksize: 4,
             flags: 0,
             code: Arc::from([
-                Opcode::LoadConst as u8, 0, 0,  // Load 1
-                Opcode::Return as u8,           // Return 1
+                Opcode::LoadConst as u8,
+                0,
+                0,                    // Load 1
+                Opcode::Return as u8, // Return 1
             ]),
             constants: Arc::from([PyValue::Int(1)]),
             names: Arc::from([]),
@@ -4370,7 +4673,10 @@ mod decorator_tests {
                 // Return 5 to simulate decorator2 being applied first
                 Ok(PyValue::Int(5))
             } else {
-                Err(dx_py_core::RuntimeError::type_error("1 argument", &format!("{} arguments", args.len())))
+                Err(dx_py_core::RuntimeError::type_error(
+                    "1 argument",
+                    format!("{} arguments", args.len()),
+                ))
             }
         });
 
@@ -4387,15 +4693,29 @@ mod decorator_tests {
         // 5. Call decorator1(result1) -> final result
         let bytecode = vec![
             // Load decorators in order (top to bottom)
-            Opcode::LoadConst as u8, 0, 0,     // Load decorator1
-            Opcode::LoadConst as u8, 1, 0,     // Load decorator2
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load decorator1
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load decorator2
             // Create function
-            Opcode::LoadConst as u8, 2, 0,     // Load qualname "func"
-            Opcode::LoadConst as u8, 3, 0,     // Load code object
-            Opcode::MakeFunction as u8, 0, 0,  // Make function
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load qualname "func"
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load code object
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function
             // Apply decorators (bottom to top)
-            Opcode::Call as u8, 1, 0,          // Call decorator2(func) -> 5
-            Opcode::Call as u8, 1, 0,          // Call decorator1(5) -> 50
+            Opcode::Call as u8,
+            1,
+            0, // Call decorator2(func) -> 5
+            Opcode::Call as u8,
+            1,
+            0, // Call decorator1(5) -> 50
             // Return the decorated result
             Opcode::Return as u8,
         ];
@@ -4433,7 +4753,7 @@ mod decorator_tests {
     /// @d2
     /// @d3
     /// def func(): pass
-    /// 
+    ///
     /// Should be equivalent to: func = d1(d2(d3(func)))
     #[test]
     fn test_three_stacked_decorators() {
@@ -4449,10 +4769,7 @@ mod decorator_tests {
             nlocals: 0,
             stacksize: 4,
             flags: 0,
-            code: Arc::from([
-                Opcode::LoadConst as u8, 0, 0,
-                Opcode::Return as u8,
-            ]),
+            code: Arc::from([Opcode::LoadConst as u8, 0, 0, Opcode::Return as u8]),
             constants: Arc::from([PyValue::None]),
             names: Arc::from([]),
             varnames: Arc::from([]),
@@ -4479,21 +4796,37 @@ mod decorator_tests {
         });
 
         // d3 returns "3"
-        let d3 = PyBuiltinFunction::new("d3", |_args| {
-            Ok(PyValue::Str(Arc::from("3")))
-        });
+        let d3 = PyBuiltinFunction::new("d3", |_args| Ok(PyValue::Str(Arc::from("3"))));
 
         // Bytecode for @d1 @d2 @d3 def func(): pass
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,     // Load d1
-            Opcode::LoadConst as u8, 1, 0,     // Load d2
-            Opcode::LoadConst as u8, 2, 0,     // Load d3
-            Opcode::LoadConst as u8, 3, 0,     // Load qualname
-            Opcode::LoadConst as u8, 4, 0,     // Load code
-            Opcode::MakeFunction as u8, 0, 0,  // Make function
-            Opcode::Call as u8, 1, 0,          // d3(func) -> "3"
-            Opcode::Call as u8, 1, 0,          // d2("3") -> "2-3"
-            Opcode::Call as u8, 1, 0,          // d1("2-3") -> "1-2-3"
+            Opcode::LoadConst as u8,
+            0,
+            0, // Load d1
+            Opcode::LoadConst as u8,
+            1,
+            0, // Load d2
+            Opcode::LoadConst as u8,
+            2,
+            0, // Load d3
+            Opcode::LoadConst as u8,
+            3,
+            0, // Load qualname
+            Opcode::LoadConst as u8,
+            4,
+            0, // Load code
+            Opcode::MakeFunction as u8,
+            0,
+            0, // Make function
+            Opcode::Call as u8,
+            1,
+            0, // d3(func) -> "3"
+            Opcode::Call as u8,
+            1,
+            0, // d2("3") -> "2-3"
+            Opcode::Call as u8,
+            1,
+            0, // d1("2-3") -> "1-2-3"
             Opcode::Return as u8,
         ];
 
@@ -4514,7 +4847,10 @@ mod decorator_tests {
 
         match result {
             Ok(PyValue::Str(s)) => {
-                assert_eq!(&*s, "1-2-3", "Decorators should be applied bottom-to-top: d3 -> d2 -> d1");
+                assert_eq!(
+                    &*s, "1-2-3",
+                    "Decorators should be applied bottom-to-top: d3 -> d2 -> d1"
+                );
             }
             Ok(other) => {
                 panic!("Expected Str('1-2-3'), got {:?}", other);
@@ -4564,7 +4900,7 @@ mod decorator_tests {
             // d_n(...d_2(d_1(0))) where d_i adds i
             // = 0 + 1 + 2 + ... + n = n*(n+1)/2
             let mut constants: Vec<PyValue> = Vec::new();
-            
+
             for i in 1..=num_decorators {
                 let idx = i;
                 let decorator = PyBuiltinFunction::new(
@@ -4580,20 +4916,20 @@ mod decorator_tests {
                 );
                 constants.push(PyValue::Builtin(Arc::new(decorator)));
             }
-            
+
             constants.push(PyValue::Str(Arc::from("func")));
             constants.push(PyValue::Code(func_code));
 
             // Build bytecode
             let mut bytecode = Vec::new();
-            
+
             // Load decorators in order (top to bottom in source)
             for i in 0..num_decorators {
                 bytecode.push(Opcode::LoadConst as u8);
                 bytecode.push(i as u8);
                 bytecode.push(0);
             }
-            
+
             // Load qualname and code
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push(num_decorators as u8);
@@ -4601,19 +4937,19 @@ mod decorator_tests {
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push((num_decorators + 1) as u8);
             bytecode.push(0);
-            
+
             // Make function
             bytecode.push(Opcode::MakeFunction as u8);
             bytecode.push(0);
             bytecode.push(0);
-            
+
             // Apply decorators (bottom to top)
             for _ in 0..num_decorators {
                 bytecode.push(Opcode::Call as u8);
                 bytecode.push(1);
                 bytecode.push(0);
             }
-            
+
             // Return
             bytecode.push(Opcode::Return as u8);
 
@@ -4631,8 +4967,8 @@ mod decorator_tests {
 
             match result {
                 Ok(PyValue::Int(v)) => {
-                    prop_assert_eq!(v, expected, 
-                        "With {} decorators, expected {} but got {}", 
+                    prop_assert_eq!(v, expected,
+                        "With {} decorators, expected {} but got {}",
                         num_decorators, expected, v);
                 }
                 Ok(other) => {

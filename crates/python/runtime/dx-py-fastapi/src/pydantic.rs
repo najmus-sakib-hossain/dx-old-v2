@@ -15,16 +15,20 @@ use thiserror::Error;
 pub enum ValidationError {
     #[error("Field '{field}' is required")]
     MissingField { field: String },
-    
+
     #[error("Field '{field}' has invalid type: expected {expected}, got {actual}")]
-    InvalidType { field: String, expected: String, actual: String },
-    
+    InvalidType {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("Field '{field}' failed constraint: {constraint}")]
     ConstraintViolation { field: String, constraint: String },
-    
+
     #[error("Field '{field}' has invalid value: {message}")]
     InvalidValue { field: String, message: String },
-    
+
     #[error("Multiple validation errors: {0:?}")]
     Multiple(Vec<ValidationError>),
 }
@@ -39,7 +43,7 @@ pub enum FieldType {
     List(Box<FieldType>),
     Dict(Box<FieldType>, Box<FieldType>),
     Optional(Box<FieldType>),
-    Model(String),  // Reference to another model by name
+    Model(String), // Reference to another model by name
     Any,
 }
 
@@ -59,7 +63,6 @@ impl FieldType {
         }
     }
 }
-
 
 /// Field constraints for validation
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -175,7 +178,6 @@ impl PydanticField {
     }
 }
 
-
 /// A Pydantic model definition
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PydanticModel {
@@ -190,8 +192,7 @@ pub struct PydanticModel {
 }
 
 /// How to handle extra fields not defined in the model
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ExtraFieldsBehavior {
     /// Ignore extra fields
     #[default]
@@ -201,7 +202,6 @@ pub enum ExtraFieldsBehavior {
     /// Forbid extra fields (validation error)
     Forbid,
 }
-
 
 impl PydanticModel {
     /// Create a new model
@@ -268,42 +268,46 @@ impl ModelValidator {
     }
 
     /// Validate data against a model
-    pub fn validate(&self, model_name: &str, data: &JsonValue) -> Result<JsonValue, ValidationError> {
-        let model = self.models.get(model_name)
-            .ok_or_else(|| ValidationError::InvalidValue {
-                field: "model".to_string(),
-                message: format!("Unknown model: {}", model_name),
-            })?;
-        
+    pub fn validate(
+        &self,
+        model_name: &str,
+        data: &JsonValue,
+    ) -> Result<JsonValue, ValidationError> {
+        let model = self.models.get(model_name).ok_or_else(|| ValidationError::InvalidValue {
+            field: "model".to_string(),
+            message: format!("Unknown model: {}", model_name),
+        })?;
+
         self.validate_model(model, data)
     }
 
     /// Validate data against a model definition
-    fn validate_model(&self, model: &PydanticModel, data: &JsonValue) -> Result<JsonValue, ValidationError> {
-        let obj = data.as_object()
-            .ok_or_else(|| ValidationError::InvalidType {
-                field: model.name.clone(),
-                expected: "object".to_string(),
-                actual: json_type_name(data).to_string(),
-            })?;
-        
+    fn validate_model(
+        &self,
+        model: &PydanticModel,
+        data: &JsonValue,
+    ) -> Result<JsonValue, ValidationError> {
+        let obj = data.as_object().ok_or_else(|| ValidationError::InvalidType {
+            field: model.name.clone(),
+            expected: "object".to_string(),
+            actual: json_type_name(data).to_string(),
+        })?;
+
         let mut errors = Vec::new();
         let mut result = serde_json::Map::new();
-        
+
         // Validate each field
         for field in &model.fields {
             let json_name = field.json_name();
             let value = obj.get(json_name).or_else(|| obj.get(&field.name));
-            
+
             match value {
-                Some(v) => {
-                    match self.validate_field(field, v) {
-                        Ok(validated) => {
-                            result.insert(field.name.clone(), validated);
-                        }
-                        Err(e) => errors.push(e),
+                Some(v) => match self.validate_field(field, v) {
+                    Ok(validated) => {
+                        result.insert(field.name.clone(), validated);
                     }
-                }
+                    Err(e) => errors.push(e),
+                },
                 None => {
                     if field.required {
                         if let Some(ref default) = field.default {
@@ -319,7 +323,7 @@ impl ModelValidator {
                 }
             }
         }
-        
+
         // Check for extra fields
         if model.extra == ExtraFieldsBehavior::Forbid {
             for key in obj.keys() {
@@ -337,7 +341,7 @@ impl ModelValidator {
                 }
             }
         }
-        
+
         if errors.is_empty() {
             Ok(JsonValue::Object(result))
         } else if errors.len() == 1 {
@@ -348,10 +352,13 @@ impl ModelValidator {
     }
 }
 
-
 impl ModelValidator {
     /// Validate a single field value
-    fn validate_field(&self, field: &PydanticField, value: &JsonValue) -> Result<JsonValue, ValidationError> {
+    fn validate_field(
+        &self,
+        field: &PydanticField,
+        value: &JsonValue,
+    ) -> Result<JsonValue, ValidationError> {
         // Handle null for optional fields
         if value.is_null() {
             if let FieldType::Optional(_) = field.field_type {
@@ -363,18 +370,23 @@ impl ModelValidator {
                 actual: "null".to_string(),
             });
         }
-        
+
         // Validate type
         let validated = self.validate_type(&field.name, &field.field_type, value)?;
-        
+
         // Apply constraints
         self.validate_constraints(field, &validated)?;
-        
+
         Ok(validated)
     }
 
     /// Validate value against type
-    fn validate_type(&self, field_name: &str, field_type: &FieldType, value: &JsonValue) -> Result<JsonValue, ValidationError> {
+    fn validate_type(
+        &self,
+        field_name: &str,
+        field_type: &FieldType,
+        value: &JsonValue,
+    ) -> Result<JsonValue, ValidationError> {
         match field_type {
             FieldType::String => {
                 if value.is_string() {
@@ -392,13 +404,13 @@ impl ModelValidator {
                     Ok(JsonValue::Number((n as i64).into()))
                 } else if let Some(s) = value.as_str() {
                     // Try to parse string as int
-                    s.parse::<i64>()
-                        .map(|n| JsonValue::Number(n.into()))
-                        .map_err(|_| ValidationError::InvalidType {
+                    s.parse::<i64>().map(|n| JsonValue::Number(n.into())).map_err(|_| {
+                        ValidationError::InvalidType {
                             field: field_name.to_string(),
                             expected: "integer".to_string(),
                             actual: json_type_name(value).to_string(),
-                        })
+                        }
+                    })
                 } else {
                     Err(ValidationError::InvalidType {
                         field: field_name.to_string(),
@@ -409,10 +421,16 @@ impl ModelValidator {
             }
             FieldType::Float => {
                 if let Some(n) = value.as_f64() {
-                    Ok(JsonValue::Number(serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into())))
+                    Ok(JsonValue::Number(
+                        serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into()),
+                    ))
                 } else if let Some(s) = value.as_str() {
                     s.parse::<f64>()
-                        .map(|n| JsonValue::Number(serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into())))
+                        .map(|n| {
+                            JsonValue::Number(
+                                serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into()),
+                            )
+                        })
                         .map_err(|_| ValidationError::InvalidType {
                             field: field_name.to_string(),
                             expected: "number".to_string(),
@@ -451,9 +469,12 @@ impl ModelValidator {
             }
             FieldType::List(inner) => {
                 if let Some(arr) = value.as_array() {
-                    let validated: Result<Vec<JsonValue>, _> = arr.iter()
+                    let validated: Result<Vec<JsonValue>, _> = arr
+                        .iter()
                         .enumerate()
-                        .map(|(i, v)| self.validate_type(&format!("{}[{}]", field_name, i), inner, v))
+                        .map(|(i, v)| {
+                            self.validate_type(&format!("{}[{}]", field_name, i), inner, v)
+                        })
                         .collect();
                     Ok(JsonValue::Array(validated?))
                 } else {
@@ -476,7 +497,8 @@ impl ModelValidator {
                                 actual: "non-string keys".to_string(),
                             });
                         }
-                        let validated_value = self.validate_type(&format!("{}.{}", field_name, k), value_type, v)?;
+                        let validated_value =
+                            self.validate_type(&format!("{}.{}", field_name, k), value_type, v)?;
                         result.insert(k.clone(), validated_value);
                     }
                     Ok(JsonValue::Object(result))
@@ -510,9 +532,13 @@ impl ModelValidator {
     }
 
     /// Validate constraints on a field value
-    fn validate_constraints(&self, field: &PydanticField, value: &JsonValue) -> Result<(), ValidationError> {
+    fn validate_constraints(
+        &self,
+        field: &PydanticField,
+        value: &JsonValue,
+    ) -> Result<(), ValidationError> {
         let constraints = &field.constraints;
-        
+
         // Min/max value for numbers
         if let Some(min) = constraints.min_value {
             if let Some(n) = value.as_f64() {
@@ -524,7 +550,7 @@ impl ModelValidator {
                 }
             }
         }
-        
+
         if let Some(max) = constraints.max_value {
             if let Some(n) = value.as_f64() {
                 if n > max {
@@ -535,7 +561,7 @@ impl ModelValidator {
                 }
             }
         }
-        
+
         // Min/max length for strings and arrays
         if let Some(min) = constraints.min_length {
             let len = if let Some(s) = value.as_str() {
@@ -545,7 +571,7 @@ impl ModelValidator {
             } else {
                 return Ok(());
             };
-            
+
             if len < min {
                 return Err(ValidationError::ConstraintViolation {
                     field: field.name.clone(),
@@ -553,7 +579,7 @@ impl ModelValidator {
                 });
             }
         }
-        
+
         if let Some(max) = constraints.max_length {
             let len = if let Some(s) = value.as_str() {
                 s.len()
@@ -562,7 +588,7 @@ impl ModelValidator {
             } else {
                 return Ok(());
             };
-            
+
             if len > max {
                 return Err(ValidationError::ConstraintViolation {
                     field: field.name.clone(),
@@ -570,7 +596,7 @@ impl ModelValidator {
                 });
             }
         }
-        
+
         // Pattern matching for strings
         if let Some(ref pattern) = constraints.pattern {
             if let Some(s) = value.as_str() {
@@ -578,7 +604,7 @@ impl ModelValidator {
                     field: field.name.clone(),
                     message: format!("Invalid regex pattern: {}", pattern),
                 })?;
-                
+
                 if !re.is_match(s) {
                     return Err(ValidationError::ConstraintViolation {
                         field: field.name.clone(),
@@ -587,7 +613,7 @@ impl ModelValidator {
                 }
             }
         }
-        
+
         // Enum validation
         if let Some(ref enum_values) = constraints.enum_values {
             if !enum_values.contains(value) {
@@ -597,7 +623,7 @@ impl ModelValidator {
                 });
             }
         }
-        
+
         Ok(())
     }
 }
@@ -619,7 +645,6 @@ fn json_type_name(value: &JsonValue) -> &'static str {
         JsonValue::Object(_) => "object",
     }
 }
-
 
 /// JSON Schema generator for Pydantic models
 pub struct SchemaGenerator {
@@ -644,7 +669,10 @@ pub struct JsonSchema {
     pub required: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub items: Option<Box<JsonSchema>>,
-    #[serde(rename = "additionalProperties", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "additionalProperties",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub additional_properties: Option<Box<JsonSchema>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub minimum: Option<f64>,
@@ -729,29 +757,33 @@ impl SchemaGenerator {
     fn model_to_schema(&self, model: &PydanticModel) -> JsonSchema {
         let mut properties = HashMap::new();
         let mut required = Vec::new();
-        
+
         for field in &model.fields {
             let field_schema = self.field_to_schema(field);
             properties.insert(field.name.clone(), field_schema);
-            
+
             if field.required {
                 required.push(field.name.clone());
             }
         }
-        
+
         let additional_properties = match model.extra {
             ExtraFieldsBehavior::Allow => Some(Box::new(JsonSchema::new("any"))),
             ExtraFieldsBehavior::Forbid => None,
             ExtraFieldsBehavior::Ignore => None,
         };
-        
+
         JsonSchema {
             schema: Some("http://json-schema.org/draft-07/schema#".to_string()),
             schema_type: "object".to_string(),
             title: Some(model.name.clone()),
             description: model.description.clone(),
             properties: Some(properties),
-            required: if required.is_empty() { None } else { Some(required) },
+            required: if required.is_empty() {
+                None
+            } else {
+                Some(required)
+            },
             items: None,
             additional_properties,
             minimum: None,
@@ -767,9 +799,9 @@ impl SchemaGenerator {
     /// Convert a field to JSON schema
     fn field_to_schema(&self, field: &PydanticField) -> JsonSchema {
         let mut schema = self.type_to_schema(&field.field_type);
-        
+
         schema.description = field.description.clone();
-        
+
         // Apply constraints
         schema.minimum = field.constraints.min_value;
         schema.maximum = field.constraints.max_value;
@@ -777,12 +809,13 @@ impl SchemaGenerator {
         schema.max_length = field.constraints.max_length;
         schema.pattern = field.constraints.pattern.clone();
         schema.enum_values = field.constraints.enum_values.clone();
-        
+
         schema
     }
 
     /// Convert a field type to JSON schema
     fn type_to_schema(&self, field_type: &FieldType) -> JsonSchema {
+        let _ = self; // Silence unused self warning - method may use self in future
         match field_type {
             FieldType::String => JsonSchema::new("string"),
             FieldType::Integer => JsonSchema::new("integer"),
@@ -802,9 +835,7 @@ impl SchemaGenerator {
                 // In JSON Schema, optional is handled at the required level
                 self.type_to_schema(inner)
             }
-            FieldType::Model(name) => {
-                JsonSchema::reference(format!("#/definitions/{}", name))
-            }
+            FieldType::Model(name) => JsonSchema::reference(format!("#/definitions/{}", name)),
             FieldType::Any => JsonSchema::new("any"),
         }
     }
@@ -815,7 +846,6 @@ impl Default for SchemaGenerator {
         Self::new()
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -836,7 +866,7 @@ mod tests {
             .with_description("User name")
             .with_min_length(1)
             .with_max_length(100);
-        
+
         assert_eq!(field.name, "name");
         assert!(field.required);
         assert_eq!(field.description, Some("User name".to_string()));
@@ -847,7 +877,7 @@ mod tests {
     #[test]
     fn test_pydantic_field_optional() {
         let field = PydanticField::new("age", FieldType::Integer).optional();
-        
+
         assert!(!field.required);
         assert!(matches!(field.field_type, FieldType::Optional(_)));
     }
@@ -858,7 +888,7 @@ mod tests {
             .field(PydanticField::new("name", FieldType::String))
             .field(PydanticField::new("age", FieldType::Integer).optional())
             .with_description("A user model");
-        
+
         assert_eq!(model.name, "User");
         assert_eq!(model.fields.len(), 2);
         assert_eq!(model.description, Some("A user model".to_string()));
@@ -867,18 +897,18 @@ mod tests {
     #[test]
     fn test_model_validator_simple() {
         let mut validator = ModelValidator::new();
-        
+
         let model = PydanticModel::new("User")
             .field(PydanticField::new("name", FieldType::String))
             .field(PydanticField::new("age", FieldType::Integer));
-        
+
         validator.register(model);
-        
+
         let data = serde_json::json!({
             "name": "Alice",
             "age": 30
         });
-        
+
         let result = validator.validate("User", &data);
         assert!(result.is_ok());
     }
@@ -886,17 +916,17 @@ mod tests {
     #[test]
     fn test_model_validator_missing_required() {
         let mut validator = ModelValidator::new();
-        
+
         let model = PydanticModel::new("User")
             .field(PydanticField::new("name", FieldType::String))
             .field(PydanticField::new("age", FieldType::Integer));
-        
+
         validator.register(model);
-        
+
         let data = serde_json::json!({
             "name": "Alice"
         });
-        
+
         let result = validator.validate("User", &data);
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), ValidationError::MissingField { .. }));
@@ -905,17 +935,16 @@ mod tests {
     #[test]
     fn test_model_validator_type_coercion() {
         let mut validator = ModelValidator::new();
-        
-        let model = PydanticModel::new("User")
-            .field(PydanticField::new("age", FieldType::Integer));
-        
+
+        let model = PydanticModel::new("User").field(PydanticField::new("age", FieldType::Integer));
+
         validator.register(model);
-        
+
         // String should be coerced to integer
         let data = serde_json::json!({
             "age": "30"
         });
-        
+
         let result = validator.validate("User", &data);
         assert!(result.is_ok());
         let validated = result.unwrap();
@@ -925,22 +954,20 @@ mod tests {
     #[test]
     fn test_model_validator_constraints() {
         let mut validator = ModelValidator::new();
-        
+
         let model = PydanticModel::new("User")
-            .field(PydanticField::new("age", FieldType::Integer)
-                .with_min(0.0)
-                .with_max(150.0));
-        
+            .field(PydanticField::new("age", FieldType::Integer).with_min(0.0).with_max(150.0));
+
         validator.register(model);
-        
+
         // Valid age
         let data = serde_json::json!({ "age": 30 });
         assert!(validator.validate("User", &data).is_ok());
-        
+
         // Invalid age (negative)
         let data = serde_json::json!({ "age": -5 });
         assert!(validator.validate("User", &data).is_err());
-        
+
         // Invalid age (too high)
         let data = serde_json::json!({ "age": 200 });
         assert!(validator.validate("User", &data).is_err());
@@ -949,18 +976,18 @@ mod tests {
     #[test]
     fn test_model_validator_nested() {
         let mut validator = ModelValidator::new();
-        
+
         let address_model = PydanticModel::new("Address")
             .field(PydanticField::new("city", FieldType::String))
             .field(PydanticField::new("country", FieldType::String));
-        
+
         let user_model = PydanticModel::new("User")
             .field(PydanticField::new("name", FieldType::String))
             .field(PydanticField::new("address", FieldType::Model("Address".to_string())));
-        
+
         validator.register(address_model);
         validator.register(user_model);
-        
+
         let data = serde_json::json!({
             "name": "Alice",
             "address": {
@@ -968,7 +995,7 @@ mod tests {
                 "country": "USA"
             }
         });
-        
+
         let result = validator.validate("User", &data);
         assert!(result.is_ok());
     }
@@ -976,20 +1003,19 @@ mod tests {
     #[test]
     fn test_schema_generator() {
         let mut generator = SchemaGenerator::new();
-        
+
         let model = PydanticModel::new("User")
-            .field(PydanticField::new("name", FieldType::String)
-                .with_description("User name"))
+            .field(PydanticField::new("name", FieldType::String).with_description("User name"))
             .field(PydanticField::new("age", FieldType::Integer).optional())
             .with_description("A user model");
-        
+
         generator.register(model);
-        
+
         let schema = generator.generate("User").unwrap();
         assert_eq!(schema.title, Some("User".to_string()));
         assert_eq!(schema.schema_type, "object");
         assert!(schema.properties.is_some());
-        
+
         let props = schema.properties.unwrap();
         assert!(props.contains_key("name"));
         assert!(props.contains_key("age"));
@@ -998,18 +1024,18 @@ mod tests {
     #[test]
     fn test_extra_fields_forbid() {
         let mut validator = ModelValidator::new();
-        
+
         let model = PydanticModel::new("User")
             .field(PydanticField::new("name", FieldType::String))
             .with_extra(ExtraFieldsBehavior::Forbid);
-        
+
         validator.register(model);
-        
+
         let data = serde_json::json!({
             "name": "Alice",
             "extra_field": "not allowed"
         });
-        
+
         let result = validator.validate("User", &data);
         assert!(result.is_err());
     }
@@ -1017,18 +1043,18 @@ mod tests {
     #[test]
     fn test_extra_fields_allow() {
         let mut validator = ModelValidator::new();
-        
+
         let model = PydanticModel::new("User")
             .field(PydanticField::new("name", FieldType::String))
             .with_extra(ExtraFieldsBehavior::Allow);
-        
+
         validator.register(model);
-        
+
         let data = serde_json::json!({
             "name": "Alice",
             "extra_field": "allowed"
         });
-        
+
         let result = validator.validate("User", &data);
         assert!(result.is_ok());
         let validated = result.unwrap();

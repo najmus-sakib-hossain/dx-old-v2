@@ -13,16 +13,16 @@ use thiserror::Error;
 pub enum AsyncError {
     #[error("Event loop not running")]
     EventLoopNotRunning,
-    
+
     #[error("Coroutine cancelled")]
     Cancelled,
-    
+
     #[error("Timeout exceeded")]
     Timeout,
-    
+
     #[error("Task failed: {0}")]
     TaskFailed(String),
-    
+
     #[error("Invalid state: {0}")]
     InvalidState(String),
 }
@@ -117,7 +117,6 @@ impl Coroutine {
         }
     }
 }
-
 
 /// A task in the event loop
 #[derive(Debug)]
@@ -247,7 +246,11 @@ impl EventLoop {
     }
 
     /// Create a task from a coroutine
-    pub fn create_task(&mut self, coroutine_id: u64, name: impl Into<String>) -> Result<u64, AsyncError> {
+    pub fn create_task(
+        &mut self,
+        coroutine_id: u64,
+        name: impl Into<String>,
+    ) -> Result<u64, AsyncError> {
         if !self.coroutines.contains_key(&coroutine_id) {
             return Err(AsyncError::InvalidState("Coroutine not found".to_string()));
         }
@@ -280,10 +283,16 @@ impl EventLoop {
     }
 
     /// Complete a coroutine with a result
-    pub fn complete_coroutine(&mut self, coroutine_id: u64, result: serde_json::Value) -> Result<(), AsyncError> {
-        let coroutine = self.coroutines.get_mut(&coroutine_id)
+    pub fn complete_coroutine(
+        &mut self,
+        coroutine_id: u64,
+        result: serde_json::Value,
+    ) -> Result<(), AsyncError> {
+        let coroutine = self
+            .coroutines
+            .get_mut(&coroutine_id)
             .ok_or_else(|| AsyncError::InvalidState("Coroutine not found".to_string()))?;
-        
+
         coroutine.set_result(result.clone());
 
         // Update associated tasks
@@ -298,11 +307,17 @@ impl EventLoop {
     }
 
     /// Fail a coroutine with an exception
-    pub fn fail_coroutine(&mut self, coroutine_id: u64, message: impl Into<String>) -> Result<(), AsyncError> {
+    pub fn fail_coroutine(
+        &mut self,
+        coroutine_id: u64,
+        message: impl Into<String>,
+    ) -> Result<(), AsyncError> {
         let msg = message.into();
-        let coroutine = self.coroutines.get_mut(&coroutine_id)
+        let coroutine = self
+            .coroutines
+            .get_mut(&coroutine_id)
             .ok_or_else(|| AsyncError::InvalidState("Coroutine not found".to_string()))?;
-        
+
         coroutine.set_exception(msg.clone());
 
         // Update associated tasks
@@ -318,11 +333,13 @@ impl EventLoop {
 
     /// Cancel a task
     pub fn cancel_task(&mut self, task_id: u64) -> Result<bool, AsyncError> {
-        let task = self.tasks.get_mut(&task_id)
+        let task = self
+            .tasks
+            .get_mut(&task_id)
             .ok_or_else(|| AsyncError::InvalidState("Task not found".to_string()))?;
-        
+
         let cancelled = task.cancel();
-        
+
         if cancelled {
             // Also cancel the coroutine
             if let Some(coroutine) = self.coroutines.get_mut(&task.coroutine_id) {
@@ -335,18 +352,12 @@ impl EventLoop {
 
     /// Get all pending tasks
     pub fn pending_tasks(&self) -> Vec<u64> {
-        self.tasks.iter()
-            .filter(|(_, t)| !t.done())
-            .map(|(id, _)| *id)
-            .collect()
+        self.tasks.iter().filter(|(_, t)| !t.done()).map(|(id, _)| *id).collect()
     }
 
     /// Get all completed tasks
     pub fn completed_tasks(&self) -> Vec<u64> {
-        self.tasks.iter()
-            .filter(|(_, t)| t.done())
-            .map(|(id, _)| *id)
-            .collect()
+        self.tasks.iter().filter(|(_, t)| t.done()).map(|(id, _)| *id).collect()
     }
 
     /// Run the event loop (simulated for testing)
@@ -354,7 +365,7 @@ impl EventLoop {
         if self.state == EventLoopState::Closed {
             return Err(AsyncError::InvalidState("Event loop is closed".to_string()));
         }
-        
+
         self.state = EventLoopState::Running;
         Ok(())
     }
@@ -379,7 +390,6 @@ impl Default for EventLoop {
         Self::new()
     }
 }
-
 
 /// Async context manager support
 #[derive(Debug)]
@@ -447,7 +457,7 @@ impl AsyncIterator {
     }
 
     /// Get the next item (async __anext__)
-    pub fn next(&mut self) -> Option<serde_json::Value> {
+    pub fn next_item(&mut self) -> Option<serde_json::Value> {
         if self.index < self.items.len() {
             let item = self.items[self.index].clone();
             self.index += 1;
@@ -561,7 +571,7 @@ impl EventLoopRegistry {
             self.loops.insert(name.clone(), EventLoop::new());
             self.current = Some(name);
         }
-        
+
         let name = self.current.as_ref().unwrap();
         self.loops.get_mut(name).unwrap()
     }
@@ -605,15 +615,15 @@ mod tests {
     #[test]
     fn test_coroutine_lifecycle() {
         let mut coro = Coroutine::new(1, "test_coro");
-        
+
         assert_eq!(coro.state, CoroutineState::Pending);
         assert!(!coro.is_done());
-        
+
         coro.set_result(json!(42));
-        
+
         assert_eq!(coro.state, CoroutineState::Completed);
         assert!(coro.is_done());
-        
+
         if let Some(CoroutineResult::Value(v)) = &coro.result {
             assert_eq!(*v, json!(42));
         } else {
@@ -624,12 +634,12 @@ mod tests {
     #[test]
     fn test_coroutine_exception() {
         let mut coro = Coroutine::new(1, "test_coro");
-        
+
         coro.set_exception("Something went wrong");
-        
+
         assert_eq!(coro.state, CoroutineState::Failed);
         assert!(coro.is_done());
-        
+
         if let Some(CoroutineResult::Exception(msg)) = &coro.result {
             assert_eq!(msg, "Something went wrong");
         } else {
@@ -640,9 +650,9 @@ mod tests {
     #[test]
     fn test_coroutine_cancel() {
         let mut coro = Coroutine::new(1, "test_coro");
-        
+
         coro.cancel();
-        
+
         assert_eq!(coro.state, CoroutineState::Cancelled);
         assert!(coro.is_done());
         assert!(matches!(coro.result, Some(CoroutineResult::Cancelled)));
@@ -651,12 +661,12 @@ mod tests {
     #[test]
     fn test_task_lifecycle() {
         let mut task = Task::new(1, "test_task", 1);
-        
+
         assert!(!task.done());
         assert!(!task.cancelled);
-        
+
         task.cancel();
-        
+
         assert!(task.done());
         assert!(task.cancelled);
     }
@@ -664,16 +674,16 @@ mod tests {
     #[test]
     fn test_event_loop_basic() {
         let mut loop_ = EventLoop::new();
-        
+
         assert!(!loop_.is_running());
         assert!(!loop_.is_closed());
-        
+
         loop_.run().unwrap();
         assert!(loop_.is_running());
-        
+
         loop_.stop();
         assert_eq!(loop_.state, EventLoopState::Stopping);
-        
+
         loop_.close();
         assert!(loop_.is_closed());
     }
@@ -681,10 +691,10 @@ mod tests {
     #[test]
     fn test_event_loop_create_task() {
         let mut loop_ = EventLoop::new();
-        
+
         let coro_id = loop_.create_coroutine("my_coro");
         let task_id = loop_.create_task(coro_id, "my_task").unwrap();
-        
+
         let task = loop_.get_task(task_id).unwrap();
         assert_eq!(task.name, "my_task");
         assert_eq!(task.coroutine_id, coro_id);
@@ -694,15 +704,15 @@ mod tests {
     #[test]
     fn test_event_loop_complete_coroutine() {
         let mut loop_ = EventLoop::new();
-        
+
         let coro_id = loop_.create_coroutine("my_coro");
         let task_id = loop_.create_task(coro_id, "my_task").unwrap();
-        
+
         loop_.complete_coroutine(coro_id, json!({"result": "success"})).unwrap();
-        
+
         let coro = loop_.get_coroutine(coro_id).unwrap();
         assert!(coro.is_done());
-        
+
         let task = loop_.get_task(task_id).unwrap();
         assert!(task.done());
     }
@@ -710,13 +720,13 @@ mod tests {
     #[test]
     fn test_event_loop_cancel_task() {
         let mut loop_ = EventLoop::new();
-        
+
         let coro_id = loop_.create_coroutine("my_coro");
         let task_id = loop_.create_task(coro_id, "my_task").unwrap();
-        
+
         let cancelled = loop_.cancel_task(task_id).unwrap();
         assert!(cancelled);
-        
+
         let task = loop_.get_task(task_id).unwrap();
         assert!(task.done());
         assert!(task.cancelled);
@@ -726,13 +736,13 @@ mod tests {
     fn test_async_context_manager() {
         let mut loop_ = EventLoop::new();
         let mut ctx = AsyncContextManager::new("my_context");
-        
+
         assert!(!ctx.entered);
-        
+
         let enter_coro = ctx.enter(&mut loop_);
         assert!(ctx.entered);
         assert_eq!(ctx.enter_coro, Some(enter_coro));
-        
+
         let exit_coro = ctx.exit(&mut loop_);
         assert!(!ctx.entered);
         assert_eq!(ctx.exit_coro, Some(exit_coro));
@@ -742,17 +752,17 @@ mod tests {
     fn test_async_iterator() {
         let items = vec![json!(1), json!(2), json!(3)];
         let mut iter = AsyncIterator::new("my_iter", items);
-        
+
         assert_eq!(iter.remaining(), 3);
-        
-        assert_eq!(iter.next(), Some(json!(1)));
-        assert_eq!(iter.next(), Some(json!(2)));
-        assert_eq!(iter.next(), Some(json!(3)));
-        assert_eq!(iter.next(), None);
-        
+
+        assert_eq!(iter.next_item(), Some(json!(1)));
+        assert_eq!(iter.next_item(), Some(json!(2)));
+        assert_eq!(iter.next_item(), Some(json!(3)));
+        assert_eq!(iter.next_item(), None);
+
         assert!(iter.exhausted);
         assert_eq!(iter.remaining(), 0);
-        
+
         iter.reset();
         assert!(!iter.exhausted);
         assert_eq!(iter.remaining(), 3);
@@ -761,20 +771,20 @@ mod tests {
     #[test]
     fn test_async_generator() {
         let mut gen = AsyncGenerator::new("my_gen");
-        
+
         assert!(!gen.closed);
-        
+
         gen.yield_value(json!(1));
         gen.yield_value(json!(2));
-        
+
         assert_eq!(gen.get_yielded(), &[json!(1), json!(2)]);
-        
+
         gen.send(json!("hello")).unwrap();
         assert_eq!(gen.get_sent(), Some(&json!("hello")));
-        
+
         gen.close();
         assert!(gen.closed);
-        
+
         // Can't send to closed generator
         assert!(gen.send(json!("world")).is_err());
     }
@@ -782,18 +792,18 @@ mod tests {
     #[test]
     fn test_event_loop_registry() {
         let mut registry = EventLoopRegistry::new();
-        
+
         // Get default loop
         let loop_ = registry.get_event_loop();
         assert!(!loop_.is_running());
-        
+
         // Create named loop
         let named_loop = registry.new_event_loop("custom");
         named_loop.run().unwrap();
-        
+
         // Switch back to default
         registry.set_event_loop("default").unwrap();
-        
+
         // Invalid loop name
         assert!(registry.set_event_loop("nonexistent").is_err());
     }
@@ -801,28 +811,28 @@ mod tests {
     #[test]
     fn test_pending_and_completed_tasks() {
         let mut loop_ = EventLoop::new();
-        
+
         let coro1 = loop_.create_coroutine("coro1");
         let coro2 = loop_.create_coroutine("coro2");
         let coro3 = loop_.create_coroutine("coro3");
-        
+
         let _task1 = loop_.create_task(coro1, "task1").unwrap();
         let task2 = loop_.create_task(coro2, "task2").unwrap();
         let _task3 = loop_.create_task(coro3, "task3").unwrap();
-        
+
         // All pending initially
         assert_eq!(loop_.pending_tasks().len(), 3);
         assert_eq!(loop_.completed_tasks().len(), 0);
-        
+
         // Complete one
         loop_.complete_coroutine(coro1, json!(null)).unwrap();
-        
+
         assert_eq!(loop_.pending_tasks().len(), 2);
         assert_eq!(loop_.completed_tasks().len(), 1);
-        
+
         // Cancel one
         loop_.cancel_task(task2).unwrap();
-        
+
         assert_eq!(loop_.pending_tasks().len(), 1);
         assert_eq!(loop_.completed_tasks().len(), 2);
     }

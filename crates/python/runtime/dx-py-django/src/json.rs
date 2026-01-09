@@ -11,13 +11,13 @@ use thiserror::Error;
 pub enum JsonError {
     #[error("JSON parse error: {0}")]
     ParseError(String),
-    
+
     #[error("JSON serialization error: {0}")]
     SerializeError(String),
-    
+
     #[error("Invalid UTF-8 in JSON: {0}")]
     Utf8Error(#[from] std::str::Utf8Error),
-    
+
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
 }
@@ -61,8 +61,7 @@ impl JsonParser {
     pub fn parse(&self, json: &str) -> Result<serde_json::Value, JsonError> {
         // Use serde_json for reliable parsing
         // simd-json requires mutable buffer and has lifetime issues
-        serde_json::from_str(json)
-            .map_err(|e| JsonError::ParseError(e.to_string()))
+        serde_json::from_str(json).map_err(|e| JsonError::ParseError(e.to_string()))
     }
 
     /// Parse JSON bytes to a serde_json::Value
@@ -74,33 +73,29 @@ impl JsonParser {
     /// Parse JSON string to a typed value
     pub fn parse_typed<T: for<'de> Deserialize<'de>>(&self, json: &str) -> Result<T, JsonError> {
         let mut bytes = json.as_bytes().to_vec();
-        
+
         match simd_json::from_slice(&mut bytes) {
             Ok(value) => Ok(value),
             Err(e) => {
                 // Fall back to serde_json
-                serde_json::from_str(json)
-                    .map_err(|_| JsonError::ParseError(e.to_string()))
+                serde_json::from_str(json).map_err(|_| JsonError::ParseError(e.to_string()))
             }
         }
     }
 
     /// Serialize a value to JSON string
     pub fn serialize<T: Serialize>(&self, value: &T) -> Result<String, JsonError> {
-        serde_json::to_string(value)
-            .map_err(|e| JsonError::SerializeError(e.to_string()))
+        serde_json::to_string(value).map_err(|e| JsonError::SerializeError(e.to_string()))
     }
 
     /// Serialize a value to pretty-printed JSON string
     pub fn serialize_pretty<T: Serialize>(&self, value: &T) -> Result<String, JsonError> {
-        serde_json::to_string_pretty(value)
-            .map_err(|e| JsonError::SerializeError(e.to_string()))
+        serde_json::to_string_pretty(value).map_err(|e| JsonError::SerializeError(e.to_string()))
     }
 
     /// Serialize a value to JSON bytes
     pub fn serialize_bytes<T: Serialize>(&self, value: &T) -> Result<Vec<u8>, JsonError> {
-        serde_json::to_vec(value)
-            .map_err(|e| JsonError::SerializeError(e.to_string()))
+        serde_json::to_vec(value).map_err(|e| JsonError::SerializeError(e.to_string()))
     }
 }
 

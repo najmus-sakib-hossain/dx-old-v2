@@ -139,13 +139,13 @@ impl TeardownSummary {
     }
 }
 
-
 /// Pending teardown entry
 #[derive(Debug, Clone)]
 struct PendingTeardown {
     /// The teardown code to execute
     code: TeardownCode,
     /// Context identifier (test, class, module, or session)
+    #[allow(dead_code)]
     context_id: u64,
 }
 
@@ -188,7 +188,13 @@ impl TeardownManager {
     /// This should be called after a yield-based fixture yields its value.
     /// The teardown code will be stored and executed later when the
     /// appropriate scope ends.
-    pub fn register(&mut self, fixture_id: FixtureId, fixture_name: String, scope: FixtureScope, code: TeardownCodeType) {
+    pub fn register(
+        &mut self,
+        fixture_id: FixtureId,
+        fixture_name: String,
+        scope: FixtureScope,
+        code: TeardownCodeType,
+    ) {
         let setup_order = self.setup_counter;
         self.setup_counter += 1;
 
@@ -207,18 +213,12 @@ impl TeardownManager {
             context_id,
         };
 
-        self.pending_by_scope
-            .entry(scope)
-            .or_default()
-            .push(pending);
+        self.pending_by_scope.entry(scope).or_default().push(pending);
     }
 
     /// Get the number of pending teardowns for a scope
     pub fn pending_count(&self, scope: FixtureScope) -> usize {
-        self.pending_by_scope
-            .get(&scope)
-            .map(|v| v.len())
-            .unwrap_or(0)
+        self.pending_by_scope.get(&scope).map(|v| v.len()).unwrap_or(0)
     }
 
     /// Get total number of pending teardowns across all scopes
@@ -238,11 +238,11 @@ impl TeardownManager {
     /// A is set up first, so B must be torn down first.
     fn get_pending_reversed(&mut self, scope: FixtureScope) -> Vec<TeardownCode> {
         let mut pending = self.pending_by_scope.remove(&scope).unwrap_or_default();
-        
+
         // Sort by setup_order descending (reverse order)
         // This ensures dependent fixtures are torn down before their dependencies
         pending.sort_by(|a, b| b.code.setup_order.cmp(&a.code.setup_order));
-        
+
         pending.into_iter().map(|p| p.code).collect()
     }
 
@@ -304,13 +304,15 @@ impl TeardownManager {
             FixtureScope::Module,
             FixtureScope::Session,
         ];
-        
+
         for scope in scopes {
             let teardowns = self.get_pending_reversed(scope);
             for teardown in teardowns {
                 let result = match executor(&teardown) {
                     Ok(()) => TeardownResult::success(teardown.fixture_id, teardown.fixture_name),
-                    Err(e) => TeardownResult::failure(teardown.fixture_id, teardown.fixture_name, e),
+                    Err(e) => {
+                        TeardownResult::failure(teardown.fixture_id, teardown.fixture_name, e)
+                    }
                 };
                 all_results.push(result);
             }
@@ -352,7 +354,9 @@ impl TeardownManager {
                 executor(&teardown)
             })) {
                 Ok(Ok(())) => TeardownResult::success(teardown.fixture_id, teardown.fixture_name),
-                Ok(Err(e)) => TeardownResult::failure(teardown.fixture_id, teardown.fixture_name, e),
+                Ok(Err(e)) => {
+                    TeardownResult::failure(teardown.fixture_id, teardown.fixture_name, e)
+                }
                 Err(_) => TeardownResult::failure(
                     teardown.fixture_id,
                     teardown.fixture_name,
@@ -388,8 +392,12 @@ impl TeardownManager {
                 let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     executor(&teardown)
                 })) {
-                    Ok(Ok(())) => TeardownResult::success(teardown.fixture_id, teardown.fixture_name),
-                    Ok(Err(e)) => TeardownResult::failure(teardown.fixture_id, teardown.fixture_name, e),
+                    Ok(Ok(())) => {
+                        TeardownResult::success(teardown.fixture_id, teardown.fixture_name)
+                    }
+                    Ok(Err(e)) => {
+                        TeardownResult::failure(teardown.fixture_id, teardown.fixture_name, e)
+                    }
                     Err(_) => TeardownResult::failure(
                         teardown.fixture_id,
                         teardown.fixture_name,
@@ -487,7 +495,7 @@ mod tests {
     #[test]
     fn test_register_teardown() {
         let mut manager = TeardownManager::new();
-        
+
         manager.register(
             FixtureId::new(1),
             "fixture1".to_string(),
@@ -503,7 +511,7 @@ mod tests {
     #[test]
     fn test_execute_scope_reverse_order() {
         let mut manager = TeardownManager::new();
-        
+
         // Register in order: 1, 2, 3
         for i in 1..=3 {
             manager.register(
@@ -529,7 +537,7 @@ mod tests {
     #[test]
     fn test_execute_continues_on_failure() {
         let mut manager = TeardownManager::new();
-        
+
         for i in 1..=3 {
             manager.register(
                 FixtureId::new(i),
@@ -553,7 +561,7 @@ mod tests {
         // All three should still execute
         assert_eq!(execution_order, vec![3, 2, 1]);
         assert_eq!(results.len(), 3);
-        
+
         // Check results
         assert!(results[0].success); // fixture 3
         assert!(!results[1].success); // fixture 2 failed
@@ -563,14 +571,14 @@ mod tests {
     #[test]
     fn test_scope_isolation() {
         let mut manager = TeardownManager::new();
-        
+
         manager.register(
             FixtureId::new(1),
             "func_fixture".to_string(),
             FixtureScope::Function,
             TeardownCodeType::Inline("cleanup_func".to_string()),
         );
-        
+
         manager.register(
             FixtureId::new(2),
             "module_fixture".to_string(),
@@ -584,7 +592,7 @@ mod tests {
         // Execute only function scope
         let results = manager.execute_scope(FixtureScope::Function, |_| Ok(()));
         assert_eq!(results.len(), 1);
-        
+
         // Module scope should still have pending
         assert_eq!(manager.pending_count(FixtureScope::Function), 0);
         assert_eq!(manager.pending_count(FixtureScope::Module), 1);
@@ -593,7 +601,7 @@ mod tests {
     #[test]
     fn test_context_tracking() {
         let mut manager = TeardownManager::new();
-        
+
         manager.set_context(FixtureScope::Function, 12345);
         assert_eq!(manager.get_context(FixtureScope::Function), Some(12345));
         assert_eq!(manager.get_context(FixtureScope::Module), None);
@@ -602,7 +610,7 @@ mod tests {
     #[test]
     fn test_get_teardown_order() {
         let mut manager = TeardownManager::new();
-        
+
         // Register fixtures simulating dependency order: config -> db -> app
         // Setup order: config (0), db (1), app (2)
         manager.register(
@@ -632,7 +640,7 @@ mod tests {
     #[test]
     fn test_dependency_chain_teardown() {
         let mut manager = TeardownManager::new();
-        
+
         // Simulate a dependency chain: a -> b -> c -> d
         // Setup order: d, c, b, a (dependencies first)
         let fixtures = ["d", "c", "b", "a"];
@@ -660,13 +668,21 @@ mod tests {
     fn test_teardown_summary() {
         let results = vec![
             TeardownResult::success(FixtureId::new(1), "fixture1".to_string()),
-            TeardownResult::failure(FixtureId::new(2), "fixture2".to_string(), "Error 1".to_string()),
+            TeardownResult::failure(
+                FixtureId::new(2),
+                "fixture2".to_string(),
+                "Error 1".to_string(),
+            ),
             TeardownResult::success(FixtureId::new(3), "fixture3".to_string()),
-            TeardownResult::failure(FixtureId::new(4), "fixture4".to_string(), "Error 2".to_string()),
+            TeardownResult::failure(
+                FixtureId::new(4),
+                "fixture4".to_string(),
+                "Error 2".to_string(),
+            ),
         ];
 
         let summary = TeardownSummary::from_results(&results);
-        
+
         assert_eq!(summary.total, 4);
         assert_eq!(summary.succeeded, 2);
         assert_eq!(summary.failed, 2);
@@ -683,7 +699,7 @@ mod tests {
         ];
 
         let summary = TeardownSummary::from_results(&results);
-        
+
         assert!(summary.all_succeeded());
         assert!(summary.error_report().is_none());
     }
@@ -691,7 +707,7 @@ mod tests {
     #[test]
     fn test_execute_after_test_failure() {
         let mut manager = TeardownManager::new();
-        
+
         for i in 1..=3 {
             manager.register(
                 FixtureId::new(i),
@@ -722,7 +738,7 @@ mod tests {
     #[test]
     fn test_multiple_failures_all_reported() {
         let mut manager = TeardownManager::new();
-        
+
         for i in 1..=4 {
             manager.register(
                 FixtureId::new(i),
@@ -745,7 +761,7 @@ mod tests {
         assert_eq!(summary.succeeded, 2);
         assert_eq!(summary.failed, 2);
         assert_eq!(summary.errors.len(), 2);
-        
+
         // Both errors should be reported
         let error_report = summary.error_report().unwrap();
         assert!(error_report.contains("fixture3"));
@@ -755,7 +771,7 @@ mod tests {
     #[test]
     fn test_scope_aware_teardown_function() {
         let mut manager = TeardownManager::new();
-        
+
         // Register fixtures in different scopes
         manager.register(
             FixtureId::new(1),
@@ -772,7 +788,7 @@ mod tests {
 
         // on_test_end should only teardown function-scoped fixtures
         let summary = manager.on_test_end(|_| Ok(()));
-        
+
         assert_eq!(summary.total, 1);
         assert!(!manager.has_pending_for_scope(FixtureScope::Function));
         assert!(manager.has_pending_for_scope(FixtureScope::Module));
@@ -781,7 +797,7 @@ mod tests {
     #[test]
     fn test_scope_aware_teardown_module() {
         let mut manager = TeardownManager::new();
-        
+
         manager.register(
             FixtureId::new(1),
             "module_fixture".to_string(),
@@ -797,7 +813,7 @@ mod tests {
 
         // on_module_end should only teardown module-scoped fixtures
         let summary = manager.on_module_end(|_| Ok(()));
-        
+
         assert_eq!(summary.total, 1);
         assert!(!manager.has_pending_for_scope(FixtureScope::Module));
         assert!(manager.has_pending_for_scope(FixtureScope::Session));
@@ -806,7 +822,7 @@ mod tests {
     #[test]
     fn test_scope_aware_teardown_session() {
         let mut manager = TeardownManager::new();
-        
+
         manager.register(
             FixtureId::new(1),
             "session_fixture".to_string(),
@@ -816,7 +832,7 @@ mod tests {
 
         // on_session_end should teardown session-scoped fixtures
         let summary = manager.on_session_end(|_| Ok(()));
-        
+
         assert_eq!(summary.total, 1);
         assert!(!manager.has_pending_for_scope(FixtureScope::Session));
     }
@@ -824,9 +840,9 @@ mod tests {
     #[test]
     fn test_scopes_with_pending() {
         let mut manager = TeardownManager::new();
-        
+
         assert!(manager.scopes_with_pending().is_empty());
-        
+
         manager.register(
             FixtureId::new(1),
             "func_fixture".to_string(),
@@ -851,7 +867,7 @@ mod tests {
     #[test]
     fn test_full_lifecycle_teardown() {
         let mut manager = TeardownManager::new();
-        
+
         // Simulate a full test lifecycle with fixtures at all scopes
         manager.register(
             FixtureId::new(1),
@@ -910,7 +926,15 @@ mod tests {
             Ok(())
         });
         assert_eq!(summary.total, 1);
-        assert_eq!(teardown_order, vec!["func_request", "class_client", "module_config", "session_db"]);
+        assert_eq!(
+            teardown_order,
+            vec![
+                "func_request",
+                "class_client",
+                "module_config",
+                "session_db"
+            ]
+        );
 
         // All teardowns complete
         assert!(!manager.has_pending());

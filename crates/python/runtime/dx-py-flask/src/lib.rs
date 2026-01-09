@@ -6,13 +6,12 @@
 //! - Jinja2 template compatibility
 //! - WSGI protocol support
 
-pub mod werkzeug;
 pub mod jinja;
+pub mod werkzeug;
 pub mod wsgi;
 
+pub use jinja::{JinjaContext, JinjaEngine, JinjaError, JinjaTemplate};
 pub use werkzeug::{
-    UrlRouter, Route, RouteMatch, RoutingError,
-    Request, Response, RequestError, ResponseBuilder,
+    Request, RequestError, Response, ResponseBuilder, Route, RouteMatch, RoutingError, UrlRouter,
 };
-pub use jinja::{JinjaEngine, JinjaTemplate, JinjaContext, JinjaError};
-pub use wsgi::{WsgiApp, WsgiEnviron, WsgiResponse, WsgiError};
+pub use wsgi::{WsgiApp, WsgiEnviron, WsgiError, WsgiResponse};

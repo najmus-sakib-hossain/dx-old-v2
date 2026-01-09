@@ -1114,7 +1114,7 @@ impl std::error::Error for BridgeError {}
 pub type BridgeResult<T> = Result<T, BridgeError>;
 
 /// PyObject Bridge - converts between DX-Py values and CPython PyObjects
-/// 
+///
 /// This bridge handles:
 /// - Converting DX-Py int/float/str/list/dict to PyObject
 /// - Converting PyObject back to DX-Py objects
@@ -1166,7 +1166,7 @@ impl PyObjectBridge {
     }
 
     /// Convert a DX-Py value to a PyObject
-    /// 
+    ///
     /// # Safety
     /// The returned PyObject must be properly reference counted.
     pub unsafe fn to_pyobject(&mut self, value: &DxValue) -> BridgeResult<*mut PyObject> {
@@ -1175,33 +1175,15 @@ impl PyObjectBridge {
                 // Return a "None" singleton (in full impl, this would be Py_None)
                 Ok(ptr::null_mut())
             }
-            DxValue::Bool(b) => {
-                self.create_bool_object(*b)
-            }
-            DxValue::Int(i) => {
-                self.create_int_object(*i)
-            }
-            DxValue::Float(f) => {
-                self.create_float_object(*f)
-            }
-            DxValue::String(s) => {
-                self.create_string_object(s)
-            }
-            DxValue::Bytes(b) => {
-                self.create_bytes_object(b)
-            }
-            DxValue::List(items) => {
-                self.create_list_object(items)
-            }
-            DxValue::Tuple(items) => {
-                self.create_tuple_object(items)
-            }
-            DxValue::Dict(pairs) => {
-                self.create_dict_object(pairs)
-            }
-            DxValue::Set(items) => {
-                self.create_set_object(items)
-            }
+            DxValue::Bool(b) => self.create_bool_object(*b),
+            DxValue::Int(i) => self.create_int_object(*i),
+            DxValue::Float(f) => self.create_float_object(*f),
+            DxValue::String(s) => self.create_string_object(s),
+            DxValue::Bytes(b) => self.create_bytes_object(b),
+            DxValue::List(items) => self.create_list_object(items),
+            DxValue::Tuple(items) => self.create_tuple_object(items),
+            DxValue::Dict(pairs) => self.create_dict_object(pairs),
+            DxValue::Set(items) => self.create_set_object(items),
             DxValue::PyObjectRef(ptr) => {
                 // Already a PyObject, just increment refcount
                 if !ptr.is_null() {
@@ -1213,7 +1195,7 @@ impl PyObjectBridge {
     }
 
     /// Convert a PyObject to a DX-Py value
-    /// 
+    ///
     /// # Safety
     /// The PyObject pointer must be valid.
     pub unsafe fn from_pyobject(&self, obj: *mut PyObject) -> BridgeResult<DxValue> {
@@ -1268,35 +1250,38 @@ impl PyObjectBridge {
     /// Create a PyObject representing a list
     unsafe fn create_list_object(&mut self, items: &[DxValue]) -> BridgeResult<*mut PyObject> {
         let obj = self.allocate_object(self.type_objects.list_type)?;
-        
+
         // Convert each item (in full impl, would add to list)
         for _item in items {
             // self.to_pyobject(item)?;
         }
-        
+
         Ok(obj)
     }
 
     /// Create a PyObject representing a tuple
     unsafe fn create_tuple_object(&mut self, items: &[DxValue]) -> BridgeResult<*mut PyObject> {
         let obj = self.allocate_object(self.type_objects.tuple_type)?;
-        
+
         for _item in items {
             // self.to_pyobject(item)?;
         }
-        
+
         Ok(obj)
     }
 
     /// Create a PyObject representing a dict
-    unsafe fn create_dict_object(&mut self, pairs: &[(DxValue, DxValue)]) -> BridgeResult<*mut PyObject> {
+    unsafe fn create_dict_object(
+        &mut self,
+        pairs: &[(DxValue, DxValue)],
+    ) -> BridgeResult<*mut PyObject> {
         let obj = self.allocate_object(self.type_objects.dict_type)?;
-        
+
         for (_key, _value) in pairs {
             // let key_obj = self.to_pyobject(key)?;
             // let value_obj = self.to_pyobject(value)?;
         }
-        
+
         Ok(obj)
     }
 
@@ -1304,33 +1289,39 @@ impl PyObjectBridge {
     unsafe fn create_set_object(&mut self, items: &[DxValue]) -> BridgeResult<*mut PyObject> {
         // Sets use a similar structure to dicts
         let obj = self.allocate_object(self.type_objects.dict_type)?;
-        
+
         for _item in items {
             // self.to_pyobject(item)?;
         }
-        
+
         Ok(obj)
     }
 
     /// Allocate a new PyObject
-    unsafe fn allocate_object(&mut self, type_obj: *mut PyTypeObject) -> BridgeResult<*mut PyObject> {
+    unsafe fn allocate_object(
+        &mut self,
+        type_obj: *mut PyTypeObject,
+    ) -> BridgeResult<*mut PyObject> {
         // Use Box to allocate memory safely
         let obj = Box::new(PyObject {
             ob_refcnt: AtomicI64::new(1),
             ob_type: type_obj,
         });
-        
+
         let ptr = Box::into_raw(obj);
-        
+
         // Track for cleanup
         self.allocated.push(ptr);
-        
+
         Ok(ptr)
     }
 
     /// Synchronize reference count for a PyObject
-    /// 
+    ///
     /// This ensures DX-Py's reference tracking matches the PyObject's refcount.
+    ///
+    /// # Safety
+    /// The caller must ensure that `obj` is either null or a valid pointer to a PyObject.
     pub unsafe fn sync_refcount(&self, obj: *mut PyObject) -> i64 {
         if obj.is_null() {
             return 0;
@@ -1344,6 +1335,9 @@ impl PyObjectBridge {
     }
 
     /// Clear all allocated objects (deallocate them)
+    ///
+    /// # Safety
+    /// The caller must ensure that no other code holds references to the allocated objects.
     pub unsafe fn clear(&mut self) {
         for obj in self.allocated.drain(..) {
             if !obj.is_null() {
@@ -1388,9 +1382,9 @@ pub fn dx_values_equal(a: &DxValue, b: &DxValue) -> bool {
                 return false;
             }
             // Simple comparison - in full impl would handle key ordering
-            a.iter().zip(b.iter()).all(|((k1, v1), (k2, v2))| {
-                dx_values_equal(k1, k2) && dx_values_equal(v1, v2)
-            })
+            a.iter()
+                .zip(b.iter())
+                .all(|((k1, v1), (k2, v2))| dx_values_equal(k1, k2) && dx_values_equal(v1, v2))
         }
         (DxValue::Set(a), DxValue::Set(b)) => {
             a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| dx_values_equal(x, y))
@@ -1441,8 +1435,11 @@ pub enum ApiCategory {
 impl ApiCategory {
     /// Get category from function name
     pub fn from_function_name(name: &str) -> Self {
-        if name.starts_with("Py_IncRef") || name.starts_with("Py_DecRef") || 
-           name.starts_with("Py_REFCNT") || name.starts_with("Py_TYPE") {
+        if name.starts_with("Py_IncRef")
+            || name.starts_with("Py_DecRef")
+            || name.starts_with("Py_REFCNT")
+            || name.starts_with("Py_TYPE")
+        {
             ApiCategory::ObjectCore
         } else if name.starts_with("PyType_") {
             ApiCategory::TypeSystem
@@ -1519,7 +1516,7 @@ impl MissingApiError {
         let priority = Self::infer_priority(&name);
         let workaround = Self::suggest_workaround(&name);
         let related = Self::find_related_functions(&name);
-        
+
         Self {
             function_name: name,
             category,
@@ -1532,16 +1529,25 @@ impl MissingApiError {
     /// Infer priority from function name
     fn infer_priority(name: &str) -> ApiPriority {
         // Critical functions that almost every extension needs
-        if name.starts_with("Py_IncRef") || name.starts_with("Py_DecRef") ||
-           name.starts_with("PyArg_ParseTuple") || name.starts_with("Py_BuildValue") ||
-           name.starts_with("PyErr_SetString") || name.starts_with("PyErr_Occurred") {
+        if name.starts_with("Py_IncRef")
+            || name.starts_with("Py_DecRef")
+            || name.starts_with("PyArg_ParseTuple")
+            || name.starts_with("Py_BuildValue")
+            || name.starts_with("PyErr_SetString")
+            || name.starts_with("PyErr_Occurred")
+        {
             ApiPriority::Critical
         }
         // Important functions used by many extensions
-        else if name.starts_with("PyObject_") || name.starts_with("PyType_") ||
-                name.starts_with("PyLong_") || name.starts_with("PyFloat_") ||
-                name.starts_with("PyUnicode_") || name.starts_with("PyList_") ||
-                name.starts_with("PyDict_") || name.starts_with("PyTuple_") {
+        else if name.starts_with("PyObject_")
+            || name.starts_with("PyType_")
+            || name.starts_with("PyLong_")
+            || name.starts_with("PyFloat_")
+            || name.starts_with("PyUnicode_")
+            || name.starts_with("PyList_")
+            || name.starts_with("PyDict_")
+            || name.starts_with("PyTuple_")
+        {
             ApiPriority::Important
         }
         // Optional functions
@@ -1559,9 +1565,7 @@ impl MissingApiError {
             "PyObject_GetAttrString" => {
                 Some("Use PyObject_GetAttr with a PyUnicode object".to_string())
             }
-            "PyErr_SetString" => {
-                Some("Return NULL to indicate an error occurred".to_string())
-            }
+            "PyErr_SetString" => Some("Return NULL to indicate an error occurred".to_string()),
             _ => None,
         }
     }
@@ -1569,7 +1573,7 @@ impl MissingApiError {
     /// Find related functions that might help
     fn find_related_functions(name: &str) -> Vec<String> {
         let mut related = Vec::new();
-        
+
         if name.contains("ParseTuple") {
             related.push("PyArg_ParseTuple".to_string());
             related.push("PyArg_ParseTupleAndKeywords".to_string());
@@ -1582,7 +1586,7 @@ impl MissingApiError {
             related.push("PyObject_SetAttr".to_string());
             related.push("PyObject_Call".to_string());
         }
-        
+
         related
     }
 
@@ -1594,15 +1598,15 @@ impl MissingApiError {
              Priority: {:?}",
             self.function_name, self.category, self.priority
         );
-        
+
         if let Some(ref workaround) = self.workaround {
             msg.push_str(&format!("\nWorkaround: {}", workaround));
         }
-        
+
         if !self.related_functions.is_empty() {
             msg.push_str(&format!("\nRelated functions: {}", self.related_functions.join(", ")));
         }
-        
+
         msg
     }
 }
@@ -1629,7 +1633,7 @@ impl ApiTracker {
     /// Create a new API tracker with known implemented functions
     pub fn new() -> Self {
         let mut implemented = HashSet::new();
-        
+
         // Register all implemented functions
         implemented.insert("Py_IncRef");
         implemented.insert("Py_DecRef");
@@ -1656,7 +1660,7 @@ impl ApiTracker {
         implemented.insert("PyArg_ParseTuple");
         implemented.insert("PyArg_ParseTupleAndKeywords");
         implemented.insert("Py_BuildValue");
-        
+
         Self {
             calls: RwLock::new(Vec::new()),
             missing: RwLock::new(HashSet::new()),
@@ -1669,7 +1673,7 @@ impl ApiTracker {
         if let Ok(mut calls) = self.calls.write() {
             calls.push(function_name.to_string());
         }
-        
+
         // Check if it's implemented
         if !self.implemented.contains(function_name) {
             if let Ok(mut missing) = self.missing.write() {
@@ -1685,24 +1689,17 @@ impl ApiTracker {
 
     /// Get all missing API functions that were called
     pub fn get_missing(&self) -> Vec<String> {
-        self.missing.read()
-            .map(|m| m.iter().cloned().collect())
-            .unwrap_or_default()
+        self.missing.read().map(|m| m.iter().cloned().collect()).unwrap_or_default()
     }
 
     /// Get all API calls made
     pub fn get_all_calls(&self) -> Vec<String> {
-        self.calls.read()
-            .map(|c| c.clone())
-            .unwrap_or_default()
+        self.calls.read().map(|c| c.clone()).unwrap_or_default()
     }
 
     /// Get missing API errors with detailed information
     pub fn get_missing_errors(&self) -> Vec<MissingApiError> {
-        self.get_missing()
-            .into_iter()
-            .map(MissingApiError::new)
-            .collect()
+        self.get_missing().into_iter().map(MissingApiError::new).collect()
     }
 
     /// Get coverage statistics
@@ -1710,7 +1707,7 @@ impl ApiTracker {
         let total_implemented = self.implemented.len();
         let missing_called = self.get_missing().len();
         let total_calls = self.calls.read().map(|c| c.len()).unwrap_or(0);
-        
+
         ApiCoverageStats {
             total_implemented,
             missing_called,
@@ -1775,7 +1772,7 @@ pub fn record_api_call(function_name: &str) {
 pub fn check_api_implemented(function_name: &str) -> Result<(), MissingApiError> {
     let tracker = get_api_tracker();
     tracker.record_call(function_name);
-    
+
     if tracker.is_implemented(function_name) {
         Ok(())
     } else {
@@ -1784,7 +1781,7 @@ pub fn check_api_implemented(function_name: &str) -> Result<(), MissingApiError>
 }
 
 /// Parse a tuple of arguments according to a format string
-/// 
+///
 /// Supported format characters:
 /// - `i`: int -> c_int
 /// - `l`: int -> c_long
@@ -1805,7 +1802,7 @@ pub fn check_api_implemented(function_name: &str) -> Result<(), MissingApiError>
 /// - `|`: following args are optional
 /// - `:`: end of format, followed by function name for errors
 /// - `;`: end of format, followed by error message
-/// 
+///
 /// # Safety
 /// The args pointer must be null or point to a valid PyObject tuple.
 /// The format pointer must be a valid null-terminated C string.
@@ -1820,23 +1817,23 @@ pub unsafe extern "C" fn PyArg_ParseTuple(
     if format.is_null() {
         return 0;
     }
-    
+
     // Parse the format string to validate it
     let format_str = match CStr::from_ptr(format).to_str() {
         Ok(s) => s,
         Err(_) => return 0,
     };
-    
+
     // Validate format string
     if !validate_format_string(format_str) {
         return 0;
     }
-    
+
     // In a full implementation, we would:
     // 1. Extract arguments from the tuple
     // 2. Parse each according to format
     // 3. Store results in va_list pointers
-    
+
     // For now, return success if args is not null and format is valid
     if args.is_null() {
         0
@@ -1846,7 +1843,7 @@ pub unsafe extern "C" fn PyArg_ParseTuple(
 }
 
 /// Parse a tuple with keyword arguments
-/// 
+///
 /// # Safety
 /// All pointers must be null or point to valid objects.
 #[no_mangle]
@@ -1860,16 +1857,16 @@ pub unsafe extern "C" fn PyArg_ParseTupleAndKeywords(
     if format.is_null() {
         return 0;
     }
-    
+
     let format_str = match CStr::from_ptr(format).to_str() {
         Ok(s) => s,
         Err(_) => return 0,
     };
-    
+
     if !validate_format_string(format_str) {
         return 0;
     }
-    
+
     // Validate keywords array if provided
     if !keywords.is_null() {
         let mut i = 0;
@@ -1881,7 +1878,7 @@ pub unsafe extern "C" fn PyArg_ParseTupleAndKeywords(
             i += 1;
         }
     }
-    
+
     if args.is_null() {
         0
     } else {
@@ -1892,7 +1889,7 @@ pub unsafe extern "C" fn PyArg_ParseTupleAndKeywords(
 /// Validate a format string for PyArg_ParseTuple
 fn validate_format_string(format: &str) -> bool {
     let mut chars = format.chars().peekable();
-    
+
     while let Some(c) = chars.next() {
         match c {
             // Integer formats
@@ -1940,12 +1937,12 @@ fn validate_format_string(format: &str) -> bool {
             }
         }
     }
-    
+
     true
 }
 
 /// Build a Python object from a format string and values
-/// 
+///
 /// Supported format characters:
 /// - `i`: c_int -> int
 /// - `l`: c_long -> int
@@ -1964,7 +1961,7 @@ fn validate_format_string(format: &str) -> bool {
 /// - `()`: tuple
 /// - `[]`: list
 /// - `{}`: dict
-/// 
+///
 /// # Safety
 /// The format pointer must be a valid null-terminated C string.
 /// The va_list must contain values matching the format string.
@@ -1976,28 +1973,28 @@ pub unsafe extern "C" fn Py_BuildValue(
     if format.is_null() {
         return ptr::null_mut();
     }
-    
+
     let format_str = match CStr::from_ptr(format).to_str() {
         Ok(s) => s,
         Err(_) => return ptr::null_mut(),
     };
-    
+
     // Empty format returns None
     if format_str.is_empty() {
         // Would return Py_None here
         return ptr::null_mut();
     }
-    
+
     // Validate format string
     if !validate_build_format_string(format_str) {
         return ptr::null_mut();
     }
-    
+
     // In a full implementation, we would:
     // 1. Parse the format string
     // 2. Extract values from va_list
     // 3. Build the appropriate Python object
-    
+
     // For now, return null (would return actual object in full impl)
     ptr::null_mut()
 }
@@ -2006,7 +2003,7 @@ pub unsafe extern "C" fn Py_BuildValue(
 fn validate_build_format_string(format: &str) -> bool {
     let mut depth = 0;
     let mut chars = format.chars().peekable();
-    
+
     while let Some(c) = chars.next() {
         match c {
             // Integer formats
@@ -2046,12 +2043,12 @@ fn validate_build_format_string(format: &str) -> bool {
             }
         }
     }
-    
+
     depth == 0
 }
 
 /// Parse a single argument from format
-/// 
+///
 /// # Safety
 /// The value pointer must be valid for the format character.
 pub unsafe fn parse_single_arg(
@@ -2060,13 +2057,9 @@ pub unsafe fn parse_single_arg(
     _value_ptr: *mut c_void,
 ) -> ArgParseResult<ParsedArg> {
     if obj.is_null() {
-        return Err(ArgParseError::new(
-            "NULL object",
-            Some(format_char),
-            0,
-        ));
+        return Err(ArgParseError::new("NULL object", Some(format_char), 0));
     }
-    
+
     match format_char {
         'i' | 'l' | 'L' | 'n' => {
             // Would extract integer from PyObject
@@ -2264,7 +2257,7 @@ mod tests {
         assert!(validate_format_string("ii|s"));
         assert!(validate_format_string("s:function_name"));
         assert!(validate_format_string("i;error message"));
-        
+
         // Invalid format strings
         assert!(!validate_format_string("X")); // Unknown format
         assert!(!validate_format_string("@")); // Unknown format
@@ -2280,7 +2273,7 @@ mod tests {
         assert!(validate_build_format_string("O"));
         assert!(validate_build_format_string("N"));
         assert!(validate_build_format_string("s#"));
-        
+
         // Invalid format strings
         assert!(!validate_build_format_string(")")); // Unmatched
         assert!(!validate_build_format_string("(i")); // Unmatched
@@ -2317,36 +2310,33 @@ mod tests {
     fn test_dx_value_equality() {
         // None
         assert!(dx_values_equal(&DxValue::None, &DxValue::None));
-        
+
         // Bool
         assert!(dx_values_equal(&DxValue::Bool(true), &DxValue::Bool(true)));
         assert!(!dx_values_equal(&DxValue::Bool(true), &DxValue::Bool(false)));
-        
+
         // Int
         assert!(dx_values_equal(&DxValue::Int(42), &DxValue::Int(42)));
         assert!(!dx_values_equal(&DxValue::Int(42), &DxValue::Int(43)));
-        
+
         // Float
-        assert!(dx_values_equal(&DxValue::Float(3.14), &DxValue::Float(3.14)));
-        
+        assert!(dx_values_equal(&DxValue::Float(3.125), &DxValue::Float(3.125)));
+
         // String
         assert!(dx_values_equal(
             &DxValue::String("hello".to_string()),
             &DxValue::String("hello".to_string())
         ));
-        
+
         // Bytes
-        assert!(dx_values_equal(
-            &DxValue::Bytes(vec![1, 2, 3]),
-            &DxValue::Bytes(vec![1, 2, 3])
-        ));
-        
+        assert!(dx_values_equal(&DxValue::Bytes(vec![1, 2, 3]), &DxValue::Bytes(vec![1, 2, 3])));
+
         // List
         assert!(dx_values_equal(
             &DxValue::List(vec![DxValue::Int(1), DxValue::Int(2)]),
             &DxValue::List(vec![DxValue::Int(1), DxValue::Int(2)])
         ));
-        
+
         // Different types
         assert!(!dx_values_equal(&DxValue::Int(42), &DxValue::Float(42.0)));
     }
@@ -2385,7 +2375,7 @@ mod tests {
     fn test_bridge_error_display() {
         let err = BridgeError::new("test error");
         assert_eq!(format!("{}", err), "test error");
-        
+
         let err_with_types = BridgeError::with_types("conversion failed", "int", "str");
         assert!(format!("{}", err_with_types).contains("int"));
         assert!(format!("{}", err_with_types).contains("str"));
@@ -2396,9 +2386,15 @@ mod tests {
         assert_eq!(ApiCategory::from_function_name("Py_IncRef"), ApiCategory::ObjectCore);
         assert_eq!(ApiCategory::from_function_name("PyType_Ready"), ApiCategory::TypeSystem);
         assert_eq!(ApiCategory::from_function_name("PyNumber_Add"), ApiCategory::NumberProtocol);
-        assert_eq!(ApiCategory::from_function_name("PySequence_Length"), ApiCategory::SequenceProtocol);
+        assert_eq!(
+            ApiCategory::from_function_name("PySequence_Length"),
+            ApiCategory::SequenceProtocol
+        );
         assert_eq!(ApiCategory::from_function_name("PyMapping_Keys"), ApiCategory::MappingProtocol);
-        assert_eq!(ApiCategory::from_function_name("PyBuffer_Release"), ApiCategory::BufferProtocol);
+        assert_eq!(
+            ApiCategory::from_function_name("PyBuffer_Release"),
+            ApiCategory::BufferProtocol
+        );
         assert_eq!(ApiCategory::from_function_name("PyArg_ParseTuple"), ApiCategory::ArgParsing);
         assert_eq!(ApiCategory::from_function_name("PyErr_SetString"), ApiCategory::ErrorHandling);
         assert_eq!(ApiCategory::from_function_name("PyMem_Malloc"), ApiCategory::MemoryAlloc);
@@ -2413,7 +2409,7 @@ mod tests {
         let err = MissingApiError::new("PyNumber_Add");
         assert_eq!(err.function_name, "PyNumber_Add");
         assert_eq!(err.category, ApiCategory::NumberProtocol);
-        
+
         let formatted = err.format_error();
         assert!(formatted.contains("PyNumber_Add"));
         assert!(formatted.contains("NumberProtocol"));
@@ -2422,11 +2418,11 @@ mod tests {
     #[test]
     fn test_api_tracker_basic() {
         let tracker = ApiTracker::new();
-        
+
         // Check implemented function
         assert!(tracker.is_implemented("Py_IncRef"));
         assert!(tracker.is_implemented("PyArg_ParseTuple"));
-        
+
         // Check unimplemented function
         assert!(!tracker.is_implemented("PyNumber_Add"));
     }
@@ -2434,15 +2430,15 @@ mod tests {
     #[test]
     fn test_api_tracker_record_calls() {
         let tracker = ApiTracker::new();
-        
+
         // Record some calls
         tracker.record_call("Py_IncRef");
         tracker.record_call("PyNumber_Add"); // Not implemented
         tracker.record_call("Py_DecRef");
-        
+
         let calls = tracker.get_all_calls();
         assert_eq!(calls.len(), 3);
-        
+
         let missing = tracker.get_missing();
         assert_eq!(missing.len(), 1);
         assert!(missing.contains(&"PyNumber_Add".to_string()));
@@ -2451,10 +2447,10 @@ mod tests {
     #[test]
     fn test_api_coverage_stats() {
         let tracker = ApiTracker::new();
-        
+
         tracker.record_call("Py_IncRef");
         tracker.record_call("PyNumber_Add"); // Not implemented
-        
+
         let stats = tracker.coverage_stats();
         assert!(stats.total_implemented > 0);
         assert_eq!(stats.missing_called, 1);
@@ -2467,11 +2463,11 @@ mod tests {
         // Implemented function should succeed
         let result = check_api_implemented("Py_IncRef");
         assert!(result.is_ok());
-        
+
         // Unimplemented function should fail with detailed error
         let result = check_api_implemented("PyNumber_Add");
         assert!(result.is_err());
-        
+
         let err = result.unwrap_err();
         assert_eq!(err.function_name, "PyNumber_Add");
     }

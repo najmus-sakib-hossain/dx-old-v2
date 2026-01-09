@@ -12,16 +12,16 @@ use thiserror::Error;
 pub enum AsgiError {
     #[error("Invalid ASGI scope: {0}")]
     InvalidScope(String),
-    
+
     #[error("Invalid ASGI message: {0}")]
     InvalidMessage(String),
-    
+
     #[error("Application error: {0}")]
     ApplicationError(String),
-    
+
     #[error("Connection closed")]
     ConnectionClosed,
-    
+
     #[error("Timeout")]
     Timeout,
 }
@@ -82,7 +82,6 @@ impl Default for AsgiVersion {
         }
     }
 }
-
 
 impl AsgiScope {
     /// Create a new HTTP scope
@@ -169,7 +168,8 @@ impl AsgiScope {
     /// Get a header value by name (case-insensitive)
     pub fn get_header(&self, name: &[u8]) -> Option<&[u8]> {
         let name_lower: Vec<u8> = name.iter().map(|b| b.to_ascii_lowercase()).collect();
-        self.headers.iter()
+        self.headers
+            .iter()
             .find(|(n, _)| {
                 let n_lower: Vec<u8> = n.iter().map(|b| b.to_ascii_lowercase()).collect();
                 n_lower == name_lower
@@ -184,8 +184,7 @@ impl AsgiScope {
 
     /// Get query string as string
     pub fn query_str(&self) -> Option<String> {
-        self.query_string.as_ref()
-            .map(|q| String::from_utf8_lossy(q).to_string())
+        self.query_string.as_ref().map(|q| String::from_utf8_lossy(q).to_string())
     }
 }
 
@@ -195,88 +194,78 @@ impl AsgiScope {
 pub enum AsgiMessage {
     /// HTTP request body
     #[serde(rename = "http.request")]
-    HttpRequest {
-        body: Vec<u8>,
-        more_body: bool,
-    },
-    
+    HttpRequest { body: Vec<u8>, more_body: bool },
+
     /// HTTP response start
     #[serde(rename = "http.response.start")]
     HttpResponseStart {
         status: u16,
         headers: Vec<(Vec<u8>, Vec<u8>)>,
     },
-    
+
     /// HTTP response body
     #[serde(rename = "http.response.body")]
-    HttpResponseBody {
-        body: Vec<u8>,
-        more_body: bool,
-    },
-    
+    HttpResponseBody { body: Vec<u8>, more_body: bool },
+
     /// HTTP disconnect
     #[serde(rename = "http.disconnect")]
     HttpDisconnect,
-    
+
     /// WebSocket connect
     #[serde(rename = "websocket.connect")]
     WebsocketConnect,
-    
+
     /// WebSocket accept
     #[serde(rename = "websocket.accept")]
     WebsocketAccept {
         subprotocol: Option<String>,
         headers: Vec<(Vec<u8>, Vec<u8>)>,
     },
-    
+
     /// WebSocket receive
     #[serde(rename = "websocket.receive")]
     WebsocketReceive {
         bytes: Option<Vec<u8>>,
         text: Option<String>,
     },
-    
+
     /// WebSocket send
     #[serde(rename = "websocket.send")]
     WebsocketSend {
         bytes: Option<Vec<u8>>,
         text: Option<String>,
     },
-    
+
     /// WebSocket close
     #[serde(rename = "websocket.close")]
     WebsocketClose {
         code: Option<u16>,
         reason: Option<String>,
     },
-    
+
     /// Lifespan startup
     #[serde(rename = "lifespan.startup")]
     LifespanStartup,
-    
+
     /// Lifespan startup complete
     #[serde(rename = "lifespan.startup.complete")]
     LifespanStartupComplete,
-    
+
     /// Lifespan startup failed
     #[serde(rename = "lifespan.startup.failed")]
-    LifespanStartupFailed {
-        message: String,
-    },
-    
+    LifespanStartupFailed { message: String },
+
     /// Lifespan shutdown
     #[serde(rename = "lifespan.shutdown")]
     LifespanShutdown,
-    
+
     /// Lifespan shutdown complete
     #[serde(rename = "lifespan.shutdown.complete")]
     LifespanShutdownComplete,
-    
+
     /// Lifespan shutdown failed
     #[serde(rename = "lifespan.shutdown.failed")]
-    LifespanShutdownFailed {
-        message: String,
-    },
+    LifespanShutdownFailed { message: String },
 }
 
 impl AsgiMessage {
@@ -311,7 +300,6 @@ impl AsgiMessage {
         }
     }
 }
-
 
 /// ASGI application trait (simplified for sync testing)
 pub trait AsgiApp: Send + Sync {
@@ -353,7 +341,9 @@ pub struct MemorySend {
 
 impl MemorySend {
     pub fn new() -> Self {
-        Self { messages: Vec::new() }
+        Self {
+            messages: Vec::new(),
+        }
     }
 
     pub fn messages(&self) -> &[AsgiMessage] {
@@ -497,7 +487,7 @@ impl HttpConnection {
         if scope.scope_type != ScopeType::Http {
             return Err(AsgiError::InvalidScope("Expected HTTP scope".to_string()));
         }
-        
+
         Ok(Self {
             state: HttpConnectionState::Pending,
             scope,
@@ -519,11 +509,15 @@ impl HttpConnection {
     }
 
     /// Start the response
-    pub fn start_response(&mut self, status: u16, headers: Vec<(Vec<u8>, Vec<u8>)>) -> Result<(), AsgiError> {
+    pub fn start_response(
+        &mut self,
+        status: u16,
+        headers: Vec<(Vec<u8>, Vec<u8>)>,
+    ) -> Result<(), AsgiError> {
         if self.state == HttpConnectionState::ResponseStarted {
             return Err(AsgiError::InvalidMessage("Response already started".to_string()));
         }
-        
+
         self.response_status = Some(status);
         self.response_headers = headers;
         self.state = HttpConnectionState::ResponseStarted;
@@ -535,7 +529,7 @@ impl HttpConnection {
         if self.state != HttpConnectionState::ResponseStarted {
             return Err(AsgiError::InvalidMessage("Response not started".to_string()));
         }
-        
+
         self.response_body.extend(body);
         if !more_body {
             self.state = HttpConnectionState::Complete;
@@ -607,7 +601,7 @@ impl WebSocketConnection {
         if scope.scope_type != ScopeType::Websocket {
             return Err(AsgiError::InvalidScope("Expected WebSocket scope".to_string()));
         }
-        
+
         Ok(Self {
             state: WebSocketState::Connecting,
             scope,
@@ -620,10 +614,17 @@ impl WebSocketConnection {
     }
 
     /// Accept the connection
-    pub fn accept(&mut self, subprotocol: Option<String>, headers: Vec<(Vec<u8>, Vec<u8>)>) -> AsgiMessage {
+    pub fn accept(
+        &mut self,
+        subprotocol: Option<String>,
+        headers: Vec<(Vec<u8>, Vec<u8>)>,
+    ) -> AsgiMessage {
         self.state = WebSocketState::Connected;
         self.subprotocol = subprotocol.clone();
-        AsgiMessage::WebsocketAccept { subprotocol, headers }
+        AsgiMessage::WebsocketAccept {
+            subprotocol,
+            headers,
+        }
     }
 
     /// Receive a message
@@ -631,7 +632,7 @@ impl WebSocketConnection {
         if self.state != WebSocketState::Connected {
             return Err(AsgiError::InvalidMessage("WebSocket not connected".to_string()));
         }
-        
+
         match &message {
             AsgiMessage::WebsocketReceive { .. } => {
                 self.received.push(message);
@@ -652,7 +653,7 @@ impl WebSocketConnection {
         if self.state != WebSocketState::Connected {
             return Err(AsgiError::InvalidMessage("WebSocket not connected".to_string()));
         }
-        
+
         match &message {
             AsgiMessage::WebsocketSend { .. } => {
                 self.sent.push(message);
@@ -677,7 +678,8 @@ impl WebSocketConnection {
 
     /// Get received text messages
     pub fn get_text_messages(&self) -> Vec<&str> {
-        self.received.iter()
+        self.received
+            .iter()
             .filter_map(|m| {
                 if let AsgiMessage::WebsocketReceive { text: Some(t), .. } = m {
                     Some(t.as_str())
@@ -690,7 +692,8 @@ impl WebSocketConnection {
 
     /// Get received binary messages
     pub fn get_binary_messages(&self) -> Vec<&[u8]> {
-        self.received.iter()
+        self.received
+            .iter()
             .filter_map(|m| {
                 if let AsgiMessage::WebsocketReceive { bytes: Some(b), .. } = m {
                     Some(b.as_slice())
@@ -711,7 +714,7 @@ mod tests {
         let scope = AsgiScope::http("GET", "/api/users")
             .with_header(b"content-type".to_vec(), b"application/json".to_vec())
             .with_query(b"page=1".to_vec());
-        
+
         assert_eq!(scope.scope_type, ScopeType::Http);
         assert_eq!(scope.method, Some("GET".to_string()));
         assert_eq!(scope.path, Some("/api/users".to_string()));
@@ -721,7 +724,7 @@ mod tests {
     #[test]
     fn test_asgi_scope_websocket() {
         let scope = AsgiScope::websocket("/ws/chat");
-        
+
         assert_eq!(scope.scope_type, ScopeType::Websocket);
         assert_eq!(scope.scheme, Some("ws".to_string()));
         assert_eq!(scope.path, Some("/ws/chat".to_string()));
@@ -730,7 +733,7 @@ mod tests {
     #[test]
     fn test_asgi_scope_lifespan() {
         let scope = AsgiScope::lifespan();
-        
+
         assert_eq!(scope.scope_type, ScopeType::Lifespan);
         assert!(scope.path.is_none());
     }
@@ -738,7 +741,7 @@ mod tests {
     #[test]
     fn test_asgi_message_http_request() {
         let msg = AsgiMessage::http_request(b"hello".to_vec(), false);
-        
+
         if let AsgiMessage::HttpRequest { body, more_body } = msg {
             assert_eq!(body, b"hello");
             assert!(!more_body);
@@ -749,11 +752,9 @@ mod tests {
 
     #[test]
     fn test_asgi_message_http_response() {
-        let headers = vec![
-            (b"content-type".to_vec(), b"text/plain".to_vec()),
-        ];
+        let headers = vec![(b"content-type".to_vec(), b"text/plain".to_vec())];
         let msg = AsgiMessage::http_response_start(200, headers);
-        
+
         if let AsgiMessage::HttpResponseStart { status, headers } = msg {
             assert_eq!(status, 200);
             assert_eq!(headers.len(), 1);
@@ -765,7 +766,7 @@ mod tests {
     #[test]
     fn test_asgi_message_websocket() {
         let msg = AsgiMessage::websocket_text("Hello, WebSocket!");
-        
+
         if let AsgiMessage::WebsocketSend { bytes, text } = msg {
             assert!(bytes.is_none());
             assert_eq!(text, Some("Hello, WebSocket!".to_string()));
@@ -779,7 +780,7 @@ mod tests {
         let scope = AsgiScope::http("GET", "/")
             .with_header(b"Content-Type".to_vec(), b"application/json".to_vec())
             .with_header(b"X-Custom".to_vec(), b"value".to_vec());
-        
+
         // Case-insensitive lookup
         assert_eq!(scope.get_header(b"content-type"), Some(b"application/json".as_slice()));
         assert_eq!(scope.get_header(b"CONTENT-TYPE"), Some(b"application/json".as_slice()));
@@ -790,14 +791,14 @@ mod tests {
     #[test]
     fn test_lifespan_handler() {
         let mut handler = LifespanHandler::new();
-        
+
         assert!(!handler.is_ready());
-        
+
         // Handle startup
         let response = handler.handle(&AsgiMessage::LifespanStartup).unwrap();
         assert!(matches!(response, Some(AsgiMessage::LifespanStartupComplete)));
         assert!(handler.is_ready());
-        
+
         // Handle shutdown
         let response = handler.handle(&AsgiMessage::LifespanShutdown).unwrap();
         assert!(matches!(response, Some(AsgiMessage::LifespanShutdownComplete)));
@@ -807,7 +808,7 @@ mod tests {
     #[test]
     fn test_lifespan_handler_failure() {
         let mut handler = LifespanHandler::new();
-        
+
         let msg = handler.fail_startup("Database connection failed");
         assert!(matches!(msg, AsgiMessage::LifespanStartupFailed { .. }));
         assert!(!handler.is_ready());
@@ -817,9 +818,9 @@ mod tests {
     #[test]
     fn test_lifespan_handler_state() {
         let mut handler = LifespanHandler::new();
-        
+
         handler.set_state("db_pool", serde_json::json!({"size": 10}));
-        
+
         let state = handler.get_state("db_pool").unwrap();
         assert_eq!(state["size"], 10);
     }
@@ -828,19 +829,19 @@ mod tests {
     fn test_http_connection() {
         let scope = AsgiScope::http("POST", "/api/users");
         let mut conn = HttpConnection::new(scope).unwrap();
-        
+
         assert_eq!(conn.state, HttpConnectionState::Pending);
-        
+
         // Receive body
         conn.receive_body(b"hello".to_vec(), false);
         assert_eq!(conn.state, HttpConnectionState::Processing);
         assert_eq!(conn.get_request_body(), b"hello");
-        
+
         // Start response
         let headers = vec![(b"content-type".to_vec(), b"text/plain".to_vec())];
         conn.start_response(200, headers).unwrap();
         assert_eq!(conn.state, HttpConnectionState::ResponseStarted);
-        
+
         // Send body
         conn.send_body(b"world".to_vec(), false).unwrap();
         assert_eq!(conn.state, HttpConnectionState::Complete);
@@ -851,11 +852,11 @@ mod tests {
     fn test_http_connection_chunked() {
         let scope = AsgiScope::http("POST", "/upload");
         let mut conn = HttpConnection::new(scope).unwrap();
-        
+
         // Receive body in chunks
         conn.receive_body(b"chunk1".to_vec(), true);
         assert_eq!(conn.state, HttpConnectionState::Pending);
-        
+
         conn.receive_body(b"chunk2".to_vec(), false);
         assert_eq!(conn.state, HttpConnectionState::Processing);
         assert_eq!(conn.get_request_body(), b"chunk1chunk2");
@@ -865,26 +866,27 @@ mod tests {
     fn test_websocket_connection() {
         let scope = AsgiScope::websocket("/ws/chat");
         let mut conn = WebSocketConnection::new(scope).unwrap();
-        
+
         assert_eq!(conn.state, WebSocketState::Connecting);
-        
+
         // Accept connection
         let msg = conn.accept(Some("graphql-ws".to_string()), vec![]);
         assert!(matches!(msg, AsgiMessage::WebsocketAccept { .. }));
         assert_eq!(conn.state, WebSocketState::Connected);
         assert!(conn.is_open());
-        
+
         // Send message
         conn.send(AsgiMessage::websocket_text("Hello")).unwrap();
         assert_eq!(conn.sent.len(), 1);
-        
+
         // Receive message
         conn.receive(AsgiMessage::WebsocketReceive {
             bytes: None,
             text: Some("Hi there".to_string()),
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(conn.get_text_messages(), vec!["Hi there"]);
-        
+
         // Close connection
         let close_msg = conn.close(Some(1000), Some("Normal closure".to_string()));
         assert!(matches!(close_msg, AsgiMessage::WebsocketClose { .. }));
@@ -896,14 +898,15 @@ mod tests {
     fn test_websocket_binary_messages() {
         let scope = AsgiScope::websocket("/ws/binary");
         let mut conn = WebSocketConnection::new(scope).unwrap();
-        
+
         conn.accept(None, vec![]);
-        
+
         conn.receive(AsgiMessage::WebsocketReceive {
             bytes: Some(vec![1, 2, 3, 4]),
             text: None,
-        }).unwrap();
-        
+        })
+        .unwrap();
+
         let binary = conn.get_binary_messages();
         assert_eq!(binary.len(), 1);
         assert_eq!(binary[0], &[1, 2, 3, 4]);

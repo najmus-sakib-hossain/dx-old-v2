@@ -9,14 +9,14 @@
 //! - Flask test suite execution
 
 use crate::{
-    FrameworkInfo, FrameworkTestResult, TestRunner, TestRunConfig,
-    TestResultParser, TestFormat, FailureCategorizer, FailureCategory, TestFailure,
+    FailureCategorizer, FailureCategory, FrameworkInfo, FrameworkTestResult, TestFailure,
+    TestFormat, TestResultParser, TestRunConfig, TestRunner,
 };
+use chrono::Utc;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::Duration;
 use std::process::Stdio;
-use chrono::Utc;
+use std::time::Duration;
 use thiserror::Error;
 
 /// Errors that can occur during Flask validation
@@ -24,29 +24,28 @@ use thiserror::Error;
 pub enum FlaskValidationError {
     #[error("Failed to create Flask app: {0}")]
     AppCreationFailed(String),
-    
+
     #[error("Route registration failed: {0}")]
     RouteRegistrationFailed(String),
-    
+
     #[error("HTTP request handling failed: {0}")]
     RequestHandlingFailed(String),
-    
+
     #[error("Template rendering failed: {0}")]
     TemplateRenderingFailed(String),
-    
+
     #[error("Flask test suite failed: {0}")]
     TestSuiteFailed(String),
-    
+
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
-    
+
     #[error("Timeout waiting for operation")]
     Timeout,
-    
+
     #[error("Flask not installed or not found")]
     FlaskNotFound,
 }
-
 
 /// Flask validation configuration
 #[derive(Debug, Clone)]
@@ -137,7 +136,6 @@ impl FlaskValidationConfig {
         self
     }
 }
-
 
 /// Flask validator
 pub struct FlaskValidator {
@@ -317,7 +315,6 @@ impl FlaskValidator {
     }
 }
 
-
 impl FlaskValidator {
     /// Test Flask app creation
     fn test_app_creation(&self) -> Result<String, FlaskValidationError> {
@@ -344,7 +341,7 @@ print("Flask app creation passed")
 "#;
 
         let output = self.run_python_script(test_script)?;
-        
+
         if output.contains("Flask app creation passed") {
             Ok("Flask app creation validated successfully".to_string())
         } else {
@@ -398,7 +395,7 @@ print("Flask route registration passed")
 "#;
 
         let output = self.run_python_script(test_script)?;
-        
+
         if output.contains("Flask route registration passed") {
             Ok("Flask route registration validated successfully".to_string())
         } else {
@@ -463,7 +460,7 @@ print("Flask request handling passed")
 "#;
 
         let output = self.run_python_script(test_script)?;
-        
+
         if output.contains("Flask request handling passed") {
             Ok("Flask request handling validated successfully".to_string())
         } else {
@@ -471,7 +468,6 @@ print("Flask request handling passed")
         }
     }
 }
-
 
 impl FlaskValidator {
     /// Test Jinja2 template rendering
@@ -523,7 +519,7 @@ print("Flask template rendering passed")
 "#;
 
         let output = self.run_python_script(test_script)?;
-        
+
         if output.contains("Flask template rendering passed") {
             Ok("Flask template rendering validated successfully".to_string())
         } else {
@@ -589,7 +585,7 @@ print("Werkzeug compatibility passed")
 "#;
 
         let output = self.run_python_script(test_script)?;
-        
+
         if output.contains("Werkzeug compatibility passed") {
             Ok("Werkzeug compatibility validated successfully".to_string())
         } else {
@@ -597,7 +593,6 @@ print("Werkzeug compatibility passed")
         }
     }
 }
-
 
 impl FlaskValidator {
     /// Run Flask's test suite
@@ -697,9 +692,7 @@ impl FlaskValidator {
         let stderr = String::from_utf8_lossy(&output.stderr);
 
         if !output.status.success() {
-            return Err(FlaskValidationError::TestSuiteFailed(
-                format!("{}\n{}", stdout, stderr)
-            ));
+            return Err(FlaskValidationError::TestSuiteFailed(format!("{}\n{}", stdout, stderr)));
         }
 
         Ok(format!("{}\n{}", stdout, stderr))
@@ -725,7 +718,6 @@ pub struct FlaskTestResult {
     pub output: String,
     pub failures_by_category: HashMap<FailureCategory, Vec<TestFailure>>,
 }
-
 
 /// Flask test categories for detailed reporting
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -803,7 +795,11 @@ pub struct SubsystemResult {
 
 impl SubsystemResult {
     pub fn pass_rate(&self) -> f64 {
-        if self.total == 0 { 0.0 } else { self.passed as f64 / self.total as f64 }
+        if self.total == 0 {
+            0.0
+        } else {
+            self.passed as f64 / self.total as f64
+        }
     }
 }
 
@@ -828,7 +824,6 @@ impl Default for WerkzeugStatus {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -840,7 +835,7 @@ mod tests {
             .with_timeout(Duration::from_secs(60))
             .with_interpreter("python3")
             .with_test_server_port(9000);
-        
+
         assert_eq!(config.flask_version, "3.0");
         assert_eq!(config.project_path, Some("/tmp/test".to_string()));
         assert_eq!(config.timeout, Duration::from_secs(60));
@@ -866,7 +861,7 @@ mod tests {
         let config = FlaskValidationConfig::new("3.0");
         let validator = FlaskValidator::new(config);
         let info = validator.framework_info();
-        
+
         assert_eq!(info.name, "Flask");
         assert_eq!(info.version, "3.0");
         assert_eq!(info.min_pass_rate, 0.95);
@@ -874,17 +869,47 @@ mod tests {
 
     #[test]
     fn test_flask_test_category() {
-        assert_eq!(FlaskTestCategory::from_test_name("test_route_matching"), FlaskTestCategory::Routing);
-        assert_eq!(FlaskTestCategory::from_test_name("test_url_building"), FlaskTestCategory::Routing);
-        assert_eq!(FlaskTestCategory::from_test_name("test_request_parsing"), FlaskTestCategory::Requests);
-        assert_eq!(FlaskTestCategory::from_test_name("test_response_headers"), FlaskTestCategory::Responses);
-        assert_eq!(FlaskTestCategory::from_test_name("test_template_render"), FlaskTestCategory::Templates);
-        assert_eq!(FlaskTestCategory::from_test_name("test_jinja_filters"), FlaskTestCategory::Templates);
-        assert_eq!(FlaskTestCategory::from_test_name("test_session_data"), FlaskTestCategory::Sessions);
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_route_matching"),
+            FlaskTestCategory::Routing
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_url_building"),
+            FlaskTestCategory::Routing
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_request_parsing"),
+            FlaskTestCategory::Requests
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_response_headers"),
+            FlaskTestCategory::Responses
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_template_render"),
+            FlaskTestCategory::Templates
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_jinja_filters"),
+            FlaskTestCategory::Templates
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_session_data"),
+            FlaskTestCategory::Sessions
+        );
         // Note: "blueprint_routes" contains "route" so it matches Routing first
-        assert_eq!(FlaskTestCategory::from_test_name("test_blueprints"), FlaskTestCategory::Blueprints);
-        assert_eq!(FlaskTestCategory::from_test_name("test_error_handler"), FlaskTestCategory::ErrorHandling);
-        assert_eq!(FlaskTestCategory::from_test_name("test_werkzeug_local"), FlaskTestCategory::Werkzeug);
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_blueprints"),
+            FlaskTestCategory::Blueprints
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_error_handler"),
+            FlaskTestCategory::ErrorHandling
+        );
+        assert_eq!(
+            FlaskTestCategory::from_test_name("test_werkzeug_local"),
+            FlaskTestCategory::Werkzeug
+        );
         assert_eq!(FlaskTestCategory::from_test_name("test_something"), FlaskTestCategory::Core);
     }
 
@@ -924,14 +949,14 @@ mod tests {
     fn test_parse_pytest_output() {
         let config = FlaskValidationConfig::default();
         let validator = FlaskValidator::new(config);
-        
+
         let output = r#"
 test_basic.py::test_index PASSED
 test_basic.py::test_users PASSED
 test_basic.py::test_error FAILED
 ========================= 2 passed, 1 failed in 0.5s =========================
 "#;
-        
+
         let (total, passed, failed, _failures) = validator.parse_pytest_output(output);
         assert_eq!(total, 3);
         assert_eq!(passed, 2);
@@ -942,13 +967,13 @@ test_basic.py::test_error FAILED
     fn test_parse_pytest_output_all_passed() {
         let config = FlaskValidationConfig::default();
         let validator = FlaskValidator::new(config);
-        
+
         let output = r#"
 test_basic.py::test_index PASSED
 test_basic.py::test_users PASSED
 ========================= 2 passed in 0.3s =========================
 "#;
-        
+
         let (total, passed, failed, _failures) = validator.parse_pytest_output(output);
         assert_eq!(total, 2);
         assert_eq!(passed, 2);
