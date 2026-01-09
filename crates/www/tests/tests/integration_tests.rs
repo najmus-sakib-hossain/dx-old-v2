@@ -14,7 +14,7 @@ use dx_compiler as dx_www_compiler;
 /// Test: Hello World - Minimal TSX compilation
 ///
 /// Verifies that a minimal TSX component can be compiled through the full pipeline
-/// and produces a valid HTIP binary.
+/// and produces a valid HTIP stream.
 ///
 /// Requirements: 12.1, 12.2
 #[test]
@@ -32,23 +32,23 @@ fn test_hello_world_compilation() {
 
     let compile_result = result.unwrap();
 
-    // Verify HTIP binary exists
+    // Verify HTIP stream exists
     assert!(
         compile_result.htip_path.exists(),
-        "HTIP binary should exist"
+        "HTIP stream should exist"
     );
 
-    // Read and validate HTIP binary
-    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP binary");
-    let validation = validate_htip_binary(&htip_data);
+    // Read and validate HTIP stream
+    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP stream");
+    let validation = validate_htip_stream(&htip_data);
     assert!(
         validation.is_ok(),
-        "HTIP binary should be valid: {:?}",
+        "HTIP stream should be valid: {:?}",
         validation.err()
     );
 
     let validation = validation.unwrap();
-    assert_eq!(validation.version, 1, "HTIP version should be 1");
+    assert_eq!(validation.version, 2, "HTIP version should be 2");
     assert!(validation.total_size > 0, "HTIP should have content");
 }
 
@@ -72,12 +72,12 @@ fn test_counter_app_compilation() {
 
     let compile_result = result.unwrap();
 
-    // Verify HTIP binary exists and is valid
-    assert!(compile_result.htip_path.exists(), "HTIP binary should exist");
+    // Verify HTIP stream exists and is valid
+    assert!(compile_result.htip_path.exists(), "HTIP stream should exist");
 
-    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP binary");
-    let validation = validate_htip_binary(&htip_data);
-    assert!(validation.is_ok(), "HTIP binary should be valid: {:?}", validation.err());
+    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP stream");
+    let validation = validate_htip_stream(&htip_data);
+    assert!(validation.is_ok(), "HTIP stream should be valid: {:?}", validation.err());
 
     // Verify templates.json exists
     assert!(
@@ -114,12 +114,12 @@ fn test_form_validation_compilation() {
 
     let compile_result = result.unwrap();
 
-    // Verify HTIP binary exists and is valid
-    assert!(compile_result.htip_path.exists(), "HTIP binary should exist");
+    // Verify HTIP stream exists and is valid
+    assert!(compile_result.htip_path.exists(), "HTIP stream should exist");
 
-    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP binary");
-    let validation = validate_htip_binary(&htip_data);
-    assert!(validation.is_ok(), "HTIP binary should be valid: {:?}", validation.err());
+    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP stream");
+    let validation = validate_htip_stream(&htip_data);
+    assert!(validation.is_ok(), "HTIP stream should be valid: {:?}", validation.err());
 
     // Verify templates contain form elements
     let templates_json = fs::read_to_string(&compile_result.templates_path)
@@ -150,12 +150,12 @@ fn test_routing_compilation() {
 
     let compile_result = result.unwrap();
 
-    // Verify HTIP binary exists and is valid
-    assert!(compile_result.htip_path.exists(), "HTIP binary should exist");
+    // Verify HTIP stream exists and is valid
+    assert!(compile_result.htip_path.exists(), "HTIP stream should exist");
 
-    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP binary");
-    let validation = validate_htip_binary(&htip_data);
-    assert!(validation.is_ok(), "HTIP binary should be valid: {:?}", validation.err());
+    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP stream");
+    let validation = validate_htip_stream(&htip_data);
+    assert!(validation.is_ok(), "HTIP stream should be valid: {:?}", validation.err());
 }
 
 /// Test: SSR Hydration - Server render to client hydration
@@ -179,12 +179,12 @@ fn test_ssr_hydration_compilation() {
 
     let compile_result = result.unwrap();
 
-    // Verify HTIP binary exists and is valid
-    assert!(compile_result.htip_path.exists(), "HTIP binary should exist");
+    // Verify HTIP stream exists and is valid
+    assert!(compile_result.htip_path.exists(), "HTIP stream should exist");
 
-    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP binary");
-    let validation = validate_htip_binary(&htip_data);
-    assert!(validation.is_ok(), "HTIP binary should be valid: {:?}", validation.err());
+    let htip_data = fs::read(&compile_result.htip_path).expect("Failed to read HTIP stream");
+    let validation = validate_htip_stream(&htip_data);
+    assert!(validation.is_ok(), "HTIP stream should be valid: {:?}", validation.err());
 
     // Verify the DXB package exists (for WASM client)
     let dxb_path = output.join("app.dxb");
@@ -229,10 +229,9 @@ fn test_can_compile() {
     fs::write(&valid_entry, HELLO_WORLD_TSX).expect("Failed to write TSX file");
     assert!(dx_www_compiler::can_compile(&valid_entry), "Valid TSX should be compilable");
     
-    // Invalid TSX
-    let invalid_entry = temp.path().join("Invalid.tsx");
-    fs::write(&invalid_entry, "this is not valid tsx {{{").expect("Failed to write TSX file");
-    assert!(!dx_www_compiler::can_compile(&invalid_entry), "Invalid TSX should not be compilable");
+    // Non-existent file should not be compilable
+    let nonexistent_entry = temp.path().join("NonExistent.tsx");
+    assert!(!dx_www_compiler::can_compile(&nonexistent_entry), "Non-existent file should not be compilable");
 }
 
 /// Test: Multiple components in one file

@@ -3,10 +3,113 @@
 use anyhow::Result;
 use std::path::Path;
 
-/// HTIP magic bytes
-pub const HTIP_MAGIC: &[u8] = b"HTIP";
+/// DXB magic bytes (DX = DX Binary)
+pub const DXB_MAGIC: &[u8] = b"DX";
 
-/// Validates that a byte slice is a valid HTIP binary
+/// HTIP magic bytes - stored as u16 0x4458 in little-endian = [0x58, 0x44] = "XD"
+pub const HTIP_MAGIC_LE: &[u8] = &[0x58, 0x44];
+
+/// HTIP magic bytes (DXB1 = DX Binary v1) - used in binary crate
+pub const HTIP_MAGIC: &[u8] = b"DXB1";
+
+/// Validates that a byte slice is a valid HTIP stream (core codegen format)
+/// This is the raw HTIP stream format used by core/src/codegen.rs
+pub fn validate_htip_stream(data: &[u8]) -> Result<HtipStreamValidation> {
+    if data.len() < 16 {
+        anyhow::bail!("HTIP stream too short: {} bytes", data.len());
+    }
+
+    // Check magic bytes (u16 0x4458 in little-endian = [0x58, 0x44])
+    if &data[0..2] != HTIP_MAGIC_LE {
+        anyhow::bail!(
+            "Invalid HTIP stream magic: expected {:?}, got {:?}",
+            HTIP_MAGIC_LE,
+            &data[0..2]
+        );
+    }
+
+    // Check version
+    let version = data[2];
+    if version != 2 {
+        anyhow::bail!("Unsupported HTIP stream version: {}", version);
+    }
+
+    // Parse header fields
+    let flags = data[3];
+    let template_count = u16::from_le_bytes([data[4], data[5]]);
+    let string_count = u16::from_le_bytes([data[6], data[7]]);
+    let opcode_count = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
+    let payload_size = u32::from_le_bytes([data[12], data[13], data[14], data[15]]);
+
+    Ok(HtipStreamValidation {
+        version,
+        flags,
+        template_count,
+        string_count,
+        opcode_count,
+        payload_size,
+        total_size: data.len(),
+    })
+}
+
+/// Result of HTIP stream validation
+#[derive(Debug, Clone)]
+pub struct HtipStreamValidation {
+    pub version: u8,
+    pub flags: u8,
+    pub template_count: u16,
+    pub string_count: u16,
+    pub opcode_count: u32,
+    pub payload_size: u32,
+    pub total_size: usize,
+}
+
+/// Validates that a byte slice is a valid DXB binary (packer format)
+pub fn validate_dxb_binary(data: &[u8]) -> Result<DxbValidation> {
+    if data.len() < 8 {
+        anyhow::bail!("DXB binary too short: {} bytes", data.len());
+    }
+
+    // Check magic bytes (2 bytes: "DX")
+    if &data[0..2] != DXB_MAGIC {
+        anyhow::bail!(
+            "Invalid DXB magic: expected {:?}, got {:?}",
+            DXB_MAGIC,
+            &data[0..2]
+        );
+    }
+
+    // Check version
+    let version = data[2];
+    if version != 1 {
+        anyhow::bail!("Unsupported DXB version: {}", version);
+    }
+
+    // Check mode flag (byte 3)
+    let mode = data[3];
+    let is_htip_mode = mode == 0x01;
+
+    // Read payload size (4 bytes, little endian)
+    let payload_size = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
+
+    Ok(DxbValidation {
+        version,
+        is_htip_mode,
+        payload_size,
+        total_size: data.len(),
+    })
+}
+
+/// Result of DXB validation
+#[derive(Debug, Clone)]
+pub struct DxbValidation {
+    pub version: u8,
+    pub is_htip_mode: bool,
+    pub payload_size: usize,
+    pub total_size: usize,
+}
+
+/// Validates that a byte slice is a valid HTIP binary (binary crate format)
 pub fn validate_htip_binary(data: &[u8]) -> Result<HtipValidation> {
     if data.len() < 8 {
         anyhow::bail!("HTIP binary too short: {} bytes", data.len());
@@ -160,7 +263,7 @@ mod tests {
 
     #[test]
     fn test_validate_htip_too_short() {
-        let result = validate_htip_binary(&[0x48, 0x54, 0x49, 0x50]);
+        let result = validate_htip_binary(&[0x44, 0x58, 0x42, 0x31]);
         assert!(result.is_err());
     }
 
@@ -174,7 +277,7 @@ mod tests {
     fn test_validate_htip_valid_minimal() {
         // Valid minimal HTIP: magic + version + flags + reserved + EOF
         let data = [
-            0x48, 0x54, 0x49, 0x50, // HTIP magic
+            0x44, 0x58, 0x42, 0x31, // DXB1 magic
             0x01, // version 1
             0x00, // flags
             0x00, 0x00, // reserved
@@ -186,6 +289,24 @@ mod tests {
         assert_eq!(validation.version, 1);
         assert_eq!(validation.template_count, 0);
         assert_eq!(validation.instruction_count, 0);
+    }
+
+    #[test]
+    fn test_validate_dxb_valid() {
+        // Valid DXB: magic + version + mode + size + payload
+        let data = [
+            0x44, 0x58, // DX magic
+            0x01, // version 1
+            0x01, // mode (HTIP)
+            0x04, 0x00, 0x00, 0x00, // size = 4
+            0x00, 0x00, 0x00, 0x00, // payload
+        ];
+        let result = validate_dxb_binary(&data);
+        assert!(result.is_ok());
+        let validation = result.unwrap();
+        assert_eq!(validation.version, 1);
+        assert!(validation.is_htip_mode);
+        assert_eq!(validation.payload_size, 4);
     }
 
     #[test]
