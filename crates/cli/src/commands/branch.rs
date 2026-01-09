@@ -5,7 +5,7 @@
 use anyhow::Result;
 use clap::Subcommand;
 
-use crate::daemon_client::DaemonClient;
+use crate::daemon_client::{DaemonClient, RetryConfig};
 
 /// Branch control commands
 #[derive(Subcommand, Debug)]
@@ -64,7 +64,7 @@ async fn show_status() -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
     let status = client.get_branch_status()?;
 
     // Display current branch color
@@ -140,7 +140,7 @@ async fn approve_changes(all: bool, id: Option<String>) -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
 
     if all {
         let count = client.approve_all_pending()?;
@@ -169,7 +169,7 @@ async fn reject_changes(all: bool, id: Option<String>) -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
 
     if all {
         let count = client.reject_all_pending()?;
@@ -198,7 +198,7 @@ async fn show_history(limit: usize) -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
     let history = client.get_branch_history(limit)?;
 
     println!("{} Branch History (last {} entries):", style("📜").cyan(), limit);

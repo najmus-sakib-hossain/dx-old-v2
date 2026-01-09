@@ -5,7 +5,7 @@
 use anyhow::Result;
 use clap::Subcommand;
 
-use crate::daemon_client::DaemonClient;
+use crate::daemon_client::{DaemonClient, RetryConfig};
 
 /// Tool management commands
 #[derive(Subcommand, Debug)]
@@ -61,7 +61,7 @@ async fn list_tools(verbose: bool) -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
     let tools = client.list_tools()?;
 
     println!("{} Registered Tools ({} total)", style("🔧").cyan(), tools.len());
@@ -115,7 +115,7 @@ async fn run_tool(tool_name: &str, args: Vec<String>) -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
 
     println!("{} Running tool: {}", style("▶").cyan(), style(tool_name).bold());
 
@@ -165,7 +165,7 @@ async fn enable_tool(tool_name: &str) -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
     client.enable_tool(tool_name)?;
 
     println!("{} Tool {} enabled", style("✓").green(), style(tool_name).bold());
@@ -182,7 +182,7 @@ async fn disable_tool(tool_name: &str) -> Result<()> {
         return Ok(());
     }
 
-    let mut client = DaemonClient::connect()?;
+    let mut client = DaemonClient::connect_with_retry(RetryConfig::default())?;
     client.disable_tool(tool_name)?;
 
     println!("{} Tool {} disabled", style("○").dim(), style(tool_name).bold());

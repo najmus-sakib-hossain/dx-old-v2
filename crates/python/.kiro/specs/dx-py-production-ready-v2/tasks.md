@@ -39,49 +39,49 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - **Property 3: String Search Consistency**
     - **Validates: Requirements 1.1-1.10**
 
-- [-] 2. Implement List Methods
-  - [-] 2.1 Implement append(), extend(), insert() on PyList
+- [x] 2. Implement List Methods
+  - [x] 2.1 Implement append(), extend(), insert() on PyList
     - Add `append(&self, item: PyValue)` method
     - Add `extend(&self, items: &[PyValue])` method
     - Add `insert(&self, index: i64, item: PyValue)` method
     - Ensure thread-safety with interior mutability
     - _Requirements: 2.1, 2.2, 2.3_
 
-  - [ ] 2.2 Implement remove(), pop(), clear() on PyList
+  - [x] 2.2 Implement remove(), pop(), clear() on PyList
     - Add `remove(&self, item: &PyValue) -> RuntimeResult<()>`
     - Add `pop(&self, index: Option<i64>) -> RuntimeResult<PyValue>`
     - Add `clear(&self)` method
     - Handle IndexError for empty list pop
     - _Requirements: 2.4, 2.5, 2.6, 2.11_
 
-  - [ ] 2.3 Implement sort(), reverse(), index(), count()
+  - [x] 2.3 Implement sort(), reverse(), index(), count()
     - Add `sort(&self) -> RuntimeResult<()>` with comparison
     - Add `reverse(&self)` for in-place reversal
     - Add `index_of(&self, item: &PyValue) -> RuntimeResult<i64>`
     - Add `count(&self, item: &PyValue) -> i64`
     - _Requirements: 2.7, 2.8, 2.9, 2.10_
 
-  - [ ] 2.4 Wire list methods to interpreter's LOAD_ATTR
+  - [x] 2.4 Wire list methods to interpreter's LOAD_ATTR
     - Modify `dispatcher.rs` to handle list attribute access
     - Create `BoundMethod::List` variant for method binding
     - Implement method call dispatch for list methods
     - _Requirements: 2.1-2.11_
 
-  - [ ] 2.5 Write property tests for list methods
+  - [x] 2.5 Write property tests for list methods
     - **Property 4: List Append Invariant**
     - **Property 5: List Sort Ordering**
     - **Property 6: List Reverse Round-Trip**
     - **Property 7: List Pop Consistency**
     - **Validates: Requirements 2.1-2.11**
 
-- [ ] 3. Implement Dict Methods
-  - [ ] 3.1 Implement keys(), values(), items() on PyDict
+- [-] 3. Implement Dict Methods
+  - [x] 3.1 Implement keys(), values(), items() on PyDict
     - Add `keys_list(&self) -> PyValue` returning list of keys
     - Add `values_list(&self) -> PyValue` returning list of values
     - Add `items_list(&self) -> PyValue` returning list of tuples
     - _Requirements: 3.1, 3.2, 3.3_
 
-  - [ ] 3.2 Implement get(), pop(), update(), clear()
+  - [x] 3.2 Implement get(), pop(), update(), clear()
     - Add `get_with_default(&self, key, default) -> PyValue`
     - Add `pop(&self, key, default?) -> RuntimeResult<PyValue>`
     - Add `update(&self, other: &PyDict)`
@@ -89,13 +89,13 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - Handle KeyError for missing keys
     - _Requirements: 3.4, 3.5, 3.6, 3.7, 3.8, 3.9_
 
-  - [ ] 3.3 Wire dict methods to interpreter's LOAD_ATTR
+  - [x] 3.3 Wire dict methods to interpreter's LOAD_ATTR
     - Modify `dispatcher.rs` to handle dict attribute access
     - Create `BoundMethod::Dict` variant for method binding
     - Implement method call dispatch for dict methods
     - _Requirements: 3.1-3.9_
 
-  - [ ] 3.4 Write property tests for dict methods
+  - [-] 3.4 Write property tests for dict methods
     - **Property 8: Dict Keys-Values-Items Consistency**
     - **Property 9: Dict Get Consistency**
     - **Property 10: Dict Update Merge**

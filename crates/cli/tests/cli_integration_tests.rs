@@ -125,3 +125,86 @@ fn test_quiet_short_flag() {
     let mut cmd = dx_cmd();
     cmd.args(["-q", "--help"]).assert().success();
 }
+
+
+// ============================================================================
+// Shell Completion Tests
+// ============================================================================
+
+/// Test that --generate-completion bash outputs valid bash completion script
+/// _Requirements: 5.1_
+#[test]
+fn test_generate_completion_bash() {
+    let mut cmd = dx_cmd();
+    cmd.arg("--generate-completion")
+        .arg("bash")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("_dx()"))
+        .stdout(predicate::str::contains("complete"));
+}
+
+/// Test that --generate-completion zsh outputs valid zsh completion script
+/// _Requirements: 5.2_
+#[test]
+fn test_generate_completion_zsh() {
+    let mut cmd = dx_cmd();
+    cmd.arg("--generate-completion")
+        .arg("zsh")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("#compdef dx"))
+        .stdout(predicate::str::contains("_dx"));
+}
+
+/// Test that --generate-completion fish outputs valid fish completion script
+/// _Requirements: 5.3_
+#[test]
+fn test_generate_completion_fish() {
+    let mut cmd = dx_cmd();
+    cmd.arg("--generate-completion")
+        .arg("fish")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("complete"))
+        .stdout(predicate::str::contains("-c dx"));
+}
+
+/// Test that --generate-completion powershell outputs valid PowerShell completion script
+/// _Requirements: 5.4_
+#[test]
+fn test_generate_completion_powershell() {
+    let mut cmd = dx_cmd();
+    cmd.arg("--generate-completion")
+        .arg("powershell")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Register-ArgumentCompleter"))
+        .stdout(predicate::str::contains("dx"));
+}
+
+/// Test that --generate-completion with invalid shell returns error
+/// _Requirements: 5.5_
+#[test]
+fn test_generate_completion_invalid_shell() {
+    let mut cmd = dx_cmd();
+    cmd.arg("--generate-completion")
+        .arg("invalid-shell")
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("error"));
+}
+
+/// Test that bash completion includes subcommands
+/// _Requirements: 5.1_
+#[test]
+fn test_bash_completion_includes_subcommands() {
+    let mut cmd = dx_cmd();
+    cmd.arg("--generate-completion")
+        .arg("bash")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("forge"))
+        .stdout(predicate::str::contains("tools"))
+        .stdout(predicate::str::contains("branch"));
+}

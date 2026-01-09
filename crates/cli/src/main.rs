@@ -3,7 +3,8 @@
 //! Controls all DX tools and the Forge daemon.
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
+use clap_complete::{generate, Shell};
 use std::path::PathBuf;
 
 mod commands;
@@ -41,8 +42,12 @@ struct Cli {
     #[arg(short, long, global = true)]
     quiet: bool,
 
+    /// Generate shell completion script for the specified shell
+    #[arg(long, value_name = "SHELL")]
+    generate_completion: Option<Shell>,
+
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
@@ -180,6 +185,13 @@ enum Commands {
 async fn main() {
     let cli = Cli::parse();
 
+    // Handle shell completion generation first (before any other initialization)
+    if let Some(shell) = cli.generate_completion {
+        let mut cmd = Cli::command();
+        generate(shell, &mut cmd, "dx", &mut std::io::stdout());
+        return;
+    }
+
     // Initialize logging based on verbose/quiet flags
     if let Err(e) = logging::init(cli.verbose, cli.quiet) {
         eprintln!("Warning: Failed to initialize logging: {}", e);
@@ -190,7 +202,16 @@ async fn main() {
         tracing::warn!("Failed to register signal handlers: {}", e);
     }
 
-    let result = run_command(cli.command).await;
+    // Require a command if not generating completions
+    let command = match cli.command {
+        Some(cmd) => cmd,
+        None => {
+            eprintln!("Error: A subcommand is required. Use --help for usage information.");
+            std::process::exit(1);
+        }
+    };
+
+    let result = run_command(command).await;
 
     // Handle exit codes centrally
     if let Err(e) = result {

@@ -6,68 +6,68 @@ This plan implements the production-ready improvements for the DX CLI in increme
 
 ## Tasks
 
-- [-] 1. Fix signal handler bug
-  - [-] 1.1 Replace boolean flag with atomic counter in signal.rs
+- [x] 1. Fix signal handler bug
+  - [x] 1.1 Replace boolean flag with atomic counter in signal.rs
     - Change `SHUTDOWN_REQUESTED: AtomicBool` to `SIGNAL_COUNT: AtomicU32`
     - Update `register_handlers()` to use `fetch_add` and check count
     - First signal (count=0) logs graceful shutdown, subsequent signals force exit
     - _Requirements: 1.1, 1.2, 1.3_
-  - [ ] 1.2 Update `is_shutdown_requested()` to check counter > 0
+  - [x] 1.2 Update `is_shutdown_requested()` to check counter > 0
     - Modify function to return `SIGNAL_COUNT.load(Ordering::SeqCst) > 0`
     - Update `reset_shutdown_flag()` to reset counter to 0
     - _Requirements: 1.1_
-  - [ ] 1.3 Write unit tests for signal handler logic
+  - [x] 1.3 Write unit tests for signal handler logic
     - Test counter increments on simulated signals
     - Test `is_shutdown_requested()` returns correct values
     - _Requirements: 1.1, 1.2, 1.3_
 
-- [ ] 2. Add daemon client retry logic
-  - [ ] 2.1 Create RetryConfig struct in daemon_client.rs
+- [x] 2. Add daemon client retry logic
+  - [x] 2.1 Create RetryConfig struct in daemon_client.rs
     - Define `max_attempts`, `initial_delay_ms`, `max_delay_ms` fields
     - Implement `Default` trait with sensible values (3 attempts, 100ms initial, 2000ms max)
     - _Requirements: 3.1_
-  - [ ] 2.2 Implement `connect_with_retry()` method
+  - [x] 2.2 Implement `connect_with_retry()` method
     - Loop up to `max_attempts` times
     - Use exponential backoff: delay doubles each attempt, capped at max
     - Log each retry attempt at debug level
     - Return helpful error message on final failure
     - _Requirements: 3.1, 3.2, 3.4_
-  - [ ] 2.3 Write property test for exponential backoff
+  - [x] 2.3 Write property test for exponential backoff
     - **Property 1: Retry with Exponential Backoff**
     - **Validates: Requirements 3.1**
-  - [ ] 2.4 Update command handlers to use `connect_with_retry()`
+  - [x] 2.4 Update command handlers to use `connect_with_retry()`
     - Replace direct `connect()` calls with `connect_with_retry()`
     - _Requirements: 3.1, 3.2_
 
-- [ ] 3. Enforce version compatibility
-  - [ ] 3.1 Modify `perform_handshake()` to fail on incompatibility
+- [x] 3. Enforce version compatibility
+  - [x] 3.1 Modify `perform_handshake()` to fail on incompatibility
     - Return `Err` when `response.compatible` is false
     - Include clear error message with upgrade instructions
     - Remove the current behavior that logs and continues
     - _Requirements: 4.1, 4.2, 4.3_
-  - [ ] 3.2 Write property test for handshake compatibility
+  - [x] 3.2 Write property test for handshake compatibility
     - **Property 2: Incompatible Handshake Returns Error**
     - **Validates: Requirements 4.1, 4.3**
 
-- [ ] 4. Checkpoint - Ensure all tests pass
+- [x] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. Add shell completion generation
-  - [ ] 5.1 Add clap_complete dependency to Cargo.toml
+- [x] 5. Add shell completion generation
+  - [x] 5.1 Add clap_complete dependency to Cargo.toml
     - Add `clap_complete = "4.5"` to dependencies
     - _Requirements: 5.5_
-  - [ ] 5.2 Add `--generate-completion` flag to CLI struct
+  - [x] 5.2 Add `--generate-completion` flag to CLI struct
     - Add optional `Shell` argument to Cli struct
     - Handle completion generation before normal command processing
     - Output completion script to stdout
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
-  - [ ] 5.3 Write integration tests for completion generation
+  - [x] 5.3 Write integration tests for completion generation
     - Test bash completion output contains expected patterns
     - Test zsh, fish, powershell completion outputs
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 6. Add update checker
-  - [ ] 6.1 Create src/update.rs module
+- [-] 6. Add update checker
+  - [-] 6.1 Create src/update.rs module
     - Define `UpdateCache` struct with `checked_at` and `latest_version`
     - Define `UpdateResult` enum (UpToDate, UpdateAvailable)
     - Define `UpdateChecker` struct with cache path

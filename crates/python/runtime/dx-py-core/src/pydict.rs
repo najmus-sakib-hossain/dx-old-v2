@@ -222,6 +222,63 @@ impl PyDict {
         }
         new_dict
     }
+
+    // ============================================
+    // Python-facing methods that return PyValue
+    // ============================================
+
+    /// dict.keys() -> list of keys as PyValue
+    /// Returns a PyValue::List containing all keys
+    pub fn keys_list(&self) -> PyValue {
+        let keys: Vec<PyValue> = self.entries.iter().map(|r| r.key().to_value()).collect();
+        PyValue::List(std::sync::Arc::new(crate::pylist::PyList::from_values(keys)))
+    }
+
+    /// dict.values() -> list of values as PyValue
+    /// Returns a PyValue::List containing all values
+    pub fn values_list(&self) -> PyValue {
+        let values: Vec<PyValue> = self.entries.iter().map(|r| r.value().clone()).collect();
+        PyValue::List(std::sync::Arc::new(crate::pylist::PyList::from_values(values)))
+    }
+
+    /// dict.items() -> list of (key, value) tuples as PyValue
+    /// Returns a PyValue::List containing PyValue::Tuple pairs
+    pub fn items_list(&self) -> PyValue {
+        let items: Vec<PyValue> = self
+            .entries
+            .iter()
+            .map(|r| {
+                let key = r.key().to_value();
+                let value = r.value().clone();
+                PyValue::Tuple(std::sync::Arc::new(crate::PyTuple::pair(key, value)))
+            })
+            .collect();
+        PyValue::List(std::sync::Arc::new(crate::pylist::PyList::from_values(items)))
+    }
+
+    /// dict.get(key, default=None) -> value
+    /// Returns the value for key if present, otherwise returns default
+    pub fn get_with_default(&self, key: &PyKey, default: PyValue) -> PyValue {
+        self.entries.get(key).map(|v| v.clone()).unwrap_or(default)
+    }
+
+    /// dict.pop(key, default?) -> value
+    /// Removes and returns the value for key, or default if key not found
+    /// Raises KeyError if key not found and no default provided
+    pub fn pop_with_default(&self, key: &PyKey, default: Option<PyValue>) -> RuntimeResult<PyValue> {
+        match self.entries.remove(key) {
+            Some((_, v)) => Ok(v),
+            None => default.ok_or_else(|| RuntimeError::key_error(format!("{:?}", key))),
+        }
+    }
+
+    /// dict.update(other) - merges other dict into self
+    /// Updates the dictionary with key-value pairs from other
+    pub fn update_from(&self, other: &PyDict) {
+        for item in other.entries.iter() {
+            self.entries.insert(item.key().clone(), item.value().clone());
+        }
+    }
 }
 
 impl Default for PyDict {
@@ -306,5 +363,134 @@ mod tests {
 
         dict1.update(&dict2);
         assert_eq!(dict1.len(), 2);
+    }
+
+    #[test]
+    fn test_dict_keys_list() {
+        let dict = PyDict::new();
+        dict.setitem(PyKey::Int(1), PyValue::Str(Arc::from("a")));
+        dict.setitem(PyKey::Int(2), PyValue::Str(Arc::from("b")));
+
+        let keys = dict.keys_list();
+        if let PyValue::List(list) = keys {
+            assert_eq!(list.len(), 2);
+        } else {
+            panic!("Expected List");
+        }
+    }
+
+    #[test]
+    fn test_dict_values_list() {
+        let dict = PyDict::new();
+        dict.setitem(PyKey::Int(1), PyValue::Str(Arc::from("a")));
+        dict.setitem(PyKey::Int(2), PyValue::Str(Arc::from("b")));
+
+        let values = dict.values_list();
+        if let PyValue::List(list) = values {
+            assert_eq!(list.len(), 2);
+        } else {
+            panic!("Expected List");
+        }
+    }
+
+    #[test]
+    fn test_dict_items_list() {
+        let dict = PyDict::new();
+        dict.setitem(PyKey::Int(1), PyValue::Str(Arc::from("a")));
+
+        let items = dict.items_list();
+        if let PyValue::List(list) = items {
+            assert_eq!(list.len(), 1);
+            // Check that items are tuples
+            let item = list.getitem(0).unwrap();
+            if let PyValue::Tuple(tuple) = item {
+                assert_eq!(tuple.len(), 2);
+            } else {
+                panic!("Expected Tuple");
+            }
+        } else {
+            panic!("Expected List");
+        }
+    }
+
+    #[test]
+    fn test_dict_get_with_default() {
+        let dict = PyDict::new();
+        dict.setitem(PyKey::Int(1), PyValue::Str(Arc::from("a")));
+
+        // Key exists
+        let value = dict.get_with_default(&PyKey::Int(1), PyValue::None);
+        if let PyValue::Str(s) = value {
+            assert_eq!(&*s, "a");
+        } else {
+            panic!("Expected Str");
+        }
+
+        // Key doesn't exist - returns default
+        let value = dict.get_with_default(&PyKey::Int(999), PyValue::Int(42));
+        if let PyValue::Int(i) = value {
+            assert_eq!(i, 42);
+        } else {
+            panic!("Expected Int");
+        }
+    }
+
+    #[test]
+    fn test_dict_pop_with_default() {
+        let dict = PyDict::new();
+        dict.setitem(PyKey::Int(1), PyValue::Str(Arc::from("a")));
+
+        // Pop existing key
+        let value = dict.pop_with_default(&PyKey::Int(1), None).unwrap();
+        if let PyValue::Str(s) = value {
+            assert_eq!(&*s, "a");
+        } else {
+            panic!("Expected Str");
+        }
+        assert!(dict.is_empty());
+
+        // Pop non-existing key with default
+        let value = dict.pop_with_default(&PyKey::Int(999), Some(PyValue::Int(42))).unwrap();
+        if let PyValue::Int(i) = value {
+            assert_eq!(i, 42);
+        } else {
+            panic!("Expected Int");
+        }
+
+        // Pop non-existing key without default - should error
+        let result = dict.pop_with_default(&PyKey::Int(999), None);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_dict_update_from() {
+        let dict1 = PyDict::new();
+        dict1.setitem(PyKey::Int(1), PyValue::Int(1));
+
+        let dict2 = PyDict::new();
+        dict2.setitem(PyKey::Int(2), PyValue::Int(2));
+        dict2.setitem(PyKey::Int(1), PyValue::Int(100)); // Override
+
+        dict1.update_from(&dict2);
+        assert_eq!(dict1.len(), 2);
+
+        // Check that key 1 was overridden
+        let value = dict1.getitem(&PyKey::Int(1)).unwrap();
+        if let PyValue::Int(i) = value {
+            assert_eq!(i, 100);
+        } else {
+            panic!("Expected Int");
+        }
+    }
+
+    #[test]
+    fn test_dict_clear() {
+        let dict = PyDict::new();
+        dict.setitem(PyKey::Int(1), PyValue::Int(1));
+        dict.setitem(PyKey::Int(2), PyValue::Int(2));
+
+        assert_eq!(dict.len(), 2);
+        dict.clear();
+        assert!(dict.is_empty());
     }
 }

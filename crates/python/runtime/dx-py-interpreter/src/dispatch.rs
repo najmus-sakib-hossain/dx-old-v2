@@ -337,15 +337,17 @@ impl Dispatcher {
                             ))
                         })?
                     }
-                    PyValue::Dict(_dict) => {
-                        // For dict, we support attribute-style access to common methods
+                    PyValue::Dict(dict) => {
+                        // For dict, support common methods by returning bound methods
                         match name.as_str() {
-                            "keys" | "values" | "items" | "get" | "pop" | "update" | "clear" => {
-                                // Return a builtin method for dict operations
-                                return Err(InterpreterError::AttributeError(format!(
-                                    "dict method '{}' not yet implemented as attribute",
-                                    name
-                                )));
+                            "keys" | "values" | "items" | "get" | "pop" | "update" | "clear"
+                            | "copy" | "setdefault" | "popitem" => {
+                                PyValue::BoundMethod(
+                                    dx_py_core::types::BoundMethod::bind_dict(
+                                        Arc::clone(dict),
+                                        name.clone(),
+                                    ),
+                                )
                             }
                             _ => {
                                 return Err(InterpreterError::AttributeError(format!(
@@ -2783,30 +2785,286 @@ impl Dispatcher {
         }
     }
 
-    /// Call a list method (placeholder for future implementation)
+    /// Call a list method
     fn call_list_method(
         &self,
-        _value: &Arc<dx_py_core::PyList>,
+        value: &Arc<dx_py_core::PyList>,
         method_name: &str,
-        _args: &[PyValue],
+        args: &[PyValue],
     ) -> InterpreterResult<PyValue> {
-        Err(InterpreterError::AttributeError(format!(
-            "list method '{}' not yet implemented",
-            method_name
-        )))
+        match method_name {
+            "append" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "append() takes exactly 1 argument".into(),
+                    ));
+                }
+                value.append(args[0].clone());
+                Ok(PyValue::None)
+            }
+            "extend" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "extend() takes exactly 1 argument".into(),
+                    ));
+                }
+                match &args[0] {
+                    PyValue::List(other) => {
+                        value.extend(other.to_vec());
+                        Ok(PyValue::None)
+                    }
+                    PyValue::Tuple(tuple) => {
+                        value.extend(tuple.to_vec());
+                        Ok(PyValue::None)
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "extend() argument must be iterable".into(),
+                    )),
+                }
+            }
+            "insert" => {
+                if args.len() != 2 {
+                    return Err(InterpreterError::TypeError(
+                        "insert() takes exactly 2 arguments".into(),
+                    ));
+                }
+                if let PyValue::Int(index) = &args[0] {
+                    value.insert(*index, args[1].clone());
+                    Ok(PyValue::None)
+                } else {
+                    Err(InterpreterError::TypeError(
+                        "insert() first argument must be int".into(),
+                    ))
+                }
+            }
+            "remove" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "remove() takes exactly 1 argument".into(),
+                    ));
+                }
+                value.remove(&args[0]).map_err(|e| InterpreterError::ValueError(e.to_string()))?;
+                Ok(PyValue::None)
+            }
+            "pop" => {
+                let index = match args.len() {
+                    0 => None,
+                    1 => {
+                        if let PyValue::Int(i) = &args[0] {
+                            Some(*i)
+                        } else {
+                            return Err(InterpreterError::TypeError(
+                                "pop() argument must be int".into(),
+                            ));
+                        }
+                    }
+                    _ => {
+                        return Err(InterpreterError::TypeError(
+                            "pop() takes at most 1 argument".into(),
+                        ));
+                    }
+                };
+                value.pop(index).map_err(|e| InterpreterError::IndexError(e.to_string()))
+            }
+            "clear" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "clear() takes no arguments".into(),
+                    ));
+                }
+                value.clear();
+                Ok(PyValue::None)
+            }
+            "index" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "index() takes exactly 1 argument".into(),
+                    ));
+                }
+                let idx = value.index(&args[0]).map_err(|e| InterpreterError::ValueError(e.to_string()))?;
+                Ok(PyValue::Int(idx as i64))
+            }
+            "count" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "count() takes exactly 1 argument".into(),
+                    ));
+                }
+                let cnt = value.count(&args[0]);
+                Ok(PyValue::Int(cnt as i64))
+            }
+            "sort" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "sort() takes no arguments".into(),
+                    ));
+                }
+                value.sort().map_err(|e| InterpreterError::TypeError(e.to_string()))?;
+                Ok(PyValue::None)
+            }
+            "reverse" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "reverse() takes no arguments".into(),
+                    ));
+                }
+                value.reverse();
+                Ok(PyValue::None)
+            }
+            "copy" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "copy() takes no arguments".into(),
+                    ));
+                }
+                Ok(PyValue::List(Arc::new(dx_py_core::PyList::from_values(value.to_vec()))))
+            }
+            _ => Err(InterpreterError::AttributeError(format!(
+                "'list' object has no attribute '{}'",
+                method_name
+            ))),
+        }
     }
 
-    /// Call a dict method (placeholder for future implementation)
+    /// Call a dict method
     fn call_dict_method(
         &self,
-        _value: &Arc<dx_py_core::PyDict>,
+        value: &Arc<dx_py_core::PyDict>,
         method_name: &str,
-        _args: &[PyValue],
+        args: &[PyValue],
     ) -> InterpreterResult<PyValue> {
-        Err(InterpreterError::AttributeError(format!(
-            "dict method '{}' not yet implemented",
-            method_name
-        )))
+        match method_name {
+            "keys" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "keys() takes no arguments".into(),
+                    ));
+                }
+                Ok(value.keys_list())
+            }
+            "values" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "values() takes no arguments".into(),
+                    ));
+                }
+                Ok(value.values_list())
+            }
+            "items" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "items() takes no arguments".into(),
+                    ));
+                }
+                Ok(value.items_list())
+            }
+            "get" => {
+                match args.len() {
+                    1 => {
+                        // get(key) - default is None
+                        let key = PyKey::from_value(&args[0])
+                            .map_err(|e| InterpreterError::RuntimeError(e))?;
+                        Ok(value.get_with_default(&key, PyValue::None))
+                    }
+                    2 => {
+                        // get(key, default)
+                        let key = PyKey::from_value(&args[0])
+                            .map_err(|e| InterpreterError::RuntimeError(e))?;
+                        Ok(value.get_with_default(&key, args[1].clone()))
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "get() takes 1 or 2 arguments".into(),
+                    )),
+                }
+            }
+            "pop" => {
+                match args.len() {
+                    1 => {
+                        // pop(key) - raises KeyError if not found
+                        let key = PyKey::from_value(&args[0])
+                            .map_err(|e| InterpreterError::RuntimeError(e))?;
+                        value.pop_with_default(&key, None)
+                            .map_err(|e| InterpreterError::RuntimeError(e))
+                    }
+                    2 => {
+                        // pop(key, default)
+                        let key = PyKey::from_value(&args[0])
+                            .map_err(|e| InterpreterError::RuntimeError(e))?;
+                        value.pop_with_default(&key, Some(args[1].clone()))
+                            .map_err(|e| InterpreterError::RuntimeError(e))
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "pop() takes 1 or 2 arguments".into(),
+                    )),
+                }
+            }
+            "update" => {
+                if args.len() != 1 {
+                    return Err(InterpreterError::TypeError(
+                        "update() takes exactly 1 argument".into(),
+                    ));
+                }
+                match &args[0] {
+                    PyValue::Dict(other) => {
+                        value.update_from(other);
+                        Ok(PyValue::None)
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "update() argument must be a dict".into(),
+                    )),
+                }
+            }
+            "clear" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "clear() takes no arguments".into(),
+                    ));
+                }
+                value.clear();
+                Ok(PyValue::None)
+            }
+            "copy" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "copy() takes no arguments".into(),
+                    ));
+                }
+                Ok(PyValue::Dict(Arc::new(value.copy())))
+            }
+            "setdefault" => {
+                match args.len() {
+                    1 => {
+                        // setdefault(key) - default is None
+                        let key = PyKey::from_value(&args[0])
+                            .map_err(|e| InterpreterError::RuntimeError(e))?;
+                        Ok(value.setdefault(key, PyValue::None))
+                    }
+                    2 => {
+                        // setdefault(key, default)
+                        let key = PyKey::from_value(&args[0])
+                            .map_err(|e| InterpreterError::RuntimeError(e))?;
+                        Ok(value.setdefault(key, args[1].clone()))
+                    }
+                    _ => Err(InterpreterError::TypeError(
+                        "setdefault() takes 1 or 2 arguments".into(),
+                    )),
+                }
+            }
+            "popitem" => {
+                if !args.is_empty() {
+                    return Err(InterpreterError::TypeError(
+                        "popitem() takes no arguments".into(),
+                    ));
+                }
+                let (key, val) = value.popitem()
+                    .map_err(|e| InterpreterError::RuntimeError(e))?;
+                Ok(PyValue::Tuple(Arc::new(dx_py_core::PyTuple::pair(key.to_value(), val))))
+            }
+            _ => Err(InterpreterError::AttributeError(format!(
+                "dict method '{}' not implemented",
+                method_name
+            ))),
+        }
     }
 
     /// Get the bytecode, constants, and names for a function

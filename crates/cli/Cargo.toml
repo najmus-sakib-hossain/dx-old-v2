@@ -11,6 +11,7 @@ categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 clap = { version = "4.5", features = ["derive", "cargo"] }
+clap_complete = "4.5"
 anyhow = "1.0"
 console = "0.15"
 tokio = { version = "1.36", features = ["full"] }

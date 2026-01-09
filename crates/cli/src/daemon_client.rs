@@ -1,21 +1,65 @@
 //! Daemon Client for CLI-Daemon Communication
 //!
 //! Provides IPC communication with the Forge daemon.
+//! Includes retry logic with exponential backoff for resilient connections.
 
 use crate::constants::{
     DAEMON_PROTOCOL_VERSION, DEFAULT_DAEMON_READ_TIMEOUT_SECS, DEFAULT_DAEMON_WRITE_TIMEOUT_SECS,
     DEFAULT_IPC_PORT,
 };
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
+use std::time::Duration;
 
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
 
 #[cfg(windows)]
 use std::net::TcpStream;
+
+// ============================================================================
+// RETRY CONFIGURATION
+// ============================================================================
+
+/// Configuration for connection retry behavior
+#[derive(Debug, Clone)]
+pub struct RetryConfig {
+    /// Maximum number of connection attempts
+    pub max_attempts: u32,
+    /// Initial delay between retries in milliseconds
+    pub initial_delay_ms: u64,
+    /// Maximum delay between retries in milliseconds
+    pub max_delay_ms: u64,
+}
+
+impl Default for RetryConfig {
+    fn default() -> Self {
+        Self {
+            max_attempts: 3,
+            initial_delay_ms: 100,
+            max_delay_ms: 2000,
+        }
+    }
+}
+
+impl RetryConfig {
+    /// Create a new RetryConfig with custom values
+    pub fn new(max_attempts: u32, initial_delay_ms: u64, max_delay_ms: u64) -> Self {
+        Self {
+            max_attempts,
+            initial_delay_ms,
+            max_delay_ms,
+        }
+    }
+
+    /// Calculate the delay for a given attempt (0-indexed)
+    pub fn delay_for_attempt(&self, attempt: u32) -> Duration {
+        let delay_ms = self.initial_delay_ms.saturating_mul(2u64.saturating_pow(attempt));
+        Duration::from_millis(delay_ms.min(self.max_delay_ms))
+    }
+}
 
 // ============================================================================
 // IPC PROTOCOL TYPES
@@ -271,7 +315,75 @@ impl DaemonClient {
         Ok(client)
     }
 
+    /// Connect to the daemon with retry logic and exponential backoff
+    ///
+    /// This method will attempt to connect multiple times with increasing delays
+    /// between attempts. Use this for more resilient connections.
+    pub fn connect_with_retry(config: RetryConfig) -> Result<Self> {
+        let mut last_error = None;
+        let mut delay = Duration::from_millis(config.initial_delay_ms);
+        let max_delay = Duration::from_millis(config.max_delay_ms);
+
+        for attempt in 1..=config.max_attempts {
+            tracing::debug!(
+                "Connection attempt {}/{} to daemon",
+                attempt,
+                config.max_attempts
+            );
+
+            match Self::connect() {
+                Ok(client) => {
+                    if attempt > 1 {
+                        tracing::debug!("Successfully connected on attempt {}", attempt);
+                    }
+                    return Ok(client);
+                }
+                Err(e) => {
+                    last_error = Some(e);
+                    if attempt < config.max_attempts {
+                        tracing::debug!(
+                            "Connection attempt {} failed, retrying in {:?}",
+                            attempt,
+                            delay
+                        );
+                        std::thread::sleep(delay);
+                        // Exponential backoff: double the delay, capped at max
+                        delay = (delay * 2).min(max_delay);
+                    }
+                }
+            }
+        }
+
+        // All attempts failed
+        let err = last_error.unwrap();
+        Err(err).context(
+            "Failed to connect to daemon after multiple attempts. \
+             Is the daemon running? Try 'dx forge start'"
+        )
+    }
+
+    /// Connect to the daemon with retry logic and perform version handshake
+    pub fn connect_with_retry_and_handshake(config: RetryConfig) -> Result<Self> {
+        let mut client = Self::connect_with_retry(config)?;
+        let response = client.perform_handshake()?;
+        
+        // Fail hard on incompatibility
+        if !response.compatible {
+            return Err(anyhow!(
+                "Protocol version mismatch: CLI={}, Daemon={}. \
+                 Please run 'dx forge stop' and restart the daemon.",
+                DAEMON_PROTOCOL_VERSION,
+                response.daemon_protocol_version
+            ));
+        }
+        
+        Ok(client)
+    }
+
     /// Perform version compatibility handshake
+    ///
+    /// This method checks protocol version compatibility with the daemon.
+    /// If versions are incompatible, it returns an error and refuses to proceed.
     pub fn perform_handshake(&mut self) -> Result<HandshakeResponse> {
         if self.handshake_done {
             return Err(anyhow!("Handshake already performed"));
@@ -282,21 +394,19 @@ impl DaemonClient {
             DaemonResponse::Handshake(response) => {
                 self.handshake_done = true;
 
-                // Display warning if versions are mismatched
+                // Display warning if versions are mismatched but compatible
                 if let Some(warning) = &response.warning {
                     tracing::warn!("{}", warning);
                 }
 
-                // Check compatibility
+                // Fail hard on incompatibility - do not proceed with daemon operations
                 if !response.compatible {
-                    tracing::error!(
-                        "Protocol version mismatch: client={}, daemon={}",
+                    return Err(anyhow!(
+                        "Protocol version mismatch: CLI={}, Daemon={}. \
+                         Please run 'dx forge stop' and restart the daemon.",
                         DAEMON_PROTOCOL_VERSION,
                         response.daemon_protocol_version
-                    );
-                    tracing::error!(
-                        "Please upgrade your CLI or daemon. Run 'dx forge stop' and restart."
-                    );
+                    ));
                 }
 
                 Ok(response)
@@ -483,5 +593,61 @@ impl DaemonClient {
     pub fn read_pid_file() -> Option<u32> {
         let pid_path = Self::pid_path();
         std::fs::read_to_string(pid_path).ok().and_then(|s| s.trim().parse().ok())
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_retry_config_default() {
+        let config = RetryConfig::default();
+        assert_eq!(config.max_attempts, 3);
+        assert_eq!(config.initial_delay_ms, 100);
+        assert_eq!(config.max_delay_ms, 2000);
+    }
+
+    #[test]
+    fn test_retry_config_custom() {
+        let config = RetryConfig::new(5, 50, 1000);
+        assert_eq!(config.max_attempts, 5);
+        assert_eq!(config.initial_delay_ms, 50);
+        assert_eq!(config.max_delay_ms, 1000);
+    }
+
+    #[test]
+    fn test_delay_for_attempt_exponential() {
+        let config = RetryConfig::new(5, 100, 2000);
+        
+        // Attempt 0: 100ms * 2^0 = 100ms
+        assert_eq!(config.delay_for_attempt(0), Duration::from_millis(100));
+        
+        // Attempt 1: 100ms * 2^1 = 200ms
+        assert_eq!(config.delay_for_attempt(1), Duration::from_millis(200));
+        
+        // Attempt 2: 100ms * 2^2 = 400ms
+        assert_eq!(config.delay_for_attempt(2), Duration::from_millis(400));
+        
+        // Attempt 3: 100ms * 2^3 = 800ms
+        assert_eq!(config.delay_for_attempt(3), Duration::from_millis(800));
+        
+        // Attempt 4: 100ms * 2^4 = 1600ms
+        assert_eq!(config.delay_for_attempt(4), Duration::from_millis(1600));
+        
+        // Attempt 5: 100ms * 2^5 = 3200ms, but capped at 2000ms
+        assert_eq!(config.delay_for_attempt(5), Duration::from_millis(2000));
+    }
+
+    #[test]
+    fn test_delay_capped_at_max() {
+        let config = RetryConfig::new(10, 100, 500);
+        
+        // All delays should be capped at 500ms
+        for attempt in 0..10 {
+            let delay = config.delay_for_attempt(attempt);
+            assert!(delay <= Duration::from_millis(500));
+        }
     }
 }
