@@ -12,7 +12,7 @@
 //! - Content hashing for cache invalidation
 
 use crate::linker::SymbolTable;
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -161,7 +161,7 @@ fn parse_single_module(
     verbose: bool,
 ) -> Result<ParsedModule> {
     let source = fs::read_to_string(path)
-        .with_context(|| format!("Failed to read file: {}", path.display()))?;
+        .with_context(|| format!("Failed to read file: {}\n  help: Check that the file exists and you have read permissions.", path.display()))?;
 
     // Security validation
     validate_security(&source, path)?;
@@ -171,10 +171,12 @@ fn parse_single_module(
 
     // Parse using OXC if available, otherwise fall back to regex
     #[cfg(feature = "oxc")]
-    let (imports, exports, components) = parse_with_oxc(&source, path, verbose)?;
+    let (imports, exports, components) = parse_with_oxc(&source, path, verbose)
+        .with_context(|| format!("Failed to parse TSX/JSX in {}", path.display()))?;
 
     #[cfg(not(feature = "oxc"))]
-    let (imports, exports, components) = parse_with_regex(&source, symbol_table, verbose)?;
+    let (imports, exports, components) = parse_with_regex(&source, symbol_table, verbose)
+        .with_context(|| format!("Failed to parse TSX/JSX in {}", path.display()))?;
 
     // Auto-import resolution
     let imports = resolve_auto_imports(imports, &components, symbol_table, verbose);
@@ -194,15 +196,12 @@ fn parse_single_module(
 
 /// Validate source against security rules
 fn validate_security(source: &str, path: &Path) -> Result<()> {
+    use crate::errors::DxError;
+    
     for banned in BANNED_KEYWORDS {
         if source.contains(banned) {
-            return Err(anyhow!(
-                "SECURITY VIOLATION in {}: banned keyword '{}' detected.\n\
-                 This keyword is prohibited because it can lead to XSS vulnerabilities.\n\
-                 Use safe alternatives provided by dx-www instead.",
-                path.display(),
-                banned
-            ));
+            let err = DxError::security_violation(path, *banned, Some(source));
+            return Err(anyhow::anyhow!("{}", err.format_detailed()));
         }
     }
     Ok(())
@@ -215,6 +214,7 @@ fn parse_with_oxc(
     path: &Path,
     verbose: bool,
 ) -> Result<(Vec<ImportDecl>, Vec<ExportDecl>, Vec<Component>)> {
+    use crate::errors::DxError;
     use oxc_allocator::Allocator;
     use oxc_parser::Parser;
     use oxc_span::SourceType;
@@ -225,11 +225,23 @@ fn parse_with_oxc(
     let result = parser.parse();
 
     if !result.errors.is_empty() {
-        let errors: Vec<String> = result.errors.iter().map(|e| e.to_string()).collect();
+        // Format errors with line/column information
+        let mut error_messages = Vec::new();
+        for err in &result.errors {
+            let err_str = err.to_string();
+            // OXC errors typically include span info, but we enhance with suggestions
+            let suggestion = crate::errors::suggestions::for_parse_error(&err_str);
+            let mut msg = err_str.clone();
+            if let Some(sug) = suggestion {
+                msg.push_str(&format!("\n  help: {}", sug));
+            }
+            error_messages.push(msg);
+        }
+        
         return Err(anyhow!(
             "Parse errors in {}:\n{}",
             path.display(),
-            errors.join("\n")
+            error_messages.join("\n\n")
         ));
     }
 

@@ -487,6 +487,30 @@ pub enum TypedInstruction {
     ThrowDestructuringError {
         source: LocalId,
     },
+
+    /// Build a template literal by concatenating quasis and expressions
+    /// Requirements: 8.1, 8.2 - template literal interpolation with multiline support
+    BuildTemplateLiteral {
+        dest: LocalId,
+        /// Static string parts (quasis) - always one more than expressions
+        quasis: Vec<String>,
+        /// Evaluated expression values
+        expressions: Vec<LocalId>,
+    },
+
+    /// Call a tagged template function
+    /// Requirements: 8.3 - tagged template invocation
+    CallTaggedTemplate {
+        dest: LocalId,
+        /// The tag function to call
+        tag: LocalId,
+        /// Static string parts (quasis) as an array
+        quasis: Vec<String>,
+        /// Raw string parts (for String.raw)
+        raw_quasis: Vec<String>,
+        /// Evaluated expression values
+        expressions: Vec<LocalId>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -11,7 +11,7 @@
 //! - `templates`: A list of unique DOM structures
 //! - `bindings`: A mapping of Slot IDs to Rust expressions
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -110,6 +110,8 @@ pub fn split_components(
 
 /// Extract state schema from component
 fn extract_state_schema(component: &Component) -> Result<StateSchema> {
+    use crate::errors::DxError;
+    
     let mut fields = Vec::new();
     let mut dirty_bit = 0u8;
 
@@ -123,10 +125,12 @@ fn extract_state_schema(component: &Component) -> Result<StateSchema> {
 
         dirty_bit += 1;
         if dirty_bit >= 64 {
-            return Err(anyhow!(
-                "Component {} has more than 64 state fields (dirty_mask overflow)",
-                component.name
-            ));
+            let err = DxError::compilation_error_in_component(
+                "extracting state schema",
+                "Component has more than 64 state fields (dirty_mask overflow). Consider splitting into smaller components.",
+                &component.name,
+            );
+            return Err(anyhow::anyhow!("{}", err.format_detailed()));
         }
     }
 

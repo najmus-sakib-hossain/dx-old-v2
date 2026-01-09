@@ -1,7 +1,74 @@
 //! # dx-compiler Library API
 //!
-//! Public API for integrating the dx compiler into other tools.
-//! This allows dx-cli and other build tools to use the compiler as a library.
+//! The core compilation library for the dx-www framework. This crate provides
+//! the complete TSX-to-binary compilation pipeline, transforming React-like
+//! components into highly optimized binary artifacts.
+//!
+//! ## Overview
+//!
+//! The dx-compiler transforms TSX/JSX source files through a multi-stage pipeline:
+//!
+//! 1. **Parsing** - TSX source → Abstract Syntax Tree (AST)
+//! 2. **Analysis** - Determine runtime variant (Micro 338B or Macro 7.5KB)
+//! 3. **Tree Shaking** - Remove unused code paths
+//! 4. **Splitting** - Separate static templates from dynamic bindings
+//! 5. **Code Generation** - Generate HTIP binary and Rust code
+//! 6. **Packing** - Create final `.dxb` artifact
+//!
+//! ## Quick Start
+//!
+//! ```rust,no_run
+//! use dx_www_compiler::{compile_tsx, analyze_tsx, can_compile};
+//! use std::path::Path;
+//!
+//! // Check if a file can be compiled
+//! let entry = Path::new("src/App.tsx");
+//! if can_compile(entry) {
+//!     // Analyze without compiling
+//!     let (metrics, variant) = analyze_tsx(entry, false).unwrap();
+//!     println!("Runtime: {:?}, Complexity: {}", variant, metrics.total_complexity);
+//!     
+//!     // Full compilation
+//!     let output = Path::new("dist");
+//!     let result = compile_tsx(entry, output, true).unwrap();
+//!     println!("Compiled in {}ms, size: {} bytes", 
+//!              result.compile_time_ms, result.total_size);
+//! }
+//! ```
+//!
+//! ## Architecture
+//!
+//! ```text
+//! ┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+//! │   TSX/JSX   │────▶│   Parser    │────▶│  Splitter   │────▶│   Codegen   │
+//! │   Source    │     │   (OXC)     │     │             │     │   (HTIP)    │
+//! └─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
+//!                                                                    │
+//!                                                                    ▼
+//!                                                              ┌─────────────┐
+//!                                                              │   .dxb      │
+//!                                                              │   Binary    │
+//!                                                              └─────────────┘
+//! ```
+//!
+//! ## Runtime Variants
+//!
+//! The compiler automatically selects the optimal runtime based on application complexity:
+//!
+//! - **Micro Runtime (338 bytes)** - For simple, static-heavy applications
+//! - **Macro Runtime (7.5 KB)** - For complex, interactive applications
+//!
+//! ## Feature Flags
+//!
+//! - `oxc` - Enable OXC-based parser for improved performance (recommended)
+//!
+//! ## Modules
+//!
+//! - [`parser`] - TSX/JSX parsing and AST generation
+//! - [`splitter`] - Template/binding separation
+//! - [`codegen`] - HTIP binary generation
+//! - [`analyzer`] - Complexity analysis and runtime selection
+//! - [`linker`] - Symbol resolution and project scanning
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
@@ -14,6 +81,7 @@ pub mod codegen_macro;
 pub mod codegen_micro;
 pub mod config;
 pub mod dev_server;
+pub mod errors;
 pub mod linker;
 pub mod loader;
 pub mod packer;
@@ -68,7 +136,30 @@ pub mod www_config;
 pub use analyzer::*;
 pub use linker::*;
 
-/// Compilation result containing output paths and metadata
+/// Result of a successful TSX compilation.
+///
+/// Contains paths to all generated artifacts and metadata about the compilation
+/// process, including timing information and the selected runtime variant.
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use dx_www_compiler::compile_tsx;
+/// use std::path::Path;
+///
+/// let result = compile_tsx(
+///     Path::new("src/App.tsx"),
+///     Path::new("dist"),
+///     false
+/// ).unwrap();
+///
+/// println!("Generated files:");
+/// println!("  HTIP: {}", result.htip_path.display());
+/// println!("  Templates: {}", result.templates_path.display());
+/// if let Some(rust) = &result.rust_path {
+///     println!("  Rust: {}", rust.display());
+/// }
+/// ```
 #[derive(Debug, Clone)]
 pub struct CompileResult {
     /// The runtime variant that was selected (micro or macro)
@@ -81,21 +172,53 @@ pub struct CompileResult {
     pub templates_path: PathBuf,
     /// Path to the generated Rust code (if any)
     pub rust_path: Option<PathBuf>,
-    /// Total compilation time
+    /// Total compilation time in milliseconds
     pub compile_time_ms: u128,
     /// Total size of output artifacts in bytes
     pub total_size: u64,
 }
 
-/// Compile a TSX entry file to optimized binary artifacts
+/// Compile a TSX entry file to optimized binary artifacts.
+///
+/// This is the main entry point for the dx-compiler. It performs the complete
+/// compilation pipeline from TSX source to binary artifacts.
 ///
 /// # Arguments
-/// * `entry` - Path to the entry .tsx file
-/// * `output` - Directory where artifacts will be written
-/// * `verbose` - Enable verbose logging
+///
+/// * `entry` - Path to the entry `.tsx` file (e.g., `src/App.tsx`)
+/// * `output` - Directory where artifacts will be written (created if needed)
+/// * `verbose` - Enable verbose logging to stdout
 ///
 /// # Returns
-/// * `CompileResult` with paths to generated artifacts and metadata
+///
+/// A [`CompileResult`] containing paths to generated artifacts and metadata.
+///
+/// # Errors
+///
+/// Returns an error if:
+/// - The entry file cannot be read or parsed
+/// - The output directory cannot be created
+/// - Code generation fails
+/// - File writing fails
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use dx_www_compiler::compile_tsx;
+/// use std::path::Path;
+///
+/// let result = compile_tsx(
+///     Path::new("src/App.tsx"),
+///     Path::new("dist"),
+///     true  // verbose output
+/// )?;
+///
+/// println!("Compilation complete!");
+/// println!("  Runtime: {:?}", result.runtime_variant);
+/// println!("  Time: {}ms", result.compile_time_ms);
+/// println!("  Size: {} bytes", result.total_size);
+/// # Ok::<(), anyhow::Error>(())
+/// ```
 pub fn compile_tsx(entry: &Path, output: &Path, verbose: bool) -> Result<CompileResult> {
     let start_time = Instant::now();
 
@@ -194,11 +317,38 @@ pub fn compile_tsx(entry: &Path, output: &Path, verbose: bool) -> Result<Compile
     })
 }
 
-/// Analyze a TSX file and return complexity metrics without compiling
+/// Analyze a TSX file and return complexity metrics without compiling.
 ///
 /// This is useful for build tools that want to understand the application
-/// without performing a full compilation.
-/// Analyze a TSX file and return complexity metrics without compiling
+/// complexity and runtime selection without performing a full compilation.
+/// Much faster than [`compile_tsx`] when you only need metrics.
+///
+/// # Arguments
+///
+/// * `entry` - Path to the entry `.tsx` file
+/// * `verbose` - Enable verbose logging
+///
+/// # Returns
+///
+/// A tuple of ([`ComplexityMetrics`], [`RuntimeVariant`]) indicating the
+/// application's complexity and which runtime would be selected.
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use dx_www_compiler::{analyze_tsx, analyzer::RuntimeVariant};
+/// use std::path::Path;
+///
+/// let (metrics, variant) = analyze_tsx(Path::new("src/App.tsx"), false)?;
+///
+/// match variant {
+///     RuntimeVariant::Micro => println!("Simple app - using 338B runtime"),
+///     RuntimeVariant::Macro => println!("Complex app - using 7.5KB runtime"),
+/// }
+///
+/// println!("Complexity score: {}", metrics.total_complexity);
+/// # Ok::<(), anyhow::Error>(())
+/// ```
 pub fn analyze_tsx(
     entry: &Path,
     verbose: bool,
@@ -209,7 +359,35 @@ pub fn analyze_tsx(
     analyzer::analyze_and_decide(&parsed_ast, verbose)
 }
 
-/// Quick compilation check - returns true if entry file can be compiled
+/// Quick compilation check - returns true if entry file can be compiled.
+///
+/// This is a fast check that only parses the entry file without performing
+/// full compilation. Useful for IDE integrations and build tool validation.
+///
+/// # Arguments
+///
+/// * `entry` - Path to the entry `.tsx` file
+///
+/// # Returns
+///
+/// `true` if the file can be parsed successfully, `false` otherwise.
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use dx_www_compiler::can_compile;
+/// use std::path::Path;
+///
+/// let files = vec!["App.tsx", "Header.tsx", "Footer.tsx"];
+/// for file in files {
+///     let path = Path::new("src").join(file);
+///     if can_compile(&path) {
+///         println!("✓ {} is valid", file);
+///     } else {
+///         println!("✗ {} has errors", file);
+///     }
+/// }
+/// ```
 pub fn can_compile(entry: &Path) -> bool {
     let symbol_table = linker::SymbolTable::new();
     parser::parse_entry(entry, &symbol_table, false).is_ok()

@@ -21,7 +21,7 @@ fn test_icon_sample_completeness() {
 
     // Get samples from top 20 sets
     let mut sorted_sets: Vec<_> = sets.iter().collect();
-    sorted_sets.sort_by(|a, b| b.count.cmp(&a.count));
+    sorted_sets.sort_by(|a, b| b.total.cmp(&a.total));
 
     let mut samples = Vec::new();
     let mut unique_prefixes = HashSet::new();

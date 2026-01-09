@@ -155,6 +155,11 @@ impl OptimizationPipeline {
 
                         // Destructuring error - always keep (side-effecting)
                         TypedInstruction::ThrowDestructuringError { .. } => true,
+
+                        // Template literal instructions
+                        // Requirements: 8.1-8.3
+                        TypedInstruction::BuildTemplateLiteral { dest, .. } => used_locals.contains(dest),
+                        TypedInstruction::CallTaggedTemplate { dest, .. } => used_locals.contains(dest),
                     }
                 });
             }
@@ -236,6 +241,18 @@ impl OptimizationPipeline {
                     }
                     TypedInstruction::Throw { value } => {
                         used.insert(*value);
+                    }
+                    // Template literal instructions
+                    TypedInstruction::BuildTemplateLiteral { expressions, .. } => {
+                        for expr in expressions {
+                            used.insert(*expr);
+                        }
+                    }
+                    TypedInstruction::CallTaggedTemplate { tag, expressions, .. } => {
+                        used.insert(*tag);
+                        for expr in expressions {
+                            used.insert(*expr);
+                        }
                     }
                     _ => {}
                 }

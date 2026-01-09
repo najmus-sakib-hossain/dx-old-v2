@@ -37,11 +37,15 @@ pub enum ErrorSeverity {
 #[derive(Debug, Clone, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub struct ComponentError {
     pub component_id: u16,
+    pub component_name: Option<String>,
     pub error_code: u16,
     pub severity: ErrorSeverity,
     pub message: String,
     pub timestamp: i64,
     pub retry_count: u8,
+    pub stack_trace: Option<String>,
+    pub file_path: Option<String>,
+    pub line_number: Option<u32>,
 }
 
 /// Error boundary state
@@ -253,6 +257,106 @@ impl Default for FallbackConfig {
     }
 }
 
+impl ComponentError {
+    /// Create a new component error with basic information
+    pub fn new(
+        component_id: u16,
+        error_code: u16,
+        severity: ErrorSeverity,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            component_id,
+            component_name: None,
+            error_code,
+            severity,
+            message: message.into(),
+            timestamp: 0, // Should be set by caller
+            retry_count: 0,
+            stack_trace: None,
+            file_path: None,
+            line_number: None,
+        }
+    }
+
+    /// Create a component error with component name
+    pub fn with_component_name(
+        component_id: u16,
+        component_name: impl Into<String>,
+        error_code: u16,
+        severity: ErrorSeverity,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            component_id,
+            component_name: Some(component_name.into()),
+            error_code,
+            severity,
+            message: message.into(),
+            timestamp: 0,
+            retry_count: 0,
+            stack_trace: None,
+            file_path: None,
+            line_number: None,
+        }
+    }
+
+    /// Add stack trace to the error
+    pub fn with_stack_trace(mut self, trace: impl Into<String>) -> Self {
+        self.stack_trace = Some(trace.into());
+        self
+    }
+
+    /// Add file location to the error
+    pub fn with_location(mut self, file_path: impl Into<String>, line_number: u32) -> Self {
+        self.file_path = Some(file_path.into());
+        self.line_number = Some(line_number);
+        self
+    }
+
+    /// Set the timestamp
+    pub fn with_timestamp(mut self, timestamp: i64) -> Self {
+        self.timestamp = timestamp;
+        self
+    }
+
+    /// Format the error for display
+    pub fn format_detailed(&self) -> String {
+        let mut output = String::new();
+
+        // Error header with component info
+        if let Some(ref name) = self.component_name {
+            output.push_str(&format!(
+                "error[E{:04}]: {} in component '{}'\n",
+                self.error_code, self.message, name
+            ));
+        } else {
+            output.push_str(&format!(
+                "error[E{:04}]: {} (component_id: {})\n",
+                self.error_code, self.message, self.component_id
+            ));
+        }
+
+        // Location info
+        if let (Some(file), Some(line)) = (&self.file_path, self.line_number) {
+            output.push_str(&format!("  --> {}:{}\n", file, line));
+        }
+
+        // Severity
+        output.push_str(&format!("  severity: {:?}\n", self.severity));
+
+        // Stack trace
+        if let Some(ref trace) = self.stack_trace {
+            output.push_str("\nStack trace:\n");
+            for line in trace.lines() {
+                output.push_str(&format!("    {}\n", line));
+            }
+        }
+
+        output
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,14 +368,13 @@ mod tests {
         assert_eq!(boundary.get_state(), BoundaryState::Normal);
         assert!(!boundary.has_failed());
 
-        let error = ComponentError {
-            component_id: 1,
-            error_code: 500,
-            severity: ErrorSeverity::Error,
-            message: "Test error".to_string(),
-            timestamp: 12345,
-            retry_count: 0,
-        };
+        let error = ComponentError::with_component_name(
+            1,
+            "TestComponent",
+            500,
+            ErrorSeverity::Error,
+            "Test error",
+        ).with_timestamp(12345);
 
         boundary.catch_error(error.clone());
 
@@ -280,20 +383,19 @@ mod tests {
 
         let caught_error = boundary.get_error().unwrap();
         assert_eq!(caught_error.error_code, 500);
+        assert_eq!(caught_error.component_name, Some("TestComponent".to_string()));
     }
 
     #[test]
     fn test_error_recovery() {
         let boundary = ErrorBoundary::new(1, 3);
 
-        let error = ComponentError {
-            component_id: 1,
-            error_code: 500,
-            severity: ErrorSeverity::Error,
-            message: "Test error".to_string(),
-            timestamp: 12345,
-            retry_count: 0,
-        };
+        let error = ComponentError::new(
+            1,
+            500,
+            ErrorSeverity::Error,
+            "Test error",
+        ).with_timestamp(12345);
 
         boundary.catch_error(error);
 
@@ -308,14 +410,12 @@ mod tests {
     fn test_max_retries() {
         let boundary = ErrorBoundary::new(1, 2);
 
-        let error = ComponentError {
-            component_id: 1,
-            error_code: 500,
-            severity: ErrorSeverity::Error,
-            message: "Test error".to_string(),
-            timestamp: 12345,
-            retry_count: 0,
-        };
+        let error = ComponentError::new(
+            1,
+            500,
+            ErrorSeverity::Error,
+            "Test error",
+        ).with_timestamp(12345);
 
         boundary.catch_error(error.clone());
 
@@ -333,14 +433,13 @@ mod tests {
         registry.register(1, 3);
         registry.register(2, 5);
 
-        let error = ComponentError {
-            component_id: 1,
-            error_code: 404,
-            severity: ErrorSeverity::Warning,
-            message: "Not found".to_string(),
-            timestamp: 99999,
-            retry_count: 0,
-        };
+        let error = ComponentError::with_component_name(
+            1,
+            "MyComponent",
+            404,
+            ErrorSeverity::Warning,
+            "Not found",
+        ).with_timestamp(99999);
 
         registry.report_error(error);
 
@@ -350,14 +449,15 @@ mod tests {
 
     #[test]
     fn test_binary_encoding() {
-        let error = ComponentError {
-            component_id: 42,
-            error_code: 500,
-            severity: ErrorSeverity::Critical,
-            message: "Fatal error".to_string(),
-            timestamp: 123456789,
-            retry_count: 2,
-        };
+        let error = ComponentError::with_component_name(
+            42,
+            "FatalComponent",
+            500,
+            ErrorSeverity::Critical,
+            "Fatal error",
+        )
+        .with_timestamp(123456789)
+        .with_stack_trace("at FatalComponent.render\nat App.render");
 
         let encoded = binary::encode_report(&error);
         assert_eq!(encoded[0], opcodes::ERROR_REPORT);
@@ -366,5 +466,40 @@ mod tests {
         assert_eq!(decoded.component_id, 42);
         assert_eq!(decoded.error_code, 500);
         assert_eq!(decoded.message, "Fatal error");
+        assert_eq!(decoded.component_name, Some("FatalComponent".to_string()));
+        assert!(decoded.stack_trace.is_some());
+    }
+
+    #[test]
+    fn test_error_format_detailed() {
+        let error = ComponentError::with_component_name(
+            1,
+            "Counter",
+            100,
+            ErrorSeverity::Error,
+            "State update failed",
+        )
+        .with_location("src/Counter.tsx", 42)
+        .with_stack_trace("at Counter.increment\nat onClick");
+
+        let formatted = error.format_detailed();
+        assert!(formatted.contains("Counter"));
+        assert!(formatted.contains("State update failed"));
+        assert!(formatted.contains("src/Counter.tsx:42"));
+        assert!(formatted.contains("Stack trace:"));
+        assert!(formatted.contains("increment"));
+    }
+
+    #[test]
+    fn test_component_error_builder() {
+        let error = ComponentError::new(1, 500, ErrorSeverity::Error, "Test")
+            .with_timestamp(12345)
+            .with_stack_trace("trace")
+            .with_location("file.tsx", 10);
+
+        assert_eq!(error.timestamp, 12345);
+        assert_eq!(error.stack_trace, Some("trace".to_string()));
+        assert_eq!(error.file_path, Some("file.tsx".to_string()));
+        assert_eq!(error.line_number, Some(10));
     }
 }

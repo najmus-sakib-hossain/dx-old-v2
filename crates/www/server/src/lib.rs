@@ -64,7 +64,40 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tower_http::{compression::CompressionLayer, cors::CorsLayer, trace::TraceLayer};
 
-/// Global server state
+/// Global server state shared across all request handlers.
+///
+/// `ServerState` manages all runtime data for the dx-server, including:
+/// - Binary artifact caching for fast serving
+/// - Template caching for SSR rendering
+/// - Version tracking for delta patching
+///
+/// # Thread Safety
+///
+/// All fields use thread-safe containers (`Arc`, `DashMap`, `Mutex`, `RwLock`)
+/// and can be safely shared across async tasks.
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use dx_www_server::{ServerState, serve};
+/// use std::net::SocketAddr;
+/// use std::path::Path;
+///
+/// #[tokio::main]
+/// async fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     let state = ServerState::new();
+///     
+///     // Load compiled artifacts
+///     state.load_artifacts(Path::new("dist"))?;
+///     
+///     // Set project directory for static files
+///     state.set_project_dir("my-app".into());
+///     
+///     // Start server
+///     let addr: SocketAddr = "127.0.0.1:3000".parse()?;
+///     serve(addr, state).await
+/// }
+/// ```
 #[derive(Clone)]
 pub struct ServerState {
     /// Binary snapshot cache (path -> bytes)
@@ -183,7 +216,43 @@ impl ServerState {
     }
 }
 
-/// Build the Axum router with all routes
+/// Build the Axum router with all routes and middleware.
+///
+/// Creates a fully configured router with:
+/// - `/` - Root index with bot detection and SSR support
+/// - `/health` - Health check endpoint
+/// - `/favicon.ico` - Favicon serving
+/// - `/stream/:app_id` - Binary streaming endpoint
+///
+/// Optional ecosystem routes (feature-gated):
+/// - `/api/rpc` - RPC handler (requires `query` feature)
+/// - `/api/auth/login` - Auth handler (requires `auth` feature)
+/// - `/ws` - WebSocket handler (requires `sync` feature)
+///
+/// # Middleware Stack
+///
+/// The router includes the following middleware (in order):
+/// 1. Compression (gzip/deflate)
+/// 2. CORS (permissive by default)
+/// 3. Tracing (request logging)
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use dx_www_server::{ServerState, build_router};
+/// use std::net::SocketAddr;
+///
+/// #[tokio::main]
+/// async fn main() {
+///     let state = ServerState::new();
+///     let app = build_router(state);
+///     
+///     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
+///         .await
+///         .unwrap();
+///     axum::serve(listener, app).await.unwrap();
+/// }
+/// ```
 pub fn build_router(state: ServerState) -> Router {
     let mut router = Router::new()
         // Root index (supports bot detection + SSR)
@@ -222,7 +291,44 @@ pub fn build_router(state: ServerState) -> Router {
         .layer(TraceLayer::new_for_http())
 }
 
-/// Start the dx-server
+/// Start the dx-server on the specified address.
+///
+/// This is the main entry point for running the dx-server. It creates
+/// a TCP listener, builds the router, and starts serving requests.
+///
+/// # Arguments
+///
+/// * `addr` - Socket address to bind to (e.g., `127.0.0.1:3000`)
+/// * `state` - Server state with loaded artifacts
+///
+/// # Errors
+///
+/// Returns an error if:
+/// - The TCP listener cannot bind to the address
+/// - The server encounters a fatal error during operation
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use dx_www_server::{ServerState, serve};
+/// use std::net::SocketAddr;
+/// use std::path::Path;
+///
+/// #[tokio::main]
+/// async fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     // Initialize tracing for logging
+///     tracing_subscriber::fmt::init();
+///     
+///     // Create and configure state
+///     let state = ServerState::new();
+///     state.load_artifacts(Path::new("dist"))?;
+///     
+///     // Start server
+///     let addr: SocketAddr = "0.0.0.0:3000".parse()?;
+///     println!("Starting server at http://{}", addr);
+///     serve(addr, state).await
+/// }
+/// ```
 pub async fn serve(addr: SocketAddr, state: ServerState) -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("🚀 dx-server starting at {}", addr);
 

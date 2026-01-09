@@ -2,8 +2,21 @@
 //!
 //! Feature: production-readiness, Property 1: Parser Round-Trip Consistency
 //! Feature: production-readiness, Property 2: Parser Error Location Accuracy
+//! Feature: production-readiness, Property 3: Parser Banned Keyword Detection
 
 use proptest::prelude::*;
+
+/// Banned keywords that should be rejected by the parser
+const BANNED_KEYWORDS: &[&str] = &[
+    "eval",
+    "innerHTML",
+    "outerHTML",
+    "document.write",
+    "Function(",
+    "dangerouslySetInnerHTML",
+    "javascript:",
+    "data:text/html",
+];
 
 /// Generate valid TSX component source code
 fn valid_tsx_component() -> impl Strategy<Value = String> {
@@ -65,6 +78,39 @@ fn invalid_tsx_source() -> impl Strategy<Value = (String, usize, usize)> {
         // Missing function body
         ("function App()".to_string(), 1, 14),
     ])
+}
+
+/// Generate TSX source containing a banned keyword
+fn tsx_with_banned_keyword() -> impl Strategy<Value = (String, String)> {
+    prop::sample::select(BANNED_KEYWORDS.to_vec())
+        .prop_flat_map(|keyword| {
+            // Generate different contexts where the banned keyword might appear
+            let keyword_str = keyword.to_string();
+            let contexts = vec![
+                // In function body
+                format!(
+                    "function App() {{\n    {}(\"code\");\n    return <div>Hello</div>;\n}}",
+                    keyword
+                ),
+                // In JSX expression
+                format!(
+                    "function App() {{\n    return <div>{{{}(\"test\")}}</div>;\n}}",
+                    keyword
+                ),
+                // In useEffect
+                format!(
+                    "function App() {{\n    useEffect(() => {{\n        {}(\"code\");\n    }}, []);\n    return <div/>;\n}}",
+                    keyword
+                ),
+                // In variable assignment
+                format!(
+                    "function App() {{\n    const result = {}(\"code\");\n    return <div>{{result}}</div>;\n}}",
+                    keyword
+                ),
+            ];
+            (Just(keyword_str), prop::sample::select(contexts))
+        })
+        .prop_map(|(keyword, source)| (source, keyword))
 }
 
 proptest! {
@@ -148,6 +194,47 @@ proptest! {
         }
         // If it somehow parses (e.g., partial recovery), that's also acceptable
         // as long as it doesn't panic
+    }
+
+    /// Property 3: Parser Banned Keyword Detection
+    /// For any TSX source containing a banned keyword (eval, innerHTML, outerHTML,
+    /// document.write, Function(, dangerouslySetInnerHTML, javascript:, data:text/html),
+    /// the parser SHALL reject the source with a security error.
+    /// Validates: Requirements 1.4
+    #[test]
+    fn parser_banned_keyword_detection((source, keyword) in tsx_with_banned_keyword()) {
+        use tempfile::TempDir;
+        use std::fs;
+
+        let temp = TempDir::new().unwrap();
+        let file_path = temp.path().join("Dangerous.tsx");
+        fs::write(&file_path, &source).unwrap();
+
+        let symbol_table = dx_compiler::linker::SymbolTable::new();
+
+        // Parse should fail for source containing banned keywords
+        let result = dx_compiler::parser::parse_entry(&file_path, &symbol_table, false);
+
+        prop_assert!(result.is_err(), 
+            "Parser should reject source containing banned keyword '{}'. Source:\n{}", 
+            keyword, source);
+
+        let err = result.unwrap_err();
+        let err_str = err.to_string();
+
+        // Error should mention security violation
+        prop_assert!(
+            err_str.contains("SECURITY") || err_str.contains("security") || err_str.contains("banned"),
+            "Error should indicate security violation for keyword '{}'. Got: {}", 
+            keyword, err_str
+        );
+
+        // Error should mention the specific banned keyword
+        prop_assert!(
+            err_str.contains(&keyword),
+            "Error should mention the banned keyword '{}'. Got: {}", 
+            keyword, err_str
+        );
     }
 }
 

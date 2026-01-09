@@ -271,48 +271,48 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Test deeply nested patterns
   - Ask the user if questions arise
 
-- [-] 15. Template Literal Implementation
-  - [-] 15.1 Implement template literal interpolation
+- [x] 15. Template Literal Implementation
+  - [x] 15.1 Implement template literal interpolation
     - Evaluate expressions in ${...}
     - Concatenate with string parts
     - _Requirements: 8.1_
-  - [ ] 15.2 Preserve multiline template literals
+  - [x] 15.2 Preserve multiline template literals
     - Keep line breaks in template strings
     - _Requirements: 8.2_
-  - [ ] 15.3 Write property test for template interpolation
+  - [x] 15.3 Write property test for template interpolation
     - **Property 28: Template Literal Interpolation**
     - **Validates: Requirements 8.1, 8.2**
-  - [ ] 15.4 Implement tagged templates
+  - [x] 15.4 Implement tagged templates
     - Call tag function with strings array and values
     - _Requirements: 8.3_
-  - [ ] 15.5 Write property test for tagged templates
+  - [x] 15.5 Write property test for tagged templates
     - **Property 29: Tagged Template Invocation**
     - **Validates: Requirements 8.3**
 
-- [ ] 16. Generator Implementation
-  - [ ] 16.1 Implement generator function creation
+- [x] 16. Generator Implementation
+  - [x] 16.1 Implement generator function creation
     - Return generator object without executing body
     - Set up state machine
     - _Requirements: 9.1_
-  - [ ] 16.2 Implement next() method
+  - [x] 16.2 Implement next() method
     - Execute until yield, return {value, done}
     - _Requirements: 9.2, 9.3_
-  - [ ] 16.3 Implement generator completion
+  - [x] 16.3 Implement generator completion
     - Return {value: undefined, done: true} when finished
     - _Requirements: 9.4_
-  - [ ] 16.4 Write property test for generator state machine
+  - [x] 16.4 Write property test for generator state machine ✓ PBT PASSED (12 tests)
     - **Property 30: Generator State Machine**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4**
-  - [ ] 16.5 Implement next(value) send
+  - [x] 16.5 Implement next(value) send
     - Pass value as yield expression result
     - _Requirements: 9.5_
-  - [ ] 16.6 Implement throw() method
+  - [x] 16.6 Implement throw() method
     - Throw error inside generator
     - _Requirements: 9.6_
-  - [ ] 16.7 Implement return() method
+  - [x] 16.7 Implement return() method
     - Complete generator with given value
     - _Requirements: 9.7_
-  - [ ] 16.8 Write property test for generator send/throw/return
+  - [x] 16.8 Write property test for generator send/throw/return ✓ PBT PASSED (14 tests)
     - **Property 31: Generator Send/Throw/Return**
     - **Validates: Requirements 9.5, 9.6, 9.7**
 

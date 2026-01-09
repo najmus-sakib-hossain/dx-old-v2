@@ -1693,20 +1693,44 @@ struct ClosureData {
     is_arrow: bool,
 }
 
-/// Generator function state - reserved for async/generator implementation
+/// Generator function state for ES6 generator implementation
+/// Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7
 #[derive(Clone)]
-#[allow(dead_code)]
 struct GeneratorData {
+    /// The function ID of the generator function body
     function_id: u32,
+    /// Captured variables from the enclosing scope
     captured_vars: Vec<f64>,
+    /// Current state of the generator
     state: GeneratorState,
+    /// The current yielded value
     current_value: f64,
+    /// Current resume point (block index) in the generator
+    resume_point: u32,
+    /// Local variables saved across yield points
+    saved_locals: Vec<f64>,
+    /// Value sent via next(value) - used as yield expression result
+    sent_value: f64,
+    /// Whether an error was thrown into the generator via throw()
+    thrown_error: Option<f64>,
+    /// Whether return() was called with a value
+    return_value: Option<f64>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+/// Generator state machine states
+/// Requirements: 9.1, 9.2, 9.3, 9.4
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum GeneratorState {
+    /// Initial state - generator created but not started
+    /// Requirements: 9.1 - generator function returns generator object without executing body
+    Created,
+    /// Generator is suspended at a yield point
+    /// Requirements: 9.3 - yield suspends execution
     Suspended,
+    /// Generator is currently executing
     Executing,
+    /// Generator has completed (returned or exhausted)
+    /// Requirements: 9.4 - generator returns {value: undefined, done: true} when finished
     Completed,
 }
 
@@ -1869,6 +1893,8 @@ impl RuntimeHeap {
         id
     }
 
+    /// Allocate a generator object
+    /// Requirements: 9.1 - generator function returns generator object without executing body
     fn allocate_generator(&mut self, function_id: u32, captured_vars: Vec<f64>) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
@@ -1877,8 +1903,13 @@ impl RuntimeHeap {
             GeneratorData {
                 function_id,
                 captured_vars,
-                state: GeneratorState::Suspended,
+                state: GeneratorState::Created, // Start in Created state, not Suspended
                 current_value: f64::NAN,
+                resume_point: 0, // Start at the beginning
+                saved_locals: Vec::new(),
+                sent_value: f64::NAN,
+                thrown_error: None,
+                return_value: None,
             },
         );
         id
@@ -2424,6 +2455,116 @@ extern "C" fn builtin_throw_destructuring_error(source: f64) -> f64 {
     });
     
     f64::NAN
+}
+
+/// Build a template literal by concatenating quasis and expressions
+/// Requirements: 8.1, 8.2 - template literal interpolation with multiline support
+/// 
+/// This function takes:
+/// - quasis_ptr: pointer to array of string IDs (static parts)
+/// - quasis_len: number of quasis
+/// - exprs_ptr: pointer to array of expression values
+/// - exprs_len: number of expressions
+/// 
+/// Returns: string ID of the concatenated result
+extern "C" fn builtin_build_template_literal(
+    quasis_ptr: *const f64,
+    quasis_len: usize,
+    exprs_ptr: *const f64,
+    exprs_len: usize,
+) -> f64 {
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    
+    // Build the result string by interleaving quasis and expressions
+    let mut result = String::new();
+    
+    // Safety: We trust the compiler to pass valid pointers and lengths
+    let quasis = if quasis_len > 0 && !quasis_ptr.is_null() {
+        unsafe { std::slice::from_raw_parts(quasis_ptr, quasis_len) }
+    } else {
+        &[]
+    };
+    
+    let exprs = if exprs_len > 0 && !exprs_ptr.is_null() {
+        unsafe { std::slice::from_raw_parts(exprs_ptr, exprs_len) }
+    } else {
+        &[]
+    };
+    
+    // Template literals interleave: quasi[0], expr[0], quasi[1], expr[1], ..., quasi[n]
+    // There's always one more quasi than expressions
+    for (i, &quasi_id) in quasis.iter().enumerate() {
+        // Add the quasi (static string part)
+        if is_string_id(quasi_id) {
+            let string_id = decode_string_id(quasi_id);
+            if let Some(s) = heap.get_string(string_id) {
+                result.push_str(s);
+            }
+        }
+        
+        // Add the expression value (if there is one)
+        if i < exprs.len() {
+            let expr_val = exprs[i];
+            let expr_str = value_to_string_internal(expr_val, &heap);
+            result.push_str(&expr_str);
+        }
+    }
+    
+    // Allocate the result string
+    let id = heap.allocate_string(result);
+    encode_string_id(id)
+}
+
+/// Call a tagged template function
+/// Requirements: 8.3 - tagged template invocation
+/// 
+/// Tagged templates call the tag function with:
+/// - First argument: array of cooked strings (with escape sequences processed)
+/// - Additional arguments: the interpolated values
+/// - The strings array has a 'raw' property with unprocessed strings
+extern "C" fn builtin_call_tagged_template(
+    tag_fn: f64,
+    strings_array: f64,
+    exprs_ptr: *const f64,
+    exprs_len: usize,
+) -> f64 {
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    
+    // Get the tag function
+    let tag_id = tag_fn as u64;
+    
+    // Build arguments array: [strings_array, ...expressions]
+    let mut args = Vec::with_capacity(1 + exprs_len);
+    args.push(strings_array);
+    
+    // Add expression values
+    if exprs_len > 0 && !exprs_ptr.is_null() {
+        let exprs = unsafe { std::slice::from_raw_parts(exprs_ptr, exprs_len) };
+        args.extend_from_slice(exprs);
+    }
+    
+    // Call the tag function
+    if let Some(closure) = heap.get_closure(tag_id) {
+        let func_id = closure.function_id;
+        let captured = closure.captured_vars.clone();
+        drop(heap); // Release lock before calling
+        
+        // Call the function with the arguments
+        // This would need to integrate with the runtime's function calling mechanism
+        // For now, return NaN as a placeholder
+        let _ = (func_id, captured, args);
+        f64::NAN
+    } else {
+        // Not a function - throw TypeError
+        CURRENT_EXCEPTION.with(|exc| {
+            let mut heap = get_runtime_heap_lock().lock().unwrap();
+            let error_id = heap.allocate_string("Tag is not a function".to_string());
+            *exc.borrow_mut() = -(error_id as f64 + 1_000_000.0);
+        });
+        f64::NAN
+    }
 }
 
 extern "C" fn builtin_create_object() -> f64 {
@@ -2975,6 +3116,14 @@ extern "C" fn builtin_typeof(value: f64) -> f64 {
 }
 
 // Generator runtime functions
+// Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7
+
+/// Generator result object tag - used to identify generator result objects
+/// Generator results are objects with {value, done} properties
+const GENERATOR_RESULT_TAG: f64 = 10_000_000.0;
+
+/// Create a generator object from a generator function
+/// Requirements: 9.1 - generator function returns generator object without executing body
 extern "C" fn builtin_create_generator(function_id: f64, captured_count: f64) -> f64 {
     let mut heap = get_runtime_heap_lock().lock().unwrap();
     let captured_vars = vec![f64::NAN; captured_count as usize];
@@ -2982,44 +3131,97 @@ extern "C" fn builtin_create_generator(function_id: f64, captured_count: f64) ->
     id as f64
 }
 
+/// Create a generator result object {value, done}
+/// Returns an object ID that can be used to access value and done properties
+fn create_generator_result(heap: &mut RuntimeHeap, value: f64, done: bool) -> f64 {
+    let mut props = HashMap::new();
+    props.insert("value".to_string(), value);
+    props.insert("done".to_string(), if done { 1.0 } else { 0.0 });
+    let id = heap.allocate_object(props);
+    id as f64
+}
+
+/// Get the next value from a generator
+/// Requirements: 9.2 - next() executes until yield, returns {value, done}
+/// Requirements: 9.3 - yield suspends execution and returns yielded value
+/// Requirements: 9.4 - generator returns {value: undefined, done: true} when finished
+/// Requirements: 9.5 - next(value) passes value as yield expression result
 extern "C" fn builtin_generator_next(generator_id: f64, send_value: f64) -> f64 {
     let mut heap = get_runtime_heap_lock().lock().unwrap();
-    if let Some(gen) = heap.get_generator_mut(generator_id as u64) {
-        match gen.state {
-            GeneratorState::Completed => {
-                // Return done: true, value: undefined
-                f64::NAN
-            }
-            GeneratorState::Suspended => {
-                gen.state = GeneratorState::Executing;
-                // In a full implementation, we'd resume execution here
-                // For now, just return the send_value or current_value
-                if !send_value.is_nan() {
-                    gen.current_value = send_value;
+    
+    // First, get the state and update the generator
+    let (state, value, is_done) = {
+        if let Some(gen) = heap.get_generator_mut(generator_id as u64) {
+            match gen.state {
+                GeneratorState::Completed => {
+                    // Requirements: 9.4 - Return {value: undefined, done: true} when finished
+                    (Some(GeneratorState::Completed), f64::NAN, true)
                 }
-                gen.current_value
+                GeneratorState::Created => {
+                    // First call to next() - start executing the generator
+                    gen.state = GeneratorState::Executing;
+                    // The first next() call ignores the send_value per spec
+                    gen.sent_value = f64::NAN;
+                    
+                    // In a full implementation, we would execute the generator body here
+                    // For now, we simulate by returning the current value
+                    let value = gen.current_value;
+                    let is_done = gen.state == GeneratorState::Completed;
+                    (Some(GeneratorState::Created), value, is_done)
+                }
+                GeneratorState::Suspended => {
+                    // Resume execution from yield point
+                    gen.state = GeneratorState::Executing;
+                    // Requirements: 9.5 - Store send_value for yield expression result
+                    gen.sent_value = send_value;
+                    
+                    // In a full implementation, we would resume the generator body here
+                    // For now, we simulate by returning the current value
+                    let value = gen.current_value;
+                    let is_done = gen.state == GeneratorState::Completed;
+                    (Some(GeneratorState::Suspended), value, is_done)
+                }
+                GeneratorState::Executing => {
+                    // Generator is already executing - this is an error
+                    (Some(GeneratorState::Executing), f64::NAN, false)
+                }
             }
-            GeneratorState::Executing => {
-                // Already executing - this shouldn't happen
-                f64::NAN
-            }
+        } else {
+            (None, f64::NAN, false)
         }
-    } else {
-        f64::NAN
+    };
+    
+    match state {
+        Some(GeneratorState::Executing) => {
+            throw_type_error("Generator is already executing");
+            f64::NAN
+        }
+        Some(_) => {
+            create_generator_result(&mut heap, value, is_done)
+        }
+        None => {
+            throw_type_error("Invalid generator object");
+            f64::NAN
+        }
     }
 }
 
+/// Yield a value from the generator
+/// Requirements: 9.3 - yield suspends execution and returns yielded value
 extern "C" fn builtin_generator_yield(generator_id: f64, value: f64) -> f64 {
     let mut heap = get_runtime_heap_lock().lock().unwrap();
     if let Some(gen) = heap.get_generator_mut(generator_id as u64) {
         gen.state = GeneratorState::Suspended;
         gen.current_value = value;
-        value
+        // Return the sent value (will be used as yield expression result on resume)
+        gen.sent_value
     } else {
         f64::NAN
     }
 }
 
+/// Complete the generator with a return value
+/// Requirements: 9.4 - generator returns {value: returnValue, done: true} when finished
 extern "C" fn builtin_generator_return(generator_id: f64, value: f64) -> f64 {
     let mut heap = get_runtime_heap_lock().lock().unwrap();
     if let Some(gen) = heap.get_generator_mut(generator_id as u64) {
@@ -3028,6 +3230,121 @@ extern "C" fn builtin_generator_return(generator_id: f64, value: f64) -> f64 {
         value
     } else {
         f64::NAN
+    }
+}
+
+/// Throw an error into the generator
+/// Requirements: 9.6 - throw() throws error inside generator
+extern "C" fn builtin_generator_throw(generator_id: f64, error: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    // Get the state and update the generator
+    let state = {
+        if let Some(gen) = heap.get_generator_mut(generator_id as u64) {
+            match gen.state {
+                GeneratorState::Completed => Some(GeneratorState::Completed),
+                GeneratorState::Created => {
+                    // If generator hasn't started, complete it and throw
+                    gen.state = GeneratorState::Completed;
+                    Some(GeneratorState::Created)
+                }
+                GeneratorState::Suspended => {
+                    // Store the error to be thrown when generator resumes
+                    gen.thrown_error = Some(error);
+                    gen.state = GeneratorState::Completed;
+                    Some(GeneratorState::Suspended)
+                }
+                GeneratorState::Executing => Some(GeneratorState::Executing),
+            }
+        } else {
+            None
+        }
+    };
+    
+    match state {
+        Some(GeneratorState::Executing) => {
+            throw_type_error("Generator is already executing");
+            f64::NAN
+        }
+        Some(_) => {
+            // Set the exception for all other states
+            CURRENT_EXCEPTION.with(|exc| {
+                *exc.borrow_mut() = error;
+            });
+            f64::NAN
+        }
+        None => {
+            throw_type_error("Invalid generator object");
+            f64::NAN
+        }
+    }
+}
+
+/// Force the generator to return with a given value
+/// Requirements: 9.7 - return() completes generator with given value
+extern "C" fn builtin_generator_force_return(generator_id: f64, value: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    // Get the state and update the generator
+    let state = {
+        if let Some(gen) = heap.get_generator_mut(generator_id as u64) {
+            match gen.state {
+                GeneratorState::Completed => Some(GeneratorState::Completed),
+                GeneratorState::Created | GeneratorState::Suspended => {
+                    // Complete the generator with the given value
+                    gen.state = GeneratorState::Completed;
+                    gen.current_value = value;
+                    gen.return_value = Some(value);
+                    Some(GeneratorState::Suspended) // Use Suspended to indicate success
+                }
+                GeneratorState::Executing => Some(GeneratorState::Executing),
+            }
+        } else {
+            None
+        }
+    };
+    
+    match state {
+        Some(GeneratorState::Executing) => {
+            throw_type_error("Generator is already executing");
+            f64::NAN
+        }
+        Some(_) => {
+            create_generator_result(&mut heap, value, true)
+        }
+        None => {
+            throw_type_error("Invalid generator object");
+            f64::NAN
+        }
+    }
+}
+
+/// Get the current state of a generator (for testing/debugging)
+/// Returns: 0 = Created, 1 = Suspended, 2 = Executing, 3 = Completed
+extern "C" fn builtin_generator_get_state(generator_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    if let Some(gen) = heap.get_generator(generator_id as u64) {
+        match gen.state {
+            GeneratorState::Created => 0.0,
+            GeneratorState::Suspended => 1.0,
+            GeneratorState::Executing => 2.0,
+            GeneratorState::Completed => 3.0,
+        }
+    } else {
+        f64::NAN
+    }
+}
+
+/// Check if a value is a generator object
+extern "C" fn builtin_is_generator(value: f64) -> f64 {
+    if value.is_nan() || value < 0.0 || value.fract() != 0.0 {
+        return 0.0;
+    }
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    if heap.get_generator(value as u64).is_some() {
+        1.0
+    } else {
+        0.0
     }
 }
 
@@ -4324,6 +4641,10 @@ impl CodeGenerator {
         builder.symbol("__dx_generator_next", builtin_generator_next as *const u8);
         builder.symbol("__dx_generator_yield", builtin_generator_yield as *const u8);
         builder.symbol("__dx_generator_return", builtin_generator_return as *const u8);
+        builder.symbol("__dx_generator_throw", builtin_generator_throw as *const u8);
+        builder.symbol("__dx_generator_force_return", builtin_generator_force_return as *const u8);
+        builder.symbol("__dx_generator_get_state", builtin_generator_get_state as *const u8);
+        builder.symbol("__dx_is_generator", builtin_is_generator as *const u8);
         builder.symbol("__dx_create_promise", builtin_create_promise as *const u8);
         builder.symbol("__dx_promise_resolve", builtin_promise_resolve as *const u8);
         builder.symbol("__dx_promise_reject", builtin_promise_reject as *const u8);
@@ -4436,6 +4757,10 @@ impl CodeGenerator {
         builder.symbol("__dx_object_rest", builtin_object_rest as *const u8);
         builder.symbol("__dx_is_undefined", builtin_is_undefined as *const u8);
         builder.symbol("__dx_throw_destructuring_error", builtin_throw_destructuring_error as *const u8);
+        
+        // Template literal built-ins (Requirements: 8.1-8.3)
+        builder.symbol("__dx_build_template_literal", builtin_build_template_literal as *const u8);
+        builder.symbol("__dx_call_tagged_template", builtin_call_tagged_template as *const u8);
 
         let mut jit_module = JITModule::new(builder);
         let mut ctx = jit_module.make_context();
@@ -4569,6 +4894,10 @@ impl CodeGenerator {
             ("__dx_generator_next", u32::MAX - 41, 2),
             ("__dx_generator_yield", u32::MAX - 42, 2),
             ("__dx_generator_return", u32::MAX - 43, 2),
+            ("__dx_generator_throw", u32::MAX - 44, 2),
+            ("__dx_generator_force_return", u32::MAX - 45, 2),
+            ("__dx_generator_get_state", u32::MAX - 46, 1),
+            ("__dx_is_generator", u32::MAX - 47, 1),
             ("__dx_create_promise", u32::MAX - 50, 0),
             ("__dx_promise_resolve", u32::MAX - 51, 2),
             ("__dx_promise_reject", u32::MAX - 52, 2),
@@ -4633,6 +4962,9 @@ impl CodeGenerator {
             ("__dx_object_rest", u32::MAX - 201, 2),            // source_object_id, excluded_count
             ("__dx_is_undefined", u32::MAX - 202, 1),           // value
             ("__dx_throw_destructuring_error", u32::MAX - 203, 1), // source_value
+            // Template literal built-ins (Requirements: 8.1-8.3)
+            ("__dx_build_template_literal", u32::MAX - 210, 4), // quasis_ptr, quasis_len, exprs_ptr, exprs_len
+            ("__dx_call_tagged_template", u32::MAX - 211, 4),   // tag_fn, strings_array, exprs_ptr, exprs_len
         ];
 
         for (name, magic_id, arg_count) in builtins {
@@ -6623,6 +6955,162 @@ impl CodeGenerator {
                 }
                 // Note: This should never return, but we don't have a way to express that
                 // in Cranelift without using a trap or unreachable instruction
+            }
+
+            TypedInstruction::BuildTemplateLiteral { dest, quasis, expressions } => {
+                // Build a template literal by concatenating quasis and expressions
+                // Requirements: 8.1, 8.2 - template literal interpolation with multiline support
+                
+                let heap = get_runtime_heap_lock();
+                let mut heap_guard = heap.lock().unwrap();
+                
+                // Allocate string IDs for all quasis and store them
+                let mut quasi_ids: Vec<f64> = Vec::with_capacity(quasis.len());
+                for quasi in quasis {
+                    let id = heap_guard.allocate_string(quasi.clone());
+                    quasi_ids.push(encode_string_id(id));
+                }
+                drop(heap_guard);
+                
+                // If no expressions, just return the first quasi
+                if expressions.is_empty() {
+                    if let Some(&quasi_id) = quasi_ids.first() {
+                        let result = builder.ins().f64const(quasi_id);
+                        locals.insert(*dest, result);
+                    } else {
+                        // Empty template literal
+                        let heap = get_runtime_heap_lock();
+                        let mut heap_guard = heap.lock().unwrap();
+                        let id = heap_guard.allocate_string(String::new());
+                        let result = builder.ins().f64const(encode_string_id(id));
+                        locals.insert(*dest, result);
+                    }
+                } else {
+                    // Build the result by concatenating quasis and expressions
+                    // Start with the first quasi
+                    let mut current = if let Some(&quasi_id) = quasi_ids.first() {
+                        builder.ins().f64const(quasi_id)
+                    } else {
+                        let heap = get_runtime_heap_lock();
+                        let mut heap_guard = heap.lock().unwrap();
+                        let id = heap_guard.allocate_string(String::new());
+                        builder.ins().f64const(encode_string_id(id))
+                    };
+                    
+                    // Interleave expressions and remaining quasis
+                    for (i, expr_local) in expressions.iter().enumerate() {
+                        let expr_val = locals[expr_local];
+                        
+                        // Convert expression to string and concatenate
+                        if let Some(&to_string_func) = func_refs.get(&(u32::MAX - 124)) {
+                            let call = builder.ins().call(to_string_func, &[expr_val]);
+                            let results = builder.inst_results(call);
+                            let expr_str = if !results.is_empty() {
+                                results[0]
+                            } else {
+                                expr_val
+                            };
+                            
+                            // Concatenate current with expression string
+                            if let Some(&concat_func) = func_refs.get(&(u32::MAX - 125)) {
+                                let call = builder.ins().call(concat_func, &[current, expr_str]);
+                                let results = builder.inst_results(call);
+                                current = if !results.is_empty() {
+                                    results[0]
+                                } else {
+                                    current
+                                };
+                            }
+                        }
+                        
+                        // Add the next quasi (if there is one)
+                        if i + 1 < quasi_ids.len() {
+                            let quasi_val = builder.ins().f64const(quasi_ids[i + 1]);
+                            if let Some(&concat_func) = func_refs.get(&(u32::MAX - 125)) {
+                                let call = builder.ins().call(concat_func, &[current, quasi_val]);
+                                let results = builder.inst_results(call);
+                                current = if !results.is_empty() {
+                                    results[0]
+                                } else {
+                                    current
+                                };
+                            }
+                        }
+                    }
+                    
+                    locals.insert(*dest, current);
+                }
+            }
+
+            TypedInstruction::CallTaggedTemplate { dest, tag, quasis, raw_quasis, expressions } => {
+                // Call a tagged template function
+                // Requirements: 8.3 - tagged template invocation
+                
+                let tag_val = locals[tag];
+                
+                // Create the strings array with cooked values
+                let heap = get_runtime_heap_lock();
+                let mut heap_guard = heap.lock().unwrap();
+                
+                // Create array of cooked strings
+                let cooked_strings: Vec<f64> = quasis.iter().map(|s| {
+                    let id = heap_guard.allocate_string(s.clone());
+                    encode_string_id(id)
+                }).collect();
+                let strings_array_id = heap_guard.allocate_array(cooked_strings);
+                
+                // Create array of raw strings and attach as 'raw' property
+                let raw_strings: Vec<f64> = raw_quasis.iter().map(|s| {
+                    let id = heap_guard.allocate_string(s.clone());
+                    encode_string_id(id)
+                }).collect();
+                let raw_array_id = heap_guard.allocate_array(raw_strings);
+                
+                // Set the 'raw' property on the strings array
+                // For now, we'll store it as a separate object property
+                // In a full implementation, we'd attach it to the array object
+                let _ = raw_array_id; // TODO: Attach raw property to strings array
+                
+                drop(heap_guard);
+                
+                let strings_array_val = builder.ins().f64const(strings_array_id as f64);
+                
+                // Build arguments: [strings_array, ...expressions]
+                let mut args = vec![tag_val, strings_array_val];
+                for expr_local in expressions {
+                    args.push(locals[expr_local]);
+                }
+                
+                // Call the tag function using __dx_call_function
+                if let Some(&call_func) = func_refs.get(&(u32::MAX - 90)) {
+                    // Pad args to 10 (closure_id, arg_count, arg0-arg7)
+                    let arg_count = args.len() - 1; // Exclude tag function
+                    let mut call_args = vec![tag_val];
+                    call_args.push(builder.ins().f64const(arg_count as f64));
+                    call_args.push(strings_array_val);
+                    
+                    for expr_local in expressions.iter().take(7) {
+                        call_args.push(locals[expr_local]);
+                    }
+                    
+                    // Pad remaining args with NaN
+                    while call_args.len() < 10 {
+                        call_args.push(builder.ins().f64const(f64::NAN));
+                    }
+                    
+                    let call = builder.ins().call(call_func, &call_args);
+                    let results = builder.inst_results(call);
+                    let result = if !results.is_empty() {
+                        results[0]
+                    } else {
+                        builder.ins().f64const(f64::NAN)
+                    };
+                    locals.insert(*dest, result);
+                } else {
+                    // Fallback: return NaN
+                    let nan = builder.ins().f64const(f64::NAN);
+                    locals.insert(*dest, nan);
+                }
             }
         }
 

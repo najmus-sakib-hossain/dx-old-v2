@@ -114,97 +114,97 @@ This implementation plan transforms the dx-www codebase from a well-architected 
 - [x] 7. Checkpoint - Feature Implementation Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 8. Parser Property Tests
-  - [-] 8.1 Write property test for parser round-trip
+- [x] 8. Parser Property Tests
+  - [x] 8.1 Write property test for parser round-trip
     - **Property 1: Parser Round-Trip Consistency**
     - Generate valid TSX, parse, print, parse, compare
     - **Validates: Requirements 1.5**
-  - [ ] 8.2 Write property test for error location accuracy
+  - [x] 8.2 Write property test for error location accuracy
     - **Property 2: Parser Error Location Accuracy**
     - Generate invalid TSX, verify error locations in bounds
     - **Validates: Requirements 1.3**
-  - [ ] 8.3 Write property test for banned keyword detection
+  - [x] 8.3 Write property test for banned keyword detection
     - **Property 3: Parser Banned Keyword Detection**
     - Generate TSX with banned keywords, verify rejection
     - **Validates: Requirements 1.4**
 
-- [ ] 9. Server Integration Tests
-  - [ ] 9.1 Add health check endpoint test
+- [x] 9. Server Integration Tests
+  - [x] 9.1 Add health check endpoint test
     - Start test server
     - GET /health
     - Verify 200 OK response
     - _Requirements: 7.1_
-  - [ ] 9.2 Add binary streaming test
+  - [x] 9.2 Add binary streaming test
     - Load test artifacts
     - GET /stream/:app_id
     - Verify binary response with correct content-type
     - _Requirements: 7.2_
-  - [ ] 9.3 Add SSR bot detection test
+  - [x] 9.3 Add SSR bot detection test
     - GET / with bot user-agent
     - Verify HTML response with rendered content
     - _Requirements: 7.3_
-  - [ ] 9.4 Add delta patch serving test
+  - [x] 9.4 Add delta patch serving test
     - Request with If-None-Match header
     - Verify delta patch response
     - _Requirements: 7.4_
-  - [ ] 9.5 Add error handling tests
+  - [x] 9.5 Add error handling tests
     - Request non-existent resource
     - Verify 404 response
     - _Requirements: 7.5_
 
-- [ ] 10. Checkpoint - Test Coverage Complete
+- [x] 10. Checkpoint - Test Coverage Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. API Documentation
-  - [ ] 11.1 Add rustdoc to core crate public API
+- [x] 11. API Documentation
+  - [x] 11.1 Add rustdoc to core crate public API
     - Document all public types in core/src/lib.rs
     - Add examples to key functions
     - _Requirements: 9.1, 9.2_
-  - [ ] 11.2 Add rustdoc to binary crate public API
+  - [x] 11.2 Add rustdoc to binary crate public API
     - Document HtipWriter, HtipStream, delta functions
     - Add usage examples
     - _Requirements: 9.1, 9.2_
-  - [ ] 11.3 Add rustdoc to server crate public API
+  - [x] 11.3 Add rustdoc to server crate public API
     - Document ServerState, build_router, serve
     - Add configuration examples
     - _Requirements: 9.1, 9.2_
-  - [ ] 11.4 Add architecture diagrams to docs/
+  - [x] 11.4 Add architecture diagrams to docs/
     - Create docs/architecture.md with Mermaid diagrams
     - Document data flow through pipeline
     - _Requirements: 9.3_
-  - [ ] 11.5 Verify documentation builds without warnings
+  - [x] 11.5 Verify documentation builds without warnings
     - Run cargo doc with RUSTDOCFLAGS=-Dwarnings
     - Fix any documentation warnings
     - _Requirements: 9.4_
 
-- [ ] 12. Example Applications
-  - [ ] 12.1 Complete todo-app example
+- [x] 12. Example Applications
+  - [x] 12.1 Complete todo-app example
     - Ensure all components compile
     - Add missing component files (TodoList, TodoItem, AddTodo, Filter)
     - Verify example runs with dx dev
     - _Requirements: 10.1, 10.5_
-  - [ ] 12.2 Complete dashboard example
+  - [x] 12.2 Complete dashboard example
     - Add data fetching demonstration
     - Add chart/visualization component
     - Document API integration patterns
     - _Requirements: 10.2, 10.4_
-  - [ ] 12.3 Complete blog example
+  - [x] 12.3 Complete blog example
     - Add SSR demonstration
     - Add routing between pages
     - Document SEO patterns
     - _Requirements: 10.3, 10.4_
 
-- [ ] 13. Error Message Improvements
-  - [ ] 13.1 Improve parser error messages
+- [x] 13. Error Message Improvements
+  - [x] 13.1 Improve parser error messages
     - Include file path in all errors
     - Include line and column numbers
     - Add suggestion for common mistakes
     - _Requirements: 11.1, 11.2_
-  - [ ] 13.2 Improve compilation error messages
+  - [x] 13.2 Improve compilation error messages
     - Add context about what was being compiled
     - Suggest fixes for common issues
     - _Requirements: 11.2_
-  - [ ] 13.3 Improve runtime error messages
+  - [x] 13.3 Improve runtime error messages
     - Include component name in errors
     - Include stack trace when available
     - _Requirements: 11.3_

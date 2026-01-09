@@ -29,6 +29,8 @@
         "py *",
         "rm *",
         "target/debug/dx-py-cli.exe *",
-        "./target/debug/dx-py.exe *"
+        "./target/debug/dx-py.exe *",
+        "runtime\\target\\release\\dx-py.exe *",
+        "./runtime/target/release/dx-py.exe *"
     ]
 }

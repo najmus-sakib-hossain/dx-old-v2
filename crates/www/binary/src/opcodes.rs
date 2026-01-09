@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Encode, Decode)]
 pub enum OpcodeV1 {
     /// Define a new template in the dictionary
-    /// Payload: TemplateDef { id: u16, html: String, bindings: Vec<Binding> }
+    /// Payload: `TemplateDef { id: u16, html: String, bindings: Vec<Binding> }`
     TemplateDef = 0x01,
 
     /// Instantiate a template (cloneNode)

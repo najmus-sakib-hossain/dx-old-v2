@@ -167,11 +167,7 @@ pub fn lower_expr(ctx: &mut ExprContext, expr: &Expression) -> DxResult<LocalId>
             "Use class declarations instead: class MyClass { }",
         )),
         Expression::ImportExpression(import_expr) => lower_import_expression(ctx, import_expr),
-        Expression::TaggedTemplateExpression(_) => Err(unsupported_feature(
-            "tagged template literals",
-            "Tagged template literals (e.g., tag`string`) are not yet supported in DX-JS",
-            "Use regular function calls with template literal values",
-        )),
+        Expression::TaggedTemplateExpression(tagged) => lower_tagged_template(ctx, tagged),
         Expression::YieldExpression(_) => Err(unsupported_feature(
             "yield expressions",
             "Generator functions and yield expressions are not yet supported in DX-JS",
@@ -2045,27 +2041,105 @@ fn find_captured_variables_func(ctx: &ExprContext, func: &Function) -> Vec<Local
 }
 
 fn lower_template_literal(ctx: &mut ExprContext, tmpl: &TemplateLiteral) -> DxResult<LocalId> {
-    // `hello ${name}`
-    // For now, just return the first quasi as a string
-    if let Some(quasi) = tmpl.quasis.first() {
+    // Template literal: `hello ${name}, you are ${age} years old`
+    // quasis: ["hello ", ", you are ", " years old"]
+    // expressions: [name, age]
+    
+    // Collect all quasis (static string parts)
+    // Use cooked value if available, otherwise raw value
+    // This preserves line breaks and escape sequences properly (Requirements: 8.2)
+    let quasis: Vec<String> = tmpl.quasis.iter().map(|q| {
+        // cooked is the processed string with escape sequences interpreted
+        // raw is the literal string as written in source
+        // For multiline templates, cooked preserves the line breaks
+        q.value.cooked.as_ref()
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| q.value.raw.to_string())
+    }).collect();
+    
+    // If there are no expressions, just return the single quasi as a string
+    if tmpl.expressions.is_empty() {
         let dest = ctx
             .builder
             .add_local("_template".to_string(), Type::Primitive(PrimitiveType::String));
+        let value = quasis.first().cloned().unwrap_or_default();
         ctx.builder.emit(TypedInstruction::Const {
             dest,
-            value: Constant::String(quasi.value.raw.to_string()),
+            value: Constant::String(value),
         });
-        Ok(dest)
-    } else {
-        let dest = ctx
-            .builder
-            .add_local("_template".to_string(), Type::Primitive(PrimitiveType::String));
-        ctx.builder.emit(TypedInstruction::Const {
-            dest,
-            value: Constant::String(String::new()),
-        });
-        Ok(dest)
+        return Ok(dest);
     }
+    
+    // Evaluate all expressions (Requirements: 8.1)
+    let mut expression_locals = Vec::with_capacity(tmpl.expressions.len());
+    for expr in &tmpl.expressions {
+        let expr_local = lower_expr(ctx, expr)?;
+        expression_locals.push(expr_local);
+    }
+    
+    // Create destination for the result
+    let dest = ctx
+        .builder
+        .add_local("_template".to_string(), Type::Primitive(PrimitiveType::String));
+    
+    // Emit the BuildTemplateLiteral instruction
+    ctx.builder.emit(TypedInstruction::BuildTemplateLiteral {
+        dest,
+        quasis,
+        expressions: expression_locals,
+    });
+    
+    Ok(dest)
+}
+
+/// Lower a tagged template expression
+/// Requirements: 8.3 - tagged template invocation
+/// 
+/// Tagged templates call the tag function with:
+/// - First argument: array of cooked strings (with escape sequences processed)
+/// - Additional arguments: the interpolated values
+/// - The strings array has a 'raw' property with unprocessed strings
+fn lower_tagged_template(ctx: &mut ExprContext, tagged: &TaggedTemplateExpression) -> DxResult<LocalId> {
+    // Evaluate the tag function
+    let tag = lower_expr(ctx, &tagged.tag)?;
+    
+    // Get the template literal
+    let tmpl = &tagged.quasi;
+    
+    // Collect cooked quasis (with escape sequences processed)
+    let quasis: Vec<String> = tmpl.quasis.iter().map(|q| {
+        q.value.cooked.as_ref()
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| q.value.raw.to_string())
+    }).collect();
+    
+    // Collect raw quasis (unprocessed strings)
+    let raw_quasis: Vec<String> = tmpl.quasis.iter().map(|q| {
+        q.value.raw.to_string()
+    }).collect();
+    
+    // Evaluate all expressions
+    let mut expression_locals = Vec::with_capacity(tmpl.expressions.len());
+    for expr in &tmpl.expressions {
+        let expr_local = lower_expr(ctx, expr)?;
+        expression_locals.push(expr_local);
+    }
+    
+    // Create destination for the result
+    let dest = ctx
+        .builder
+        .add_local("_tagged_template".to_string(), Type::Any);
+    
+    // Emit the CallTaggedTemplate instruction
+    ctx.builder.emit(TypedInstruction::CallTaggedTemplate {
+        dest,
+        tag,
+        quasis,
+        raw_quasis,
+        expressions: expression_locals,
+    });
+    
+    Ok(dest)
 }
 
 /// Lower spread element - reserved for spread operator implementation

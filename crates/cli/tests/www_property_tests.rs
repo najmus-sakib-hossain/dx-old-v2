@@ -126,6 +126,7 @@ fn generate_config(name: &str, template: &str, features: &[&str]) -> String {
 app: {{
   name: "{name}"
   version: "0.1.0"
+  template: "{template}"
 }}
 
 build: {{

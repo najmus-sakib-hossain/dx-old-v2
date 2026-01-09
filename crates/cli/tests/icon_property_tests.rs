@@ -171,7 +171,7 @@ fn test_icon_list_consistency() {
     for entry in &sets {
         assert!(!entry.prefix.is_empty(), "Set prefix should not be empty");
         assert!(!entry.name.is_empty(), "Set name should not be empty");
-        assert!(entry.count > 0, "Set should have at least one icon");
+        assert!(entry.total > 0, "Set should have at least one icon");
     }
 
     // Number of sets should match total_sets
