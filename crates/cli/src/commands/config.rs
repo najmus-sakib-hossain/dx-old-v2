@@ -193,10 +193,62 @@ async fn get_config(key: &str) -> Result<()> {
 async fn set_config(key: &str, value: &str) -> Result<()> {
     use console::style;
 
-    // For now, just inform the user to edit the file manually
-    // Full implementation would parse and modify the dx file
-    println!("{} Config modification not yet implemented", style("ℹ").blue());
-    println!("  Edit the {} file directly to change: {} = {}", style("dx").cyan(), key, value);
+    let config_path = find_config_file()?;
+    
+    let Some(path) = config_path else {
+        println!("{} No dx config file found", style("✗").red());
+        println!("  Create one with: {}", style("dx config init").cyan());
+        return Ok(());
+    };
+
+    // Load current config
+    let mut config = DxConfig::load()?;
+    
+    // Update the value based on key
+    let updated = match key {
+        "project.name" => {
+            config.project.name = value.to_string();
+            true
+        }
+        "project.version" => {
+            config.project.version = value.to_string();
+            true
+        }
+        "forge.lsp_port" => {
+            config.forge.lsp_port = value.parse()
+                .with_context(|| format!("Invalid port number: {}", value))?;
+            true
+        }
+        "forge.auto_start" => {
+            config.forge.auto_start = value.parse()
+                .with_context(|| format!("Invalid boolean: {} (use true/false)", value))?;
+            true
+        }
+        "forge.debounce_ms" => {
+            config.forge.debounce_ms = value.parse()
+                .with_context(|| format!("Invalid number: {}", value))?;
+            true
+        }
+        _ => false,
+    };
+
+    if !updated {
+        println!("{} Unknown config key: {}", style("✗").red(), key);
+        println!();
+        println!("Available keys:");
+        println!("  project.name, project.version");
+        println!("  forge.lsp_port, forge.auto_start, forge.debounce_ms");
+        return Ok(());
+    }
+
+    // Serialize and write back
+    let content = toml::to_string_pretty(&config)
+        .with_context(|| "Failed to serialize config")?;
+    
+    std::fs::write(&path, content)
+        .with_context(|| format!("Failed to write config file: {}", path.display()))?;
+
+    println!("{} Set {} = {}", style("✓").green(), key, value);
 
     Ok(())
 }

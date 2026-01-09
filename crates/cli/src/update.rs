@@ -161,36 +161,22 @@ impl UpdateChecker {
 
     /// Fetch the latest version from GitHub API
     async fn fetch_latest_version(&self) -> Result<(String, Option<String>)> {
-        // Use a simple HTTP client approach
-        // Note: In a real implementation, you'd use reqwest or similar
-        // For now, we'll use a blocking approach with std::process::Command
-        
-        #[cfg(unix)]
-        let output = std::process::Command::new("curl")
-            .args(["-s", "-H", "Accept: application/vnd.github.v3+json", UPDATE_CHECK_URL])
-            .output()
-            .with_context(|| "Failed to execute curl")?;
+        // Use ureq for simple blocking HTTP requests
+        let response = ureq::get(UPDATE_CHECK_URL)
+            .set("Accept", "application/vnd.github.v3+json")
+            .set("User-Agent", &format!("dx-cli/{}", env!("CARGO_PKG_VERSION")))
+            .call()
+            .map_err(|e| match e {
+                ureq::Error::Status(code, _) => {
+                    anyhow::anyhow!("GitHub API returned status {}", code)
+                }
+                ureq::Error::Transport(t) => {
+                    anyhow::anyhow!("Network error: {}", t)
+                }
+            })?;
 
-        #[cfg(windows)]
-        let output = std::process::Command::new("powershell")
-            .args([
-                "-Command",
-                &format!(
-                    "Invoke-RestMethod -Uri '{}' -Headers @{{'Accept'='application/vnd.github.v3+json'}} | ConvertTo-Json",
-                    UPDATE_CHECK_URL
-                ),
-            ])
-            .output()
-            .with_context(|| "Failed to execute PowerShell")?;
-
-        if !output.status.success() {
-            anyhow::bail!("HTTP request failed");
-        }
-
-        let response = String::from_utf8_lossy(&output.stdout);
-        
-        // Parse JSON response
-        let json: serde_json::Value = serde_json::from_str(&response)
+        let json: serde_json::Value = response
+            .into_json()
             .with_context(|| "Failed to parse GitHub API response")?;
 
         let tag_name = json["tag_name"]

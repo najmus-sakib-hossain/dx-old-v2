@@ -25,8 +25,6 @@ pub enum OutputFormat {
 ///
 /// All successful JSON responses follow this structure for consistency.
 #[derive(Debug, Clone, Serialize)]
-// Public API: Used by command handlers for JSON output formatting
-#[allow(dead_code)]
 pub struct SuccessResponse<T: Serialize> {
     /// Whether the operation succeeded
     pub success: bool,
@@ -47,8 +45,6 @@ pub struct SuccessResponse<T: Serialize> {
     pub message: Option<String>,
 }
 
-// Public API: Builder methods for SuccessResponse
-#[allow(dead_code)]
 impl<T: Serialize> SuccessResponse<T> {
     /// Create a new success response with results array
     pub fn with_results(results: T, total: usize) -> Self {
@@ -91,8 +87,6 @@ impl<T: Serialize> SuccessResponse<T> {
 ///
 /// All error JSON responses follow this structure for consistency.
 #[derive(Debug, Clone, Serialize)]
-// Public API: Used by command handlers for JSON error output
-#[allow(dead_code)]
 pub struct ErrorResponse {
     /// Always false for error responses
     pub success: bool,
@@ -111,8 +105,6 @@ pub struct ErrorResponse {
     pub details: Option<serde_json::Value>,
 }
 
-// Public API: Builder methods for ErrorResponse
-#[allow(dead_code)]
 impl ErrorResponse {
     /// Create a new error response with CLI version included by default
     pub fn new(error: impl Into<String>, code: impl Into<String>) -> Self {
@@ -140,8 +132,6 @@ impl ErrorResponse {
 }
 
 /// Error codes used across all asset commands.
-// Public API: Standard error codes for programmatic error handling
-#[allow(dead_code)]
 pub mod error_codes {
     /// Invalid command arguments
     pub const INVALID_ARG: &str = "INVALID_ARG";
@@ -166,8 +156,6 @@ pub mod error_codes {
 /// - `name`: Human-readable display name
 /// - `provider`: Source provider (icon set prefix, font provider, media provider)
 /// - `type`: Asset type (icon, font, image, video, etc.)
-// Public API: Standard field names for JSON output consistency
-#[allow(dead_code)]
 pub mod field_names {
     /// Unique identifier field
     pub const ID: &str = "id";
@@ -180,16 +168,12 @@ pub mod field_names {
 }
 
 /// Print JSON output with proper formatting.
-// Public API: Utility function for JSON output
-#[allow(dead_code)]
 pub fn print_json<T: Serialize>(value: &T) -> anyhow::Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
     Ok(())
 }
 
 /// Print error in the requested format.
-// Public API: Utility function for error output
-#[allow(dead_code)]
 pub fn print_error(error: &ErrorResponse, format: &OutputFormat) -> anyhow::Result<()> {
     match format {
         OutputFormat::Json => {

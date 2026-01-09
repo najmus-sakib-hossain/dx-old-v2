@@ -251,6 +251,7 @@ async fn stop_daemon(force: bool) -> Result<()> {
 /// Show daemon status
 async fn show_status() -> Result<()> {
     use console::style;
+    use crate::daemon_client::RetryConfig;
 
     if !DaemonClient::is_daemon_running() {
         println!("{} Forge daemon is {} running", style("●").red(), style("not").red());
@@ -258,7 +259,7 @@ async fn show_status() -> Result<()> {
         return Ok(());
     }
 
-    match DaemonClient::connect() {
+    match DaemonClient::connect_with_retry(RetryConfig::default()) {
         Ok(mut client) => {
             let status = client.get_status()?;
 

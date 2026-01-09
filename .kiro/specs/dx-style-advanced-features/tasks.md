@@ -31,11 +31,11 @@ This implementation plan transforms dx-style from a basic utility CSS generator 
     - **Property 15: TOML Migration Behavioral Equivalence**
     - **Validates: Requirements 10.8**
 
-- [-] 2. Checkpoint - TOML Migration Complete
+- [x] 2. Checkpoint - TOML Migration Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. CSS Property Registry
-  - [ ] 3.1 Create CSS property database generator script
+- [-] 3. CSS Property Registry
+  - [-] 3.1 Create CSS property database generator script
     - Fetch CSS property definitions from MDN/W3C
     - Generate `.dx/style/css-properties.dxs` with all properties
     - Include categories, valid values, units, browser support

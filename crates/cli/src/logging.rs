@@ -36,7 +36,11 @@
 //! tracing::debug!("Debug details: {:?}", config);
 //! ```
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use tracing_subscriber::{fmt, EnvFilter};
+
+/// Global state tracking whether quiet mode is enabled
+static QUIET_MODE: AtomicBool = AtomicBool::new(false);
 
 /// Initialize the logging system based on verbosity settings and environment.
 ///
@@ -74,6 +78,9 @@ use tracing_subscriber::{fmt, EnvFilter};
 ///
 /// Returns an error if the tracing subscriber has already been initialized.
 pub fn init(verbose: bool, quiet: bool) -> Result<(), anyhow::Error> {
+    // Store quiet mode state for later retrieval
+    QUIET_MODE.store(quiet, Ordering::SeqCst);
+
     let filter = if quiet {
         EnvFilter::new("error")
     } else if verbose {
@@ -96,9 +103,7 @@ pub fn init(verbose: bool, quiet: bool) -> Result<(), anyhow::Error> {
 ///
 /// Returns true if the current log level is set to error-only.
 pub fn is_quiet() -> bool {
-    // This is a simple check - in practice, you'd track this state
-    // For now, we rely on the tracing subscriber filtering
-    false
+    QUIET_MODE.load(Ordering::SeqCst)
 }
 
 #[cfg(test)]

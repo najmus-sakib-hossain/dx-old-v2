@@ -3,13 +3,24 @@
 //! The Core Memory Manager for dx-www runtime.
 //! Implements a Linear Memory Layout with three regions:
 //! 1. Static Region: Read-Only dictionaries (Template Strings, Class Names)
-//! 2. State Region: SharedArrayBuffer for Component State
+//! 2. State Region: `SharedArrayBuffer` for Component State
 //! 3. Queue Region: Ring Buffer for Render Opcodes
 //!
 //! **ACID TEST COMPLIANCE:**
 //! - Zero-Copy Memory: All data accessed via byte slices
 //! - No String allocations in hot paths
-//! - SharedArrayBuffer ready for Worker threads
+//! - `SharedArrayBuffer` ready for Worker threads
+
+// This crate intentionally uses unsafe code for low-level memory management
+// in a WASM environment. The unsafe code is carefully documented with safety
+// invariants and is necessary for zero-copy memory access.
+#![allow(unsafe_code)]
+#![allow(clippy::missing_const_for_fn)] // Many functions can't be const due to pointer operations
+#![allow(clippy::must_use_candidate)] // Builder pattern functions don't need must_use
+#![allow(clippy::cast_possible_truncation)] // Intentional for u32 sizes in WASM
+#![allow(clippy::cast_ptr_alignment)] // Intentional for memory layout
+#![allow(clippy::doc_markdown)] // Allow technical terms without backticks
+#![allow(clippy::bool_to_int_with_if)] // Clearer than u32::from(bool)
 
 use bytemuck::{Pod, Zeroable};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -23,14 +34,17 @@ pub const MEMORY_SIZE: usize = 16 * 1024 * 1024;
 
 /// Static Region: 0 - 2MB (Read-Only Data)
 pub const STATIC_REGION_START: usize = 0;
+/// Size of the Static Region (2MB)
 pub const STATIC_REGION_SIZE: usize = 2 * 1024 * 1024;
 
 /// State Region: 2MB - 10MB (Component State)
 pub const STATE_REGION_START: usize = STATIC_REGION_SIZE;
+/// Size of the State Region (8MB)
 pub const STATE_REGION_SIZE: usize = 8 * 1024 * 1024;
 
 /// Queue Region: 10MB - 16MB (Render Opcodes Ring Buffer)
 pub const QUEUE_REGION_START: usize = STATE_REGION_START + STATE_REGION_SIZE;
+/// Size of the Queue Region (6MB)
 pub const QUEUE_REGION_SIZE: usize = 6 * 1024 * 1024;
 
 // ============================================================================
@@ -43,12 +57,18 @@ pub const QUEUE_REGION_SIZE: usize = 6 * 1024 * 1024;
 pub struct CapabilityFlags(pub u64);
 
 impl CapabilityFlags {
+    /// DOM write capability flag
     pub const DOM_WRITE: u64 = 1 << 0;
+    /// DOM read capability flag
     pub const DOM_READ: u64 = 1 << 1;
+    /// Network fetch capability flag
     pub const NETWORK_FETCH: u64 = 1 << 2;
+    /// Local storage capability flag
     pub const LOCAL_STORAGE: u64 = 1 << 3;
+    /// Worker spawn capability flag
     pub const WORKER_SPAWN: u64 = 1 << 4;
 
+    /// Check if a capability flag is set
     pub fn has_capability(&self, flag: u64) -> bool {
         self.0 & flag != 0
     }

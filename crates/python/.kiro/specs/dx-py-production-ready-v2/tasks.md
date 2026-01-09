@@ -137,13 +137,13 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - Track stack depth for proper unwinding
     - _Requirements: 5.1, 5.5_
 
-  - [-] 6.2 Implement exception matching and binding
+  - [x] 6.2 Implement exception matching and binding
     - Implement type-based exception matching
     - Support `except ExceptionType as e` binding
     - Implement exception hierarchy for subclass matching
     - _Requirements: 5.2, 5.3_
 
-  - [ ] 6.3 Implement finally block execution
+  - [-] 6.3 Implement finally block execution
     - Ensure finally runs on normal completion
     - Ensure finally runs on exception
     - Ensure finally runs on return/break/continue

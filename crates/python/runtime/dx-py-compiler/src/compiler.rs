@@ -1018,6 +1018,42 @@ impl SourceCompiler {
         Ok(())
     }
 
+    /// Compile a name delete (for exception binding cleanup)
+    fn compile_delete_name(&mut self, name: &str) -> CompileResult<()> {
+        // First check if it's a local in the emitter (for comprehension variables)
+        if let Some(idx) = self.emitter().get_local(name) {
+            self.emitter().emit_arg(DpbOpcode::DeleteFast, idx);
+            return Ok(());
+        }
+
+        let scope = self.current_scope();
+
+        // At module level, use DeleteGlobal
+        if scope.scope_type == crate::symbol_table::ScopeType::Module {
+            let name_idx = self.emitter().add_name(name);
+            self.emitter().emit_arg(DpbOpcode::DeleteGlobal, name_idx);
+            return Ok(());
+        }
+
+        // Check if it's a local variable
+        if let Some(idx) = scope.get_local_index(name) {
+            self.emitter().emit_arg(DpbOpcode::DeleteFast, idx);
+            return Ok(());
+        }
+
+        // Check if it's explicitly global
+        if scope.explicit_globals.contains(name) {
+            let name_idx = self.emitter().add_name(name);
+            self.emitter().emit_arg(DpbOpcode::DeleteGlobal, name_idx);
+            return Ok(());
+        }
+
+        // Default: delete as global (for module level)
+        let name_idx = self.emitter().add_name(name);
+        self.emitter().emit_arg(DpbOpcode::DeleteGlobal, name_idx);
+        Ok(())
+    }
+
     /// Compile a name store
     fn compile_store_name(&mut self, name: &str) -> CompileResult<()> {
         // First check if it's a local in the emitter (for comprehension variables)
@@ -1511,23 +1547,41 @@ impl SourceCompiler {
 
             if let Some(typ) = &handler.typ {
                 // Check exception type
+                // Stack: [exc] -> [exc, exc] (dup for type check)
                 self.emitter().emit(DpbOpcode::DupTop);
+                // Stack: [exc, exc] -> [exc, exc, type]
                 self.compile_expression(typ)?;
+                // Stack: [exc, exc, type] -> [exc, bool]
                 self.emitter().emit_arg(DpbOpcode::CheckExcMatch, 0);
+                // Stack: [exc, bool] -> [exc] (if false, jump to next handler)
                 self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, next_handler);
             }
 
-            // Pop exception from stack
-            self.emitter().emit(DpbOpcode::PopTop);
-
             // Bind exception to name if specified
+            // Stack: [exc]
             if let Some(name) = &handler.name {
+                // Store exception to the binding name
+                // Stack: [exc] -> [exc] (dup to keep on stack for store)
+                self.emitter().emit(DpbOpcode::DupTop);
+                // Stack: [exc, exc] -> [exc] (store pops one)
                 self.compile_store_name(name)?;
             }
+
+            // Pop exception from stack (we're done with it)
+            // Stack: [exc] -> []
+            self.emitter().emit(DpbOpcode::PopTop);
 
             // Compile handler body
             for stmt in &handler.body {
                 self.compile_statement(stmt)?;
+            }
+
+            // Clean up the exception binding at the end of the handler
+            // In Python, the exception variable is deleted after the except block
+            if let Some(name) = &handler.name {
+                // Delete the exception binding to match Python semantics
+                // This prevents the exception from keeping references alive
+                self.compile_delete_name(name)?;
             }
 
             self.emitter().emit_jump(DpbOpcode::Jump, end_label);
