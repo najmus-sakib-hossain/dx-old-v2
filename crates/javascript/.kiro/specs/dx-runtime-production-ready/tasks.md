@@ -175,29 +175,30 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - [x] 9.7 Implement Promise.race
     - Resolve/reject with first settled promise
     - _Requirements: 5.7_
-  - [ ] 9.8 Write property test for Promise.all/race
+  - [x] 9.8 Write property test for Promise.all/race
     - **Property 19: Promise.all/race Semantics**
     - **Validates: Requirements 5.6, 5.7**
 
-- [ ] 10. Checkpoint - Async/Await
+- [x] 10. Checkpoint - Async/Await
   - Ensure all async tests pass
   - Test error propagation through async boundaries
   - Ask the user if questions arise
 
-- [ ] 11. Class Implementation
-  - [ ] 11.1 Implement class instantiation with new
+- [-] 11. Class Implementation
+  - [x] 11.1 Implement class instantiation with new
     - Create instance object with prototype
     - Call constructor with correct this binding
     - Modify `CreateClass` instruction handling
     - _Requirements: 6.1, 6.2_
-  - [ ] 11.2 Implement prototype chain for inheritance
+  - [x] 11.2 Implement prototype chain for inheritance
     - Set up __proto__ chain for extends
     - Handle instanceof correctly
     - _Requirements: 6.3_
-  - [ ] 11.3 Write property test for class instantiation
+  - [x] 11.3 Write property test for class instantiation
     - **Property 20: Class Instantiation**
     - **Validates: Requirements 6.1, 6.2, 6.3**
-  - [ ] 11.4 Implement super() constructor call
+    - ✓ PBT PASSED (14 tests)
+  - [-] 11.4 Implement super() constructor call
     - Call parent constructor with correct this
     - Handle TDZ for this before super()
     - _Requirements: 6.4_

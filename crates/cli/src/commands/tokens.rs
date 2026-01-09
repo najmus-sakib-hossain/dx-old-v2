@@ -27,10 +27,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-use serializer::{
-    llm_to_document,
-    ModelType, TokenCounter,
-};
+use serializer::{llm_to_document, ModelType, TokenCounter};
 
 /// Tokens commands for token analysis
 #[derive(Subcommand, Debug)]
@@ -110,12 +107,17 @@ pub struct AggregatedResult {
 impl TokensCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            TokensCommands::File { path, json, compare, show_ids } => {
-                analyze_file(&path, json, compare, show_ids).await
-            }
-            TokensCommands::Glob { pattern, json, verbose } => {
-                analyze_glob(&pattern, json, verbose).await
-            }
+            TokensCommands::File {
+                path,
+                json,
+                compare,
+                show_ids,
+            } => analyze_file(&path, json, compare, show_ids).await,
+            TokensCommands::Glob {
+                pattern,
+                json,
+                verbose,
+            } => analyze_glob(&pattern, json, verbose).await,
         }
     }
 }
@@ -130,7 +132,12 @@ fn calculate_savings(dx_tokens: usize, other_tokens: usize) -> f64 {
 }
 
 /// Analyze a single file
-async fn analyze_file(path: &PathBuf, json_output: bool, compare: bool, show_ids: bool) -> Result<()> {
+async fn analyze_file(
+    path: &PathBuf,
+    json_output: bool,
+    compare: bool,
+    show_ids: bool,
+) -> Result<()> {
     let content = fs::read_to_string(path)
         .with_context(|| format!("Failed to read file: {}", path.display()))?;
 
@@ -173,9 +180,11 @@ async fn analyze_file(path: &PathBuf, json_output: bool, compare: bool, show_ids
 
         for (model, info) in sorted_counts {
             println!("  {:<20} {:>10}", model.to_string(), info.count);
-            
+
             if show_ids && !info.ids.is_empty() {
-                let ids_str: String = info.ids.iter()
+                let ids_str: String = info
+                    .ids
+                    .iter()
                     .take(10)
                     .map(|id| id.to_string())
                     .collect::<Vec<_>>()
@@ -226,11 +235,11 @@ fn calculate_format_savings(dx_content: &str, counter: &TokenCounter) -> Option<
 
     // Convert to other formats for comparison - use simple string representation
     let json_content = format_context_as_json(&doc.context);
-    
+
     // Simple YAML-like representation
     let yaml_content = format_as_yaml(&doc.context);
-    
-    // Simple TOML-like representation  
+
+    // Simple TOML-like representation
     let toml_content = format_as_toml(&doc.context);
 
     let dx_tokens = counter.count(dx_content, ModelType::Gpt4o).count;
@@ -248,7 +257,7 @@ fn calculate_format_savings(dx_content: &str, counter: &TokenCounter) -> Option<
 /// Format context as JSON-like string
 fn format_context_as_json(context: &HashMap<String, serializer::DxLlmValue>) -> String {
     use serializer::DxLlmValue;
-    
+
     let mut parts = Vec::new();
     for (key, value) in context {
         let val_str = match value {
@@ -267,7 +276,7 @@ fn format_context_as_json(context: &HashMap<String, serializer::DxLlmValue>) -> 
 /// Format context as YAML-like string
 fn format_as_yaml(context: &HashMap<String, serializer::DxLlmValue>) -> String {
     use serializer::DxLlmValue;
-    
+
     let mut lines = Vec::new();
     for (key, value) in context {
         match value {
@@ -290,7 +299,7 @@ fn format_as_yaml(context: &HashMap<String, serializer::DxLlmValue>) -> String {
 /// Format context as TOML-like string
 fn format_as_toml(context: &HashMap<String, serializer::DxLlmValue>) -> String {
     use serializer::DxLlmValue;
-    
+
     let mut lines = Vec::new();
     for (key, value) in context {
         match value {
@@ -326,11 +335,7 @@ async fn analyze_glob(pattern: &str, json_output: bool, verbose: bool) -> Result
             };
             println!("{}", serde_json::to_string_pretty(&result)?);
         } else {
-            println!(
-                "{} No files found matching pattern '{}'",
-                style("ℹ").blue(),
-                pattern
-            );
+            println!("{} No files found matching pattern '{}'", style("ℹ").blue(), pattern);
         }
         return Ok(());
     }
@@ -352,7 +357,7 @@ async fn analyze_glob(pattern: &str, json_output: bool, verbose: bool) -> Result
         };
 
         let counts = counter.count_primary_models(&content);
-        
+
         // Aggregate totals
         for (model, info) in &counts {
             *total_tokens.entry(model.to_string()).or_insert(0) += info.count;

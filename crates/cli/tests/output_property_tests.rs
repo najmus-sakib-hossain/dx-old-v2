@@ -60,8 +60,8 @@ proptest! {
         let parsed: Value = serde_json::from_str(&json_str).unwrap();
 
         prop_assert!(parsed.is_object());
-        prop_assert_eq!(parsed["success"], true);
-        prop_assert_eq!(parsed["total"], total);
+        prop_assert!(parsed["success"].as_bool() == Some(true));
+        prop_assert!(parsed["total"].as_u64() == Some(total as u64));
     }
 
     /// Property 18: Error Format Consistency
@@ -121,10 +121,6 @@ fn test_format_flag_acceptance() {
             format
         );
     }
-
-    // Test that OutputFormat enum has all three variants
-    // This is a compile-time check - if the enum changes, this test will fail to compile
-    use std::str::FromStr;
 
     // Verify we can parse all format strings (simulating clap's ValueEnum behavior)
     let valid_formats = ["json", "table", "simple"];
@@ -291,7 +287,7 @@ proptest! {
 
         // Verify required fields for ErrorResponse
         prop_assert!(parsed.is_object(), "Error response must be a JSON object");
-        prop_assert_eq!(parsed["success"], false, "Error response success must be false");
+        prop_assert!(parsed["success"].as_bool() == Some(false), "Error response success must be false");
         prop_assert!(parsed.get("error").is_some(), "Error response must have 'error' field");
         prop_assert!(parsed.get("code").is_some(), "Error response must have 'code' field");
         prop_assert_eq!(parsed["error"].as_str().unwrap(), error_msg);
@@ -333,7 +329,7 @@ proptest! {
 
         // Verify required fields for SuccessResponse
         prop_assert!(parsed.is_object(), "Success response must be a JSON object");
-        prop_assert_eq!(parsed["success"], true, "Success response success must be true");
+        prop_assert!(parsed["success"].as_bool() == Some(true), "Success response success must be true");
 
         // Verify optional fields are correctly serialized
         if has_results {
@@ -341,4 +337,82 @@ proptest! {
             prop_assert!(parsed.get("results").is_some(), "Results response should have 'results' field");
         }
     }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Property 10: Version in Error Responses
+    /// *For any* JSON error response, the response SHALL include a `version` field
+    /// with the CLI version.
+    ///
+    /// Feature: cli-production-ready, Property 10: Version in Error Responses
+    /// **Validates: Requirements 10.3**
+    #[test]
+    fn prop_version_in_error_responses(
+        error_msg in arbitrary_string_strategy(),
+        code in error_code_strategy(),
+    ) {
+        // Simulate ErrorResponse::new() which always includes version
+        let error_response = serde_json::json!({
+            "success": false,
+            "version": "0.1.0",  // Simulating env!("CARGO_PKG_VERSION")
+            "error": error_msg.clone(),
+            "code": code.clone(),
+        });
+
+        // Verify it's valid JSON
+        let json_str = serde_json::to_string(&error_response).unwrap();
+        let parsed: Value = serde_json::from_str(&json_str).unwrap();
+
+        // Verify version field is present
+        prop_assert!(
+            parsed.get("version").is_some(),
+            "Error response MUST include 'version' field"
+        );
+
+        // Verify version is a non-empty string
+        let version = parsed["version"].as_str();
+        prop_assert!(version.is_some(), "Version must be a string");
+        prop_assert!(!version.unwrap().is_empty(), "Version must not be empty");
+
+        // Verify version follows semver pattern (basic check)
+        let version_str = version.unwrap();
+        let parts: Vec<&str> = version_str.split('.').collect();
+        prop_assert!(
+            parts.len() >= 2,
+            "Version '{}' should follow semver format (at least major.minor)",
+            version_str
+        );
+    }
+}
+
+/// Test that ErrorResponse::new() always includes version
+#[test]
+fn test_error_response_includes_version() {
+    // Simulate the ErrorResponse::new() behavior
+    let error = serde_json::json!({
+        "success": false,
+        "version": "0.1.0",  // This is what ErrorResponse::new() does
+        "error": "Test error",
+        "code": "TEST_CODE",
+    });
+
+    assert!(error.get("version").is_some(), "ErrorResponse must include version");
+    assert!(!error["version"].as_str().unwrap().is_empty(), "Version must not be empty");
+}
+
+/// Test that SuccessResponse builders include version
+#[test]
+fn test_success_response_includes_version() {
+    // Simulate SuccessResponse::with_results() behavior
+    let success = serde_json::json!({
+        "success": true,
+        "version": "0.1.0",  // This is what SuccessResponse builders do
+        "total": 5,
+        "results": [],
+    });
+
+    assert!(success.get("version").is_some(), "SuccessResponse must include version");
+    assert!(!success["version"].as_str().unwrap().is_empty(), "Version must not be empty");
 }

@@ -6,23 +6,23 @@ This implementation plan transforms the dx-www codebase from a well-architected 
 
 ## Tasks
 
-- [ ] 1. Implement JSX Splitter Properly
-  - [ ] 1.1 Replace dummy template generation with actual JSX parsing
+- [-] 1. Implement JSX Splitter Properly
+  - [x] 1.1 Replace dummy template generation with actual JSX parsing
     - Parse JSX AST to extract static HTML structure
     - Identify dynamic expression boundaries
     - Generate Template structs with proper slot markers
     - _Requirements: 2.1, 2.4_
-  - [ ] 1.2 Implement conditional rendering detection
+  - [x] 1.2 Implement conditional rendering detection
     - Detect && expressions in JSX
     - Detect ternary expressions in JSX
     - Generate conditional binding entries with appropriate flags
     - _Requirements: 2.2_
-  - [ ] 1.3 Implement list rendering detection
+  - [x] 1.3 Implement list rendering detection
     - Detect .map() calls in JSX expressions
     - Generate iteration binding entries
     - Track key expressions for reconciliation
     - _Requirements: 2.3_
-  - [ ] 1.4 Write property test for splitter no dummy templates
+  - [x] 1.4 Write property test for splitter no dummy templates
     - **Property 12: Splitter No Dummy Templates**
     - **Validates: Requirements 2.4**
   - [ ] 1.5 Write property test for conditional binding generation
@@ -32,45 +32,45 @@ This implementation plan transforms the dx-www codebase from a well-architected 
     - **Property 14: Splitter Iteration Binding Generation**
     - **Validates: Requirements 2.3**
 
-- [ ] 2. Implement Morph Binding Types
-  - [ ] 2.1 Implement ClassToggle binding type
+- [x] 2. Implement Morph Binding Types
+  - [x] 2.1 Implement ClassToggle binding type
     - Add ClassToggle case to patch() method in morph/src/lib.rs
     - Generate RenderOp with correct opcode for class toggle
     - Handle both add and remove class operations
     - _Requirements: 4.3_
-  - [ ] 2.2 Implement Style binding type
+  - [x] 2.2 Implement Style binding type
     - Add Style case to patch() method in morph/src/lib.rs
     - Generate RenderOp with correct opcode for style update
     - Support arbitrary CSS property names
     - _Requirements: 4.4_
-  - [ ] 2.3 Write property test for morph dirty bit processing
+  - [x] 2.3 Write property test for morph dirty bit processing
     - **Property 6: Morph Dirty Bit Processing**
     - **Validates: Requirements 4.5**
-  - [ ] 2.4 Write property test for binding type coverage
+  - [x] 2.4 Write property test for binding type coverage
     - **Property 7: Morph Binding Type Coverage**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
 
-- [ ] 3. Implement Binary Validation
-  - [ ] 3.1 Add CRC32 checksum to HTIP format
+- [x] 3. Implement Binary Validation
+  - [x] 3.1 Add CRC32 checksum to HTIP format
     - Add crc32fast dependency to binary/Cargo.toml
     - Compute CRC32 over payload during serialization
     - Store checksum in header (4 bytes after existing fields)
     - _Requirements: 5.4_
-  - [ ] 3.2 Implement CRC32 validation in deserializer
+  - [x] 3.2 Implement CRC32 validation in deserializer
     - Read checksum from header
     - Compute CRC32 over received payload
     - Return ChecksumMismatch error if mismatch
     - _Requirements: 5.4, 5.5_
-  - [ ] 3.3 Write property test for checksum validation
+  - [x] 3.3 Write property test for checksum validation
     - **Property 11: Binary Validation Checksum**
     - **Validates: Requirements 5.4**
-  - [ ] 3.4 Write property tests for other validation steps
+  - [x] 3.4 Write property tests for other validation steps
     - **Property 8: Binary Validation Magic Bytes**
     - **Property 9: Binary Validation Version**
     - **Property 10: Binary Validation Signature**
     - **Validates: Requirements 5.1, 5.2, 5.3**
 
-- [ ] 4. Checkpoint - Core Implementation Complete
+- [-] 4. Checkpoint - Core Implementation Complete
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. Implement Delta Patch Completeness

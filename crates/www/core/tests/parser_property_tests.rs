@@ -103,7 +103,7 @@ proptest! {
         prop_assert_eq!(modules1.len(), modules2.len(), "Should have same number of modules");
 
         for (m1, m2) in modules1.iter().zip(modules2.iter()) {
-            prop_assert_eq!(m1.hash, m2.hash, "Hashes should match");
+            prop_assert_eq!(&m1.hash, &m2.hash, "Hashes should match");
             prop_assert_eq!(m1.imports.len(), m2.imports.len(), "Import counts should match");
             prop_assert_eq!(m1.exports.len(), m2.exports.len(), "Export counts should match");
             prop_assert_eq!(m1.components.len(), m2.components.len(), "Component counts should match");
@@ -154,6 +154,7 @@ proptest! {
 #[cfg(test)]
 mod unit_tests {
     use super::*;
+    use proptest::strategy::ValueTree;
 
     #[test]
     fn test_valid_component_generation() {

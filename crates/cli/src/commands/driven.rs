@@ -641,7 +641,8 @@ async fn run_init(interactive: bool, target: Option<PathBuf>, format: &OutputFor
     // Write config file
     let config_path = driven_dir.join("config.toml");
     let config_content = toml::to_string_pretty(&config).context("Failed to serialize config")?;
-    std::fs::write(&config_path, &config_content)?;
+    std::fs::write(&config_path, &config_content)
+        .with_context(|| format!("Failed to write config file: {}", config_path.display()))?;
     files_created.push(".driven/config.toml".to_string());
 
     // Create empty rules file
@@ -662,7 +663,8 @@ Describe your project here.
 
 Describe your architecture patterns here.
 "#;
-    std::fs::write(&rules_path, rules_content)?;
+    std::fs::write(&rules_path, rules_content)
+        .with_context(|| format!("Failed to write rules file: {}", rules_path.display()))?;
     files_created.push(".driven/rules.md".to_string());
 
     match format {
@@ -716,7 +718,8 @@ async fn run_sync(
     // Load config
     let config_path = PathBuf::from(".driven/config.toml");
     let config: DrivenConfig = if config_path.exists() {
-        let content = std::fs::read_to_string(&config_path)?;
+        let content = std::fs::read_to_string(&config_path)
+            .with_context(|| format!("Failed to read config file: {}", config_path.display()))?;
         toml::from_str(&content).context("Failed to parse config")?
     } else {
         DrivenConfig::default()
@@ -786,7 +789,8 @@ async fn run_sync(
         // Create parent directory if needed
         if let Some(parent) = PathBuf::from(path).parent() {
             if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent)?;
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
             }
         }
 
@@ -1077,10 +1081,12 @@ async fn run_template_apply(
     let output_path = target_dir.join(".driven").join("rules.md");
 
     if let Some(parent) = output_path.parent() {
-        std::fs::create_dir_all(parent)?;
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
     }
 
-    std::fs::write(&output_path, &content)?;
+    std::fs::write(&output_path, &content)
+        .with_context(|| format!("Failed to write output file: {}", output_path.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -1191,7 +1197,8 @@ async fn run_analyze(
         for pattern in &context.patterns {
             content.push_str(&format!("- {}\n", pattern));
         }
-        std::fs::write(&out, &content)?;
+        std::fs::write(&out, &content)
+            .with_context(|| format!("Failed to write analysis output: {}", out.display()))?;
         Some(out.display().to_string())
     } else {
         None
@@ -1281,6 +1288,7 @@ async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()
         .collect();
 
     let success = errors.is_empty();
+    let error_count = errors.len();
 
     match format {
         OutputFormat::Json => {
@@ -1301,7 +1309,7 @@ async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()
             }
             println!();
             println!("  Rules checked: {}", rules.len());
-            println!("  Errors:        {}", errors.len());
+            println!("  Errors:        {}", error_count);
             println!("  Warnings:      {}", warnings.len());
 
             if !errors.is_empty() {
@@ -1333,7 +1341,7 @@ async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()
     }
 
     if !success {
-        std::process::exit(1);
+        return Err(anyhow::anyhow!("Validation failed with {} error(s)", error_count));
     }
 
     Ok(())
@@ -1355,10 +1363,15 @@ async fn run_sign(
         let key_pair = KeyPair::generate()?;
 
         let key_dir = PathBuf::from(".driven/keys");
-        std::fs::create_dir_all(&key_dir)?;
+        std::fs::create_dir_all(&key_dir)
+            .with_context(|| format!("Failed to create keys directory: {}", key_dir.display()))?;
 
-        std::fs::write(key_dir.join("private.key"), key_pair.secret_bytes())?;
-        std::fs::write(key_dir.join("public.key"), key_pair.public.as_bytes())?;
+        std::fs::write(key_dir.join("private.key"), key_pair.secret_bytes()).with_context(
+            || format!("Failed to write private key: {}", key_dir.join("private.key").display()),
+        )?;
+        std::fs::write(key_dir.join("public.key"), key_pair.public.as_bytes()).with_context(
+            || format!("Failed to write public key: {}", key_dir.join("public.key").display()),
+        )?;
 
         match format {
             OutputFormat::Json => {
@@ -1401,7 +1414,8 @@ async fn run_sign(
     let key_pair = KeyPair::from_keys(public_key, secret_key);
 
     // Read file to sign
-    let content = std::fs::read(file)?;
+    let content = std::fs::read(file)
+        .with_context(|| format!("Failed to read file to sign: {}", file.display()))?;
 
     // Sign
     let signer = Ed25519Signer::with_key_pair(key_pair);
@@ -1410,7 +1424,8 @@ async fn run_sign(
 
     // Write signature file
     let sig_path = file.with_extension("sig");
-    std::fs::write(&sig_path, signature.as_bytes())?;
+    std::fs::write(&sig_path, signature.as_bytes())
+        .with_context(|| format!("Failed to write signature file: {}", sig_path.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -1443,10 +1458,12 @@ async fn run_sign(
 
 async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat) -> Result<()> {
     let specs_dir = PathBuf::from(".driven/specs");
-    std::fs::create_dir_all(&specs_dir)?;
+    std::fs::create_dir_all(&specs_dir)
+        .with_context(|| format!("Failed to create specs directory: {}", specs_dir.display()))?;
 
     // Auto-number specs
-    let existing: Vec<_> = std::fs::read_dir(&specs_dir)?
+    let existing: Vec<_> = std::fs::read_dir(&specs_dir)
+        .with_context(|| format!("Failed to read specs directory: {}", specs_dir.display()))?
         .filter_map(|e| e.ok())
         .filter(|e| e.path().is_dir())
         .collect();
@@ -1455,12 +1472,15 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
     let spec_name = name.unwrap_or_else(|| format!("{:03}-feature", next_num));
     let spec_dir = specs_dir.join(&spec_name);
 
-    std::fs::create_dir_all(&spec_dir)?;
+    std::fs::create_dir_all(&spec_dir)
+        .with_context(|| format!("Failed to create spec directory: {}", spec_dir.display()))?;
 
     // Load constitution if it exists
     let constitution_path = PathBuf::from(".driven/constitution.md");
     let constitution_content = if constitution_path.exists() {
-        Some(std::fs::read_to_string(&constitution_path)?)
+        Some(std::fs::read_to_string(&constitution_path).with_context(|| {
+            format!("Failed to read constitution: {}", constitution_path.display())
+        })?)
     } else {
         None
     };
@@ -1525,7 +1545,9 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
 - Security-sensitive changes require security review
 - Breaking changes require team discussion
 "#;
-        std::fs::write(&constitution_path, default_constitution)?;
+        std::fs::write(&constitution_path, default_constitution).with_context(|| {
+            format!("Failed to write constitution: {}", constitution_path.display())
+        })?;
     }
 
     // Create git branch if requested
@@ -1659,7 +1681,8 @@ async fn run_spec_plan(stack: Option<String>, format: &OutputFormat) -> Result<(
         stack.as_deref().unwrap_or("To be determined")
     );
 
-    std::fs::write(&plan_path, &plan_content)?;
+    std::fs::write(&plan_path, &plan_content)
+        .with_context(|| format!("Failed to write plan file: {}", plan_path.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -1712,7 +1735,8 @@ async fn run_spec_tasks(format: &OutputFormat) -> Result<()> {
 - In Progress: 0
 "#;
 
-    std::fs::write(&tasks_path, tasks_content)?;
+    std::fs::write(&tasks_path, tasks_content)
+        .with_context(|| format!("Failed to write tasks file: {}", tasks_path.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -1865,7 +1889,8 @@ fn find_active_spec(specs_dir: &PathBuf) -> Result<PathBuf> {
     }
 
     // Find most recent spec directory
-    let mut specs: Vec<_> = std::fs::read_dir(specs_dir)?
+    let mut specs: Vec<_> = std::fs::read_dir(specs_dir)
+        .with_context(|| format!("Failed to read specs directory: {}", specs_dir.display()))?
         .filter_map(|e| e.ok())
         .filter(|e| e.path().is_dir())
         .collect();
@@ -1968,7 +1993,8 @@ async fn run_hooks_create(
     format: &OutputFormat,
 ) -> Result<()> {
     let hooks_dir = PathBuf::from(".driven/hooks");
-    std::fs::create_dir_all(&hooks_dir)?;
+    std::fs::create_dir_all(&hooks_dir)
+        .with_context(|| format!("Failed to create hooks directory: {}", hooks_dir.display()))?;
 
     let trigger_type = trigger.unwrap_or_else(|| "file-save".to_string());
     let action_type = action.unwrap_or_else(|| "shell".to_string());
@@ -1993,7 +2019,8 @@ command = "{}"
     );
 
     let hook_path = hooks_dir.join(format!("{}.toml", name));
-    std::fs::write(&hook_path, &hook_content)?;
+    std::fs::write(&hook_path, &hook_content)
+        .with_context(|| format!("Failed to write hook file: {}", hook_path.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -2038,7 +2065,8 @@ async fn set_hook_enabled(name: &str, enabled: bool, format: &OutputFormat) -> R
         return Err(anyhow::anyhow!("Hook '{}' not found", name));
     }
 
-    let content = std::fs::read_to_string(&hook_path)?;
+    let content = std::fs::read_to_string(&hook_path)
+        .with_context(|| format!("Failed to read hook file: {}", hook_path.display()))?;
     let mut hook: toml::Value = toml::from_str(&content)?;
 
     if let Some(hook_section) = hook.get_mut("hook") {
@@ -2047,7 +2075,8 @@ async fn set_hook_enabled(name: &str, enabled: bool, format: &OutputFormat) -> R
         }
     }
 
-    std::fs::write(&hook_path, toml::to_string_pretty(&hook)?)?;
+    std::fs::write(&hook_path, toml::to_string_pretty(&hook)?)
+        .with_context(|| format!("Failed to write hook file: {}", hook_path.display()))?;
 
     let action = if enabled { "enabled" } else { "disabled" };
 
@@ -2090,7 +2119,8 @@ async fn run_hooks_delete(name: &str, force: bool, format: &OutputFormat) -> Res
         );
     }
 
-    std::fs::remove_file(&hook_path)?;
+    std::fs::remove_file(&hook_path)
+        .with_context(|| format!("Failed to delete hook file: {}", hook_path.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -2571,7 +2601,8 @@ pub struct ResolvedSteeringFile {
 /// Load and resolve a steering file
 #[allow(dead_code)]
 pub fn load_steering_file(path: &PathBuf) -> Result<ResolvedSteeringFile> {
-    let content = std::fs::read_to_string(path)?;
+    let content = std::fs::read_to_string(path)
+        .with_context(|| format!("Failed to read steering file: {}", path.display()))?;
     let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown").to_string();
 
     // Parse frontmatter
@@ -2656,7 +2687,10 @@ async fn run_steering_list(format: &OutputFormat) -> Result<()> {
     let steering_dir = PathBuf::from(".driven/steering");
 
     let files: Vec<SteeringFileInfo> = if steering_dir.exists() {
-        std::fs::read_dir(&steering_dir)?
+        std::fs::read_dir(&steering_dir)
+            .with_context(|| {
+                format!("Failed to read steering directory: {}", steering_dir.display())
+            })?
             .filter_map(|e| e.ok())
             .filter(|e| e.path().extension().map(|ext| ext == "md").unwrap_or(false))
             .filter_map(|e| {
@@ -2758,7 +2792,9 @@ async fn run_steering_create(
     format: &OutputFormat,
 ) -> Result<()> {
     let steering_dir = PathBuf::from(".driven/steering");
-    std::fs::create_dir_all(&steering_dir)?;
+    std::fs::create_dir_all(&steering_dir).with_context(|| {
+        format!("Failed to create steering directory: {}", steering_dir.display())
+    })?;
 
     let frontmatter = match inclusion {
         "fileMatch" => {
@@ -2797,7 +2833,8 @@ You can reference other files using: #[[file:path/to/file]]
     );
 
     let file_path = steering_dir.join(format!("{}.md", name));
-    std::fs::write(&file_path, &content)?;
+    std::fs::write(&file_path, &content)
+        .with_context(|| format!("Failed to write steering file: {}", file_path.display()))?;
 
     match format {
         OutputFormat::Json => {

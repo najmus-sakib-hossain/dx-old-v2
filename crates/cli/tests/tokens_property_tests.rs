@@ -265,7 +265,7 @@ fn test_file_aggregation() {
 
     // Verify we have aggregated counts for all models
     assert_eq!(total_tokens.len(), 4, "Should have 4 model totals");
-    
+
     // All totals should be positive
     for (model, total) in &total_tokens {
         assert!(*total > 0, "Total for {} should be positive", model);
@@ -278,15 +278,16 @@ fn test_savings_calculation() {
     // Test the savings formula: ((other - dx) / other) * 100
     let dx_tokens = 73;
     let json_tokens = 100;
-    
+
     let savings = ((json_tokens as f64 - dx_tokens as f64) / json_tokens as f64) * 100.0;
-    
+
     assert!((savings - 27.0).abs() < 0.1, "Savings should be ~27%");
-    
+
     // Test negative savings (DX larger)
     let dx_tokens_large = 110;
-    let savings_negative = ((json_tokens as f64 - dx_tokens_large as f64) / json_tokens as f64) * 100.0;
-    
+    let savings_negative =
+        ((json_tokens as f64 - dx_tokens_large as f64) / json_tokens as f64) * 100.0;
+
     assert!(savings_negative < 0.0, "Savings should be negative when DX is larger");
     assert!((savings_negative - (-10.0)).abs() < 0.1, "Savings should be ~-10%");
 }
@@ -296,12 +297,12 @@ fn test_savings_calculation() {
 fn test_token_counting_consistency() {
     let counter = TokenCounter::new();
     let content = "This is a test string for token counting consistency.";
-    
+
     // Count multiple times
     let count1 = counter.count(content, ModelType::Gpt4o);
     let count2 = counter.count(content, ModelType::Gpt4o);
     let count3 = counter.count(content, ModelType::Gpt4o);
-    
+
     // All counts should be identical
     assert_eq!(count1.count, count2.count, "Token counts should be consistent");
     assert_eq!(count2.count, count3.count, "Token counts should be consistent");

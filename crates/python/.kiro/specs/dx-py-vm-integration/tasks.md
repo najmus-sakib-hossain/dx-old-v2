@@ -143,31 +143,31 @@ This implementation plan wires together the existing DX-Py components into a ful
     - **Property 4: Module Import Caching**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6**
 
-- [ ] 12. Implement list comprehension support
-  - [ ] 12.1 Verify LIST_APPEND opcode works correctly
+- [x] 12. Implement list comprehension support
+  - [x] 12.1 Verify LIST_APPEND opcode works correctly
     - Should append to list at specified stack depth
     - _Requirements: 5.2_
-  - [ ] 12.2 Ensure compiler generates inline loops (not nested functions)
+  - [x] 12.2 Ensure compiler generates inline loops (not nested functions)
     - Check dx-py-compiler for comprehension compilation
     - _Requirements: 5.1_
-  - [ ] 12.3 Write property test for comprehension equivalence
+  - [x] 12.3 Write property test for comprehension equivalence
     - **Property 5: List Comprehension Equivalence**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5**
 
-- [ ] 13. Enhance exception handling
-  - [ ] 13.1 Verify SETUP_EXCEPT pushes handler block
+- [-] 13. Enhance exception handling
+  - [x] 13.1 Verify SETUP_EXCEPT pushes handler block
     - _Requirements: 6.1_
-  - [ ] 13.2 Implement exception matching in except clause
+  - [x] 13.2 Implement exception matching in except clause
     - Bind exception to target variable if specified
     - _Requirements: 6.3_
-  - [ ] 13.3 Ensure finally always executes
+  - [x] 13.3 Ensure finally always executes
     - _Requirements: 6.4_
-  - [ ] 13.4 Write property test for exception handling
+  - [x] 13.4 Write property test for exception handling
     - **Property 6: Exception Handler Unwinding**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
 
-- [ ] 14. Implement context manager support
-  - [ ] 14.1 Implement BEFORE_WITH to call __enter__
+- [-] 14. Implement context manager support
+  - [-] 14.1 Implement BEFORE_WITH to call __enter__
     - _Requirements: 7.1_
   - [ ] 14.2 Implement with block exit handling
     - Call __exit__ with None on normal exit

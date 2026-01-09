@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{MAGIC_BYTES, VERSION};
 
-/// HTIP v1 Header (77 bytes fixed)
+/// HTIP v1 Header (92 bytes fixed)
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct HtipHeader {
@@ -38,10 +38,13 @@ pub struct HtipHeader {
 
     /// Total size of opcodes section (bytes)
     pub total_opcodes_size: u32,
+
+    /// CRC32 checksum of payload (after header)
+    pub checksum: u32,
 }
 
 impl HtipHeader {
-    pub const SIZE: usize = 88; // 77 bytes + padding to 88 for alignment
+    pub const SIZE: usize = 92; // 88 bytes + 4 bytes for CRC32 checksum
 
     /// Create a new header
     pub fn new() -> Self {
@@ -55,6 +58,7 @@ impl HtipHeader {
             string_count: 0,
             total_templates_size: 0,
             total_opcodes_size: 0,
+            checksum: 0,
         }
     }
 

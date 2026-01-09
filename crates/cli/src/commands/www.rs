@@ -995,7 +995,9 @@ async fn add_icon(name: &str) -> Result<()> {
     // Create a placeholder for the icon reference
     let icon_ref_file = icons_dir.join("icons.json");
     let mut icon_refs: Vec<String> = if icon_ref_file.exists() {
-        let content = std::fs::read_to_string(&icon_ref_file)?;
+        let content = std::fs::read_to_string(&icon_ref_file).with_context(|| {
+            format!("Failed to read icon references from {}", icon_ref_file.display())
+        })?;
         serde_json::from_str(&content).unwrap_or_default()
     } else {
         Vec::new()
@@ -1009,7 +1011,9 @@ async fn add_icon(name: &str) -> Result<()> {
 
     if !icon_refs.contains(&full_icon_name) {
         icon_refs.push(full_icon_name.clone());
-        std::fs::write(&icon_ref_file, serde_json::to_string_pretty(&icon_refs)?)?;
+        std::fs::write(&icon_ref_file, serde_json::to_string_pretty(&icon_refs)?).with_context(
+            || format!("Failed to write icon references to {}", icon_ref_file.display()),
+        )?;
     }
 
     println!("  {} Icon registered: {}", style("✓").green(), style(&full_icon_name).cyan());
@@ -1055,7 +1059,9 @@ async fn list_icons() -> Result<()> {
     println!();
     println!("  {} Registered Icons:", style("●").yellow());
     if icon_ref_file.exists() {
-        let content = std::fs::read_to_string(&icon_ref_file)?;
+        let content = std::fs::read_to_string(&icon_ref_file).with_context(|| {
+            format!("Failed to read icon references: {}", icon_ref_file.display())
+        })?;
         let icon_refs: Vec<String> = serde_json::from_str(&content).unwrap_or_default();
 
         if icon_refs.is_empty() {

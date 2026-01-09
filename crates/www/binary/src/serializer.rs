@@ -163,6 +163,9 @@ impl HtipWriter {
         // Sign the payload
         let signature = sign_payload(&payload_bytes, signing_key);
 
+        // Compute CRC32 checksum over payload
+        let checksum = crc32fast::hash(&payload_bytes);
+
         // Create header
         let mut header = HtipHeader::new();
         header.magic = *MAGIC_BYTES;
@@ -172,6 +175,7 @@ impl HtipWriter {
         header.string_count = self.string_table.len() as u32;
         header.total_templates_size = 0; // Updated below
         header.total_opcodes_size = payload_bytes.len() as u32;
+        header.checksum = checksum;
 
         // Combine header + payload
         let mut result = Vec::with_capacity(HtipHeader::SIZE + payload_bytes.len());

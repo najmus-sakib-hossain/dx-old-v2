@@ -148,7 +148,7 @@ fn test_teleportation_complex_data() {
 
     let mut recovered_bytes = Vec::new();
     for _ in 0..std::mem::size_of::<UserData>() {
-        if let Some(b) = reader.read::<u8>() {
+        if let Ok(b) = reader.read::<u8>() {
             recovered_bytes.push(*b);
         }
     }
@@ -182,8 +182,8 @@ fn test_teleportation_with_strings() {
     let s1 = reader.read_string(offset1, len1);
     let s2 = reader.read_string(offset2, len2);
 
-    assert_eq!(s1, Some("Hello"));
-    assert_eq!(s2, Some("World"));
+    assert_eq!(s1.unwrap(), "Hello");
+    assert_eq!(s2.unwrap(), "World");
 }
 
 // ============================================================================

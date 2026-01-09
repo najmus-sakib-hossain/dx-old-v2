@@ -2,7 +2,7 @@
 //!
 //! Commands for linting and code quality checking.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Subcommand, ValueEnum};
 use console::style;
 use std::path::PathBuf;
@@ -28,6 +28,31 @@ pub enum CheckOutputFormat {
 
 /// Check commands for linting
 #[derive(Subcommand, Debug)]
+#[command(after_help = r#"EXAMPLES:
+    # Lint current directory
+    dx check lint
+
+    # Lint specific files
+    dx check lint src/main.rs src/lib.rs
+
+    # Auto-fix issues
+    dx check lint --fix
+
+    # Output as JSON
+    dx check lint --format json
+
+    # Limit errors shown
+    dx check lint --max-errors 50
+
+    # List available rules
+    dx check rule list
+
+    # Show rule details
+    dx check rule show no-console
+
+    # Analyze project structure
+    dx check analyze
+"#)]
 pub enum CheckCommands {
     /// Lint files for issues (default command)
     Lint {
@@ -260,9 +285,9 @@ async fn lint_files(
         );
     }
 
-    // Exit with appropriate code
+    // Return error if there were lint errors
     if error_count > 0 {
-        std::process::exit(1);
+        return Err(anyhow::anyhow!("Lint check failed with {} error(s)", error_count));
     }
 
     Ok(())
@@ -599,7 +624,9 @@ async fn clear_cache() -> Result<()> {
     // Clear the cache directory
     let cache_dir = std::env::current_dir()?.join(".dx").join("check-cache");
     if cache_dir.exists() {
-        std::fs::remove_dir_all(&cache_dir)?;
+        std::fs::remove_dir_all(&cache_dir).with_context(|| {
+            format!("Failed to remove cache directory: {}", cache_dir.display())
+        })?;
         println!("{} Cache cleared", style("✓").green());
     } else {
         println!("{} No cache to clear", style("ℹ").blue());

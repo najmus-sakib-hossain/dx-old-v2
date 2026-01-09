@@ -18,6 +18,8 @@ The unified command-line interface for the DX ecosystem.
 - Build and optimization commands
 - Code generation utilities
 - Template registry and management
+- Structured logging with verbose/quiet modes
+- Graceful shutdown handling
 
 ## Installation
 
@@ -38,7 +40,7 @@ cargo install dx-cli
 
 ```bash
 # Initialize a new project
-dx init my-project
+dx new my-project
 
 # Start development server
 dx dev
@@ -53,20 +55,63 @@ dx gen run component --param name=MyComponent
 dx font search "Roboto"
 
 # Run the style compiler
-dx style compile ./src/styles
+dx style ./src/styles ./dist/styles.css
 ```
+
+## Global Flags
+
+| Flag | Description |
+|------|-------------|
+| `-v, --verbose` | Enable debug-level logging |
+| `-q, --quiet` | Suppress all non-error output |
+| `--version` | Show version information |
+| `--help` | Show help information |
 
 ## Subcommands
 
 | Command | Description |
 |---------|-------------|
-| `init` | Initialize a new DX project |
-| `dev` | Start development server |
+| `new` | Create a new DX project |
 | `build` | Build project for production |
-| `gen` | Code generation utilities |
-| `font` | Font search and download |
-| `style` | CSS/style compilation |
-| `check` | Lint and validate project |
+| `dev` | Start development server |
+| `style` | Compile styles |
+| `version` | Show version information |
+| `forge` | Forge daemon control (start, stop, status) |
+| `tools` | Tool management (list, run, enable, disable) |
+| `branch` | Branch control (status, approve, reject) |
+| `config` | Configuration management |
+| `cache` | Cache directory management (.dx folder) |
+| `check` | Lint and check code for issues |
+| `dxm` | DX Markdown commands (convert, render, validate, tokens, optimize) |
+| `dxs` | DX Serializer commands (convert, tokens, benchmark, validate, format, analyze) |
+| `icon` | Icon commands (search, list, get, component, stats) |
+| `font` | Font commands (search, download, list, info, providers, health) |
+| `media` | Media commands (search, download, providers, tools, process, scrape) |
+| `gen` | Generator commands (run, list, compile, scaffold, watch, stats, registry) |
+| `driven` | Driven commands (init, sync, convert, template, analyze, validate, sign, spec, hooks, steering) |
+| `dcp` | DCP commands (serve, convert, info, validate, bench, tools) |
+| `www` | WWW commands (new, component, route, api, build, dev, serve) |
+| `security` | Security scanning and vulnerability detection |
+| `convert` | Convert files to DX format (JSON, YAML, TOML, CSV, TOON → DX) |
+| `tokens` | Token analysis and efficiency metrics |
+
+## Forge Daemon (`dx forge`)
+
+Control the Forge daemon for background processing.
+
+```bash
+# Start the daemon
+dx forge start
+
+# Check daemon status
+dx forge status
+
+# Stop the daemon
+dx forge stop
+
+# View daemon logs
+dx forge logs --lines 100
+```
 
 ## Code Generation (`dx gen`)
 
@@ -101,29 +146,6 @@ dx gen list --category rust
 dx gen list --format json
 ```
 
-### Initialize Template Directory
-
-```bash
-# Create .dx/templates/ directory
-dx gen init
-
-# Include example templates
-dx gen init --examples
-```
-
-### Compile Templates
-
-```bash
-# Compile a Handlebars template to binary .dxt format
-dx gen compile component.dxt.hbs
-
-# Specify output path
-dx gen compile component.dxt.hbs --output component.dxt
-
-# Validate only (no output)
-dx gen compile component.dxt.hbs --check
-```
-
 ### Scaffold Multi-File Projects
 
 ```bash
@@ -132,48 +154,57 @@ dx gen scaffold rust-crate --param name=my_lib --param description="My library"
 
 # Scaffold to specific directory
 dx gen scaffold rust-crate --param name=my_lib --target ./libs
-
-# Scaffold a React component with tests and stories
-dx gen scaffold react-component --param name=Button --param withStory=true
-
-# Scaffold an API endpoint
-dx gen scaffold api-endpoint --param name=getUsers --param path=/users --param method=GET
 ```
 
-### Watch Mode
+## Security Scanning (`dx security`)
+
+Scan code for security vulnerabilities.
 
 ```bash
-# Watch for file changes and regenerate
-dx gen watch
+# Scan current directory
+dx security scan
 
-# Use custom config file
-dx gen watch --config my-dx.toml
-```
-
-### View Statistics
-
-```bash
-# Show generation metrics and token savings
-dx gen stats
-
-# Reset statistics
-dx gen stats --reset
+# Scan specific path
+dx security scan ./src
 
 # Output as JSON
-dx gen stats --format json
+dx security scan --format json
+
+# Audit dependencies
+dx security audit
 ```
 
-### Registry Operations
+## DCP Server (`dx dcp`)
+
+Run the DX Communication Protocol server.
 
 ```bash
-# Search for templates in the registry
-dx gen registry search component
+# Start DCP server
+dx dcp serve
 
-# Install a template from the registry
-dx gen registry install @dx/react-component
+# Start on custom port
+dx dcp serve --port 9000
 
-# Publish a template to the registry
-dx gen registry publish
+# Validate DCP messages
+dx dcp validate message.json
+```
+
+## WWW Framework (`dx www`)
+
+Web framework commands for building applications.
+
+```bash
+# Create new component
+dx www component Button
+
+# Create new route
+dx www route /users
+
+# Build for production
+dx www build
+
+# Start dev server
+dx www dev
 ```
 
 ## Configuration
@@ -195,47 +226,30 @@ hot_reload = true
 
 # Generator configuration
 [generator]
-# Template search paths
 template_paths = [".dx/templates", "~/.dx/templates"]
-
-# Default output directory
 output_dir = "src/generated"
-
-# Enable XOR patching for incremental updates
 enable_patching = true
 
-# Watch mode configuration
 [generator.watch]
 enabled = false
 debounce_ms = 500
 patterns = ["src/**/*.schema.json"]
-
-# Hook definitions - auto-generate when files change
-[[generator.hooks]]
-trigger = "src/schemas/*.json"
-template = "model"
-output = "src/models/{{ name | pascal_case }}.rs"
-
-[[generator.hooks]]
-trigger = "src/api/*.yaml"
-template = "api-client"
-output = "src/clients/{{ name }}.ts"
 ```
 
-## Template Parameters
+## Environment Variables
 
-Parameters can be passed in several formats:
-
-```bash
-# Key=value pairs
-dx gen run component --param name=Counter --param with_state=true
-
-# Multiple values (arrays)
-dx gen run component --param name=Counter --param fields=id,name,email
-
-# JSON values
-dx gen run component --param config='{"debug": true}'
-```
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `DX_LOG_LEVEL` | Log level (trace, debug, info, warn, error) | `info` |
+| `DX_FORGE_PORT` | Forge daemon WebSocket port | `9876` |
+| `DX_FORGE_IPC_PORT` | Forge daemon IPC port | `9877` |
+| `DX_DCP_PORT` | DCP server port | `9000` |
+| `DX_MCP_PORT` | MCP compatibility port | `9001` |
+| `DX_DEV_PORT` | Development server port | `3000` |
+| `DX_SERVE_PORT` | Production server port | `8080` |
+| `DX_TEMPLATE_PATH` | Additional template search paths | - |
+| `DX_CONFIG` | Path to dx.toml config file | `./dx.toml` |
+| `DX_NO_COLOR` | Disable colored output | `false` |
 
 ## Output Formats
 
@@ -248,17 +262,56 @@ dx gen list --format table
 # JSON format
 dx gen list --format json
 
-# Plain text
-dx gen list --format plain
+# Simple/plain text
+dx gen list --format simple
 ```
 
-## Environment Variables
+## Troubleshooting
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DX_TEMPLATE_PATH` | Additional template search paths | - |
-| `DX_CONFIG` | Path to dx.toml config file | `./dx.toml` |
-| `DX_NO_COLOR` | Disable colored output | `false` |
+### Daemon Connection Issues
+
+If you're having trouble connecting to the Forge daemon:
+
+```bash
+# Check if daemon is running
+dx forge status
+
+# Restart the daemon
+dx forge stop
+dx forge start
+
+# Check logs for errors
+dx forge logs --lines 50
+```
+
+### Port Conflicts
+
+If default ports are in use, configure alternatives via environment variables:
+
+```bash
+export DX_FORGE_PORT=9880
+export DX_DCP_PORT=9010
+dx forge start
+```
+
+### Verbose Debugging
+
+Enable verbose output to diagnose issues:
+
+```bash
+dx --verbose forge start
+# or
+DX_LOG_LEVEL=debug dx forge start
+```
+
+### Cache Issues
+
+Clear the cache if you encounter stale data:
+
+```bash
+dx cache clean
+dx cache info
+```
 
 ## License
 

@@ -265,6 +265,10 @@ pub enum OpCode {
     UpdateAttr = 3,
     /// Remove node (NodeID: u32)
     Remove = 4,
+    /// Toggle class on node (NodeID: u32, ClassNameID: u32, Add: u32 - 1 for add, 0 for remove)
+    ClassToggle = 5,
+    /// Update style property (NodeID: u32, StyleNameID: u32, ValueOffset: u32)
+    Style = 6,
 }
 
 /// Render operation in the Queue
@@ -296,6 +300,38 @@ impl RenderOp {
             arg1: node_id,
             arg2: text_offset,
             arg3: text_len,
+        }
+    }
+
+    /// Create a new ClassToggle operation
+    /// 
+    /// # Arguments
+    /// * `node_id` - Target node ID
+    /// * `class_name_id` - ID of the class name in the static dictionary
+    /// * `add` - true to add the class, false to remove it
+    pub fn new_class_toggle(node_id: u32, class_name_id: u32, add: bool) -> Self {
+        Self {
+            opcode: OpCode::ClassToggle as u8,
+            reserved: [0; 3],
+            arg1: node_id,
+            arg2: class_name_id,
+            arg3: if add { 1 } else { 0 },
+        }
+    }
+
+    /// Create a new Style update operation
+    /// 
+    /// # Arguments
+    /// * `node_id` - Target node ID
+    /// * `style_name_id` - ID of the style property name in the static dictionary
+    /// * `value_offset` - Offset to the value in the state region
+    pub fn new_style(node_id: u32, style_name_id: u32, value_offset: u32) -> Self {
+        Self {
+            opcode: OpCode::Style as u8,
+            reserved: [0; 3],
+            arg1: node_id,
+            arg2: style_name_id,
+            arg3: value_offset,
         }
     }
 }

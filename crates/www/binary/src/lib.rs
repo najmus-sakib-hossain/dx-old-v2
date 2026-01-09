@@ -139,6 +139,9 @@ pub enum DxBinaryError {
     #[error("Signature verification failed")]
     SignatureVerificationFailed,
 
+    #[error("Checksum mismatch: expected {expected}, got {actual}")]
+    ChecksumMismatch { expected: u32, actual: u32 },
+
     #[error("Bincode serialization error: {0}")]
     BincodeError(String),
 

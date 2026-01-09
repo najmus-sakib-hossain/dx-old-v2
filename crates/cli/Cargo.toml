@@ -24,6 +24,9 @@ hex = "0.4"
 regex = "1.10"
 walkdir = "2.4"
 glob = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ctrlc = "3.4"
 
 # Internal
 dx-www-compiler = { path = "../www/core" }

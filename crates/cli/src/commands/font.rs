@@ -12,6 +12,34 @@ use crate::output::OutputFormat;
 
 /// Font subcommands
 #[derive(Subcommand, Debug)]
+#[command(after_help = r#"EXAMPLES:
+    # Search for fonts
+    dx font search "Roboto"
+
+    # Search by category
+    dx font search "mono" --category monospace
+
+    # Download a font
+    dx font download roboto --provider google
+
+    # Download with specific formats
+    dx font download roboto --formats woff2,woff
+
+    # Get font information
+    dx font info roboto --provider google
+
+    # List all providers
+    dx font providers
+
+    # Check provider health
+    dx font health
+
+    # Generate CSS import
+    dx font reference "Roboto" --ref-type import
+
+    # Output as JSON
+    dx font search "sans" --format json
+"#)]
 pub enum FontCommands {
     /// Search for fonts across all providers
     Search {
@@ -562,7 +590,7 @@ async fn get_font_info(font_id: &str, provider: &str, format: &OutputFormat) -> 
                     println!("{} Font not found: {}", style("✗").red(), font_id);
                 }
             }
-            std::process::exit(2);
+            return Err(anyhow::anyhow!("Font not found: {}", font_id));
         }
     }
 

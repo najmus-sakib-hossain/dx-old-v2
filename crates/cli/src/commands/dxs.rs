@@ -32,10 +32,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use serializer::{
-    convert_to_dx, parse, encode, format_human,
-    ModelType, TokenCounter,
-    document_to_human, document_to_machine,
-    llm_to_document,
+    convert_to_dx, document_to_human, document_to_machine, encode, format_human, llm_to_document,
+    parse, ModelType, TokenCounter,
 };
 
 /// DXS (DX Serializer) commands
@@ -150,33 +148,33 @@ pub enum DxsCommands {
 impl DxsCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            DxsCommands::Convert { input, output, format, to } => {
-                convert_file(&input, output.as_ref(), format.as_deref(), &to).await
-            }
-            DxsCommands::Tokens { input, detailed, compare } => {
-                show_tokens(&input, detailed, compare.as_deref()).await
-            }
-            DxsCommands::Validate { input, verbose } => {
-                validate_file(&input, verbose).await
-            }
-            DxsCommands::Format { input, output, format } => {
-                format_file(&input, output.as_ref(), &format).await
-            }
-            DxsCommands::Benchmark { input, output, file, models } => {
-                run_benchmark(&input, &output, file.as_ref(), models.as_deref()).await
-            }
-            DxsCommands::Analyze { input, detailed } => {
-                analyze_efficiency(&input, detailed).await
-            }
-            DxsCommands::Init { global } => {
-                run_init(global).await
-            }
-            DxsCommands::Cache { input, force } => {
-                generate_cache(&input, force).await
-            }
-            DxsCommands::Status => {
-                run_status().await
-            }
+            DxsCommands::Convert {
+                input,
+                output,
+                format,
+                to,
+            } => convert_file(&input, output.as_ref(), format.as_deref(), &to).await,
+            DxsCommands::Tokens {
+                input,
+                detailed,
+                compare,
+            } => show_tokens(&input, detailed, compare.as_deref()).await,
+            DxsCommands::Validate { input, verbose } => validate_file(&input, verbose).await,
+            DxsCommands::Format {
+                input,
+                output,
+                format,
+            } => format_file(&input, output.as_ref(), &format).await,
+            DxsCommands::Benchmark {
+                input,
+                output,
+                file,
+                models,
+            } => run_benchmark(&input, &output, file.as_ref(), models.as_deref()).await,
+            DxsCommands::Analyze { input, detailed } => analyze_efficiency(&input, detailed).await,
+            DxsCommands::Init { global } => run_init(global).await,
+            DxsCommands::Cache { input, force } => generate_cache(&input, force).await,
+            DxsCommands::Status => run_status().await,
         }
     }
 }
@@ -195,12 +193,16 @@ async fn convert_file(
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
     // Detect or use specified format
-    let input_format = format.map(|s| s.to_string()).unwrap_or_else(|| {
-        detect_format_from_extension(input)
-    });
+    let input_format = format
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| detect_format_from_extension(input));
 
-    println!("{} Converting {} ({})...", style("[*]").cyan(), 
-        style(input.display()).cyan(), input_format);
+    println!(
+        "{} Converting {} ({})...",
+        style("[*]").cyan(),
+        style(input.display()).cyan(),
+        input_format
+    );
 
     // Convert to DX format
     let dx_content = convert_to_dx(&content, &input_format)
@@ -212,25 +214,30 @@ async fn convert_file(
         "human" => {
             let parsed = parse(dx_content.as_bytes())
                 .map_err(|e| anyhow::anyhow!("Failed to parse DX: {}", e))?;
-            format_human(&parsed)
-                .map_err(|e| anyhow::anyhow!("Failed to format: {}", e))?
+            format_human(&parsed).map_err(|e| anyhow::anyhow!("Failed to format: {}", e))?
         }
         "machine" | "binary" => {
             if let Some(out_path) = output {
                 let parsed = parse(dx_content.as_bytes())
                     .map_err(|e| anyhow::anyhow!("Failed to parse DX: {}", e))?;
-                let encoded = encode(&parsed)
-                    .map_err(|e| anyhow::anyhow!("Failed to encode: {}", e))?;
+                let encoded =
+                    encode(&parsed).map_err(|e| anyhow::anyhow!("Failed to encode: {}", e))?;
                 fs::write(out_path, &encoded)
                     .with_context(|| format!("Failed to write: {}", out_path.display()))?;
-                println!("{} Written {} bytes to {}", 
-                    style("[OK]").green(), encoded.len(), style(out_path.display()).cyan());
+                println!(
+                    "{} Written {} bytes to {}",
+                    style("[OK]").green(),
+                    encoded.len(),
+                    style(out_path.display()).cyan()
+                );
                 return Ok(());
             } else {
                 return Err(anyhow::anyhow!("Binary format requires --output file"));
             }
         }
-        _ => return Err(anyhow::anyhow!("Unknown output format: {}. Use: llm, human, machine", to)),
+        _ => {
+            return Err(anyhow::anyhow!("Unknown output format: {}. Use: llm, human, machine", to))
+        }
     };
 
     // Output result
@@ -250,8 +257,12 @@ async fn convert_file(
     let savings = calculate_savings(original_tokens, dx_tokens);
 
     println!();
-    println!("  {} -> {} tokens ({} saved)", 
-        original_tokens, dx_tokens, style(format!("{:.1}%", savings)).green());
+    println!(
+        "  {} -> {} tokens ({} saved)",
+        original_tokens,
+        dx_tokens,
+        style(format!("{:.1}%", savings)).green()
+    );
 
     Ok(())
 }
@@ -264,7 +275,11 @@ async fn show_tokens(input: &PathBuf, detailed: bool, compare: Option<&str>) -> 
     let content = fs::read_to_string(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!("{} Analyzing tokens in {}...", style("[*]").cyan(), style(input.display()).cyan());
+    println!(
+        "{} Analyzing tokens in {}...",
+        style("[*]").cyan(),
+        style(input.display()).cyan()
+    );
 
     let counter = TokenCounter::new();
 
@@ -278,7 +293,8 @@ async fn show_tokens(input: &PathBuf, detailed: bool, compare: Option<&str>) -> 
         (json_equiv, content.clone())
     } else {
         // Convert to DX
-        let format = compare.map(|s| s.to_string())
+        let format = compare
+            .map(|s| s.to_string())
             .unwrap_or_else(|| detect_format_from_extension(input));
         let dx = convert_to_dx(&content, &format)
             .map_err(|e| anyhow::anyhow!("Failed to convert to DX: {}", e))?;
@@ -292,7 +308,7 @@ async fn show_tokens(input: &PathBuf, detailed: bool, compare: Option<&str>) -> 
     if detailed {
         // Show all models
         print_token_table_header();
-        
+
         let models = vec![
             ModelType::Gpt4o,
             ModelType::O1,
@@ -307,7 +323,7 @@ async fn show_tokens(input: &PathBuf, detailed: bool, compare: Option<&str>) -> 
             let savings = calculate_savings(orig, dx);
             print_token_row(&model.to_string(), orig, dx, savings);
         }
-        
+
         print_token_table_footer();
     } else {
         // Show summary (GPT-4o only)
@@ -350,7 +366,7 @@ async fn validate_file(input: &PathBuf, verbose: bool) -> Result<()> {
                 println!();
                 println!("  Document statistics:");
                 println!("    Size: {} bytes", content.len());
-                
+
                 // Count elements
                 let encoded = encode(&parsed).unwrap_or_default();
                 println!("    Encoded size: {} bytes", encoded.len());
@@ -377,27 +393,25 @@ async fn format_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) ->
 
     println!("{} Formatting {}...", style("[*]").cyan(), style(input.display()).cyan());
 
-    let parsed = parse(&content)
-        .map_err(|e| anyhow::anyhow!("Failed to parse DX: {}", e))?;
+    let parsed = parse(&content).map_err(|e| anyhow::anyhow!("Failed to parse DX: {}", e))?;
 
     let result = match format.to_lowercase().as_str() {
-        "human" => {
-            format_human(&parsed)
-                .map_err(|e| anyhow::anyhow!("Failed to format: {}", e))?
-        }
-        "llm" => {
-            encode(&parsed)
-                .map(|bytes| String::from_utf8_lossy(&bytes).to_string())
-                .map_err(|e| anyhow::anyhow!("Failed to encode: {}", e))?
-        }
+        "human" => format_human(&parsed).map_err(|e| anyhow::anyhow!("Failed to format: {}", e))?,
+        "llm" => encode(&parsed)
+            .map(|bytes| String::from_utf8_lossy(&bytes).to_string())
+            .map_err(|e| anyhow::anyhow!("Failed to encode: {}", e))?,
         "machine" | "binary" => {
             if let Some(out_path) = output {
-                let encoded = encode(&parsed)
-                    .map_err(|e| anyhow::anyhow!("Failed to encode: {}", e))?;
+                let encoded =
+                    encode(&parsed).map_err(|e| anyhow::anyhow!("Failed to encode: {}", e))?;
                 fs::write(out_path, &encoded)
                     .with_context(|| format!("Failed to write: {}", out_path.display()))?;
-                println!("{} Written {} bytes to {}", 
-                    style("[OK]").green(), encoded.len(), style(out_path.display()).cyan());
+                println!(
+                    "{} Written {} bytes to {}",
+                    style("[OK]").green(),
+                    encoded.len(),
+                    style(out_path.display()).cyan()
+                );
                 return Ok(());
             } else {
                 return Err(anyhow::anyhow!("Binary format requires --output file"));
@@ -433,9 +447,7 @@ async fn run_benchmark(
 
     // Parse models filter
     let models: Vec<ModelType> = if let Some(filter) = models_filter {
-        filter.split(',')
-            .filter_map(|s| parse_model_type(s.trim()))
-            .collect()
+        filter.split(',').filter_map(|s| parse_model_type(s.trim())).collect()
     } else {
         vec![
             ModelType::Gpt4o,
@@ -449,7 +461,10 @@ async fn run_benchmark(
         return Err(anyhow::anyhow!("No valid models specified"));
     }
 
-    println!("  Models: {}", models.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(", "));
+    println!(
+        "  Models: {}",
+        models.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(", ")
+    );
 
     // Collect files
     let files = collect_files(input)?;
@@ -496,7 +511,11 @@ async fn run_benchmark(
     if let Some(out_path) = output_file {
         fs::write(out_path, &report)
             .with_context(|| format!("Failed to write: {}", out_path.display()))?;
-        println!("{} Report written to {}", style("[OK]").green(), style(out_path.display()).cyan());
+        println!(
+            "{} Report written to {}",
+            style("[OK]").green(),
+            style(out_path.display()).cyan()
+        );
     } else {
         println!("{}", report);
     }
@@ -516,7 +535,7 @@ async fn analyze_efficiency(input: &PathBuf, detailed: bool) -> Result<()> {
 
     let files = collect_files(input)?;
     let counter = TokenCounter::new();
-    
+
     let mut total_original = 0;
     let mut total_dx = 0;
     let mut file_results = Vec::new();
@@ -530,10 +549,10 @@ async fn analyze_efficiency(input: &PathBuf, detailed: bool) -> Result<()> {
 
         let orig = counter.count(content, ModelType::Gpt4o).count;
         let dx = counter.count(&dx_content, ModelType::Gpt4o).count;
-        
+
         total_original += orig;
         total_dx += dx;
-        
+
         if detailed {
             let savings = calculate_savings(orig, dx);
             file_results.push((name.clone(), format, orig, dx, savings));
@@ -543,9 +562,14 @@ async fn analyze_efficiency(input: &PathBuf, detailed: bool) -> Result<()> {
     if detailed {
         println!("  {} Per-File Analysis", style("[#]").cyan());
         println!();
-        println!("  {:<30} {:<8} {:>8} {:>8} {:>10}", 
-            style("File").bold(), style("Format").bold(), 
-            style("Original").bold(), style("DX").bold(), style("Savings").bold());
+        println!(
+            "  {:<30} {:<8} {:>8} {:>8} {:>10}",
+            style("File").bold(),
+            style("Format").bold(),
+            style("Original").bold(),
+            style("DX").bold(),
+            style("Savings").bold()
+        );
         println!("  {}", "-".repeat(70));
 
         for (name, format, orig, dx, savings) in &file_results {
@@ -554,28 +578,32 @@ async fn analyze_efficiency(input: &PathBuf, detailed: bool) -> Result<()> {
             } else {
                 style(format!("{:.1}%", savings)).red()
             };
-            
+
             let short_name = if name.len() > 28 {
-                format!("...{}", &name[name.len()-25..])
+                format!("...{}", &name[name.len() - 25..])
             } else {
                 name.clone()
             };
-            
-            println!("  {:<30} {:<8} {:>8} {:>8} {:>10}", 
-                short_name, format, orig, dx, savings_style);
+
+            println!(
+                "  {:<30} {:<8} {:>8} {:>8} {:>10}",
+                short_name, format, orig, dx, savings_style
+            );
         }
         println!("  {}", "-".repeat(70));
     }
 
     let total_savings = calculate_savings(total_original, total_dx);
-    
+
     println!("  {} Summary", style("[#]").cyan());
     println!("  Files analyzed: {}", files.len());
     println!("  Total tokens (original): {}", total_original);
     println!("  Total tokens (DX): {}", total_dx);
-    println!("  Total savings: {} ({:.1}%)", 
-        total_original - total_dx, 
-        style(format!("{:.1}%", total_savings)).green());
+    println!(
+        "  Total savings: {} ({:.1}%)",
+        total_original - total_dx,
+        style(format!("{:.1}%", total_savings)).green()
+    );
 
     Ok(())
 }
@@ -589,7 +617,7 @@ fn detect_format_from_extension(path: &PathBuf) -> String {
         .and_then(|ext| ext.to_str())
         .map(|ext| match ext.to_lowercase().as_str() {
             "json" => "json",
-            "yaml" | "yml" => "yaml", 
+            "yaml" | "yml" => "yaml",
             "toml" => "toml",
             "csv" => "csv",
             "toon" => "toon",
@@ -602,7 +630,7 @@ fn detect_format_from_extension(path: &PathBuf) -> String {
 
 fn detect_format_from_content(content: &str) -> String {
     let trimmed = content.trim();
-    
+
     if trimmed.starts_with('{') || trimmed.starts_with('[') {
         "json".to_string()
     } else if trimmed.contains("---") || trimmed.contains(": ") {
@@ -647,10 +675,7 @@ fn collect_files(path: &PathBuf) -> Result<Vec<(String, String)>> {
     if path.is_file() {
         let content = fs::read_to_string(path)
             .with_context(|| format!("Failed to read: {}", path.display()))?;
-        let name = path.file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("input")
-            .to_string();
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("input").to_string();
         files.push((name, content));
     } else if path.is_dir() {
         collect_files_recursive(path, path, &mut files)?;
@@ -667,7 +692,7 @@ fn collect_files_recursive(
     if let Ok(entries) = fs::read_dir(current) {
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             if path.is_dir() {
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
                 if !name.starts_with('.') && name != "node_modules" && name != "target" {
@@ -694,9 +719,13 @@ fn collect_files_recursive(
 // ============================================================================
 
 fn print_token_table_header() {
-    println!("  {:<15} {:>10} {:>10} {:>12}", 
-        style("Model").bold(), style("Original").bold(), 
-        style("DX").bold(), style("Savings").bold());
+    println!(
+        "  {:<15} {:>10} {:>10} {:>12}",
+        style("Model").bold(),
+        style("Original").bold(),
+        style("DX").bold(),
+        style("Savings").bold()
+    );
     println!("  {}", "-".repeat(50));
 }
 
@@ -706,9 +735,8 @@ fn print_token_row(model: &str, original: usize, dx: usize, savings: f64) {
     } else {
         style(format!("{:.1}%", savings)).red()
     };
-    
-    println!("  {:<15} {:>10} {:>10} {:>12}", 
-        model, original, dx, savings_style);
+
+    println!("  {:<15} {:>10} {:>10} {:>12}", model, original, dx, savings_style);
 }
 
 fn print_token_table_footer() {
@@ -717,7 +745,11 @@ fn print_token_table_footer() {
 
 #[allow(dead_code)]
 fn print_progress_bar(current: usize, total: usize, width: usize) {
-    let progress = if total > 0 { current * width / total } else { 0 };
+    let progress = if total > 0 {
+        current * width / total
+    } else {
+        0
+    };
     let bar = "#".repeat(progress) + &"-".repeat(width - progress);
     print!("\r  [{}] {}/{}", bar, current, total);
     io::stdout().flush().unwrap();
@@ -740,20 +772,23 @@ struct BenchmarkResult {
 
 fn generate_ascii_report(results: &[BenchmarkResult], models: &[ModelType]) -> String {
     let mut report = String::new();
-    
+
     report.push_str(&format!("{}\n", style("DX Serializer Benchmark Results").bold()));
     report.push_str(&format!("{}\n\n", "=".repeat(50)));
-    
+
     // Summary table
     report.push_str("SUMMARY BY MODEL\n");
-    report.push_str(&format!("{:<15} {:>10} {:>10} {:>12}\n", "Model", "Avg Orig", "Avg DX", "Avg Savings"));
+    report.push_str(&format!(
+        "{:<15} {:>10} {:>10} {:>12}\n",
+        "Model", "Avg Orig", "Avg DX", "Avg Savings"
+    ));
     report.push_str(&format!("{}\n", "-".repeat(50)));
-    
+
     for model in models {
         let mut total_orig = 0;
         let mut total_dx = 0;
         let mut count = 0;
-        
+
         for result in results {
             if let Some((orig, dx)) = result.model_results.get(model) {
                 total_orig += orig;
@@ -761,61 +796,70 @@ fn generate_ascii_report(results: &[BenchmarkResult], models: &[ModelType]) -> S
                 count += 1;
             }
         }
-        
+
         if count > 0 {
             let avg_orig = total_orig / count;
             let avg_dx = total_dx / count;
             let avg_savings = calculate_savings(total_orig, total_dx);
-            
-            report.push_str(&format!("{:<15} {:>10} {:>10} {:>11.1}%\n", 
-                model.to_string(), avg_orig, avg_dx, avg_savings));
+
+            report.push_str(&format!(
+                "{:<15} {:>10} {:>10} {:>11.1}%\n",
+                model.to_string(),
+                avg_orig,
+                avg_dx,
+                avg_savings
+            ));
         }
     }
-    
+
     report.push_str(&format!("{}\n\n", "-".repeat(50)));
-    
+
     // Per-file breakdown (first 10 files)
     report.push_str("PER-FILE BREAKDOWN (Top 10)\n");
-    report.push_str(&format!("{:<25} {:<8} {:>8} {:>8} {:>10}\n", 
-        "File", "Format", "Original", "DX", "Savings"));
+    report.push_str(&format!(
+        "{:<25} {:<8} {:>8} {:>8} {:>10}\n",
+        "File", "Format", "Original", "DX", "Savings"
+    ));
     report.push_str(&format!("{}\n", "-".repeat(62)));
-    
+
     for result in results.iter().take(10) {
         if let Some((orig, dx)) = result.model_results.get(&ModelType::Gpt4o) {
             let savings = calculate_savings(*orig, *dx);
             let short_name = if result.name.len() > 23 {
-                format!("...{}", &result.name[result.name.len()-20..])
+                format!("...{}", &result.name[result.name.len() - 20..])
             } else {
                 result.name.clone()
             };
-            
-            report.push_str(&format!("{:<25} {:<8} {:>8} {:>8} {:>9.1}%\n", 
-                short_name, result.format, orig, dx, savings));
+
+            report.push_str(&format!(
+                "{:<25} {:<8} {:>8} {:>8} {:>9.1}%\n",
+                short_name, result.format, orig, dx, savings
+            ));
         }
     }
-    
+
     if results.len() > 10 {
         report.push_str(&format!("... and {} more files\n", results.len() - 10));
     }
-    
+
     report
 }
 
 fn generate_markdown_report(results: &[BenchmarkResult], models: &[ModelType]) -> String {
     let mut report = String::new();
-    
+
     report.push_str("# DX Serializer Benchmark Results\n\n");
-    
+
     // Summary
     report.push_str("## Summary by Model\n\n");
     report.push_str("| Model | Avg Original | Avg DX | Avg Savings |\n");
     report.push_str("|-------|--------------|--------|-------------|\n");
-    
+
     for model in models {
         let mut total_orig = 0;
         let mut total_dx = 0;
         let mut count = 0;
-        
+
         for result in results {
             if let Some((orig, dx)) = result.model_results.get(model) {
                 total_orig += orig;
@@ -823,43 +867,50 @@ fn generate_markdown_report(results: &[BenchmarkResult], models: &[ModelType]) -
                 count += 1;
             }
         }
-        
+
         if count > 0 {
             let avg_orig = total_orig / count;
             let avg_dx = total_dx / count;
             let avg_savings = calculate_savings(total_orig, total_dx);
-            
-            report.push_str(&format!("| {} | {} | {} | {:.1}% |\n", 
-                model.to_string(), avg_orig, avg_dx, avg_savings));
+
+            report.push_str(&format!(
+                "| {} | {} | {} | {:.1}% |\n",
+                model.to_string(),
+                avg_orig,
+                avg_dx,
+                avg_savings
+            ));
         }
     }
-    
+
     // Per-file results
     report.push_str("\n## Per-File Results\n\n");
     report.push_str("| File | Format | Original | DX | Savings |\n");
     report.push_str("|------|--------|----------|----|---------|\n");
-    
+
     for result in results {
         if let Some((orig, dx)) = result.model_results.get(&ModelType::Gpt4o) {
             let savings = calculate_savings(*orig, *dx);
-            report.push_str(&format!("| {} | {} | {} | {} | {:.1}% |\n", 
-                result.name, result.format, orig, dx, savings));
+            report.push_str(&format!(
+                "| {} | {} | {} | {} | {:.1}% |\n",
+                result.name, result.format, orig, dx, savings
+            ));
         }
     }
-    
+
     report
 }
 
 fn generate_json_report(results: &[BenchmarkResult], models: &[ModelType]) -> String {
     use serde_json::{json, Value};
-    
+
     let mut model_summaries = serde_json::Map::new();
-    
+
     for model in models {
         let mut total_orig = 0;
         let mut total_dx = 0;
         let mut count = 0;
-        
+
         for result in results {
             if let Some((orig, dx)) = result.model_results.get(model) {
                 total_orig += orig;
@@ -867,44 +918,53 @@ fn generate_json_report(results: &[BenchmarkResult], models: &[ModelType]) -> St
                 count += 1;
             }
         }
-        
+
         if count > 0 {
             let avg_orig = total_orig / count;
             let avg_dx = total_dx / count;
             let avg_savings = calculate_savings(total_orig, total_dx);
-            
-            model_summaries.insert(model.to_string(), json!({
-                "average_original": avg_orig,
-                "average_dx": avg_dx,
-                "average_savings_percent": avg_savings,
-                "total_files": count
-            }));
+
+            model_summaries.insert(
+                model.to_string(),
+                json!({
+                    "average_original": avg_orig,
+                    "average_dx": avg_dx,
+                    "average_savings_percent": avg_savings,
+                    "total_files": count
+                }),
+            );
         }
     }
-    
-    let file_results: Vec<Value> = results.iter().map(|result| {
-        let mut model_data = serde_json::Map::new();
-        for (model, (orig, dx)) in &result.model_results {
-            model_data.insert(model.to_string(), json!({
-                "original": orig,
-                "dx": dx,
-                "savings_percent": calculate_savings(*orig, *dx)
-            }));
-        }
-        
-        json!({
-            "name": result.name,
-            "format": result.format,
-            "models": model_data
+
+    let file_results: Vec<Value> = results
+        .iter()
+        .map(|result| {
+            let mut model_data = serde_json::Map::new();
+            for (model, (orig, dx)) in &result.model_results {
+                model_data.insert(
+                    model.to_string(),
+                    json!({
+                        "original": orig,
+                        "dx": dx,
+                        "savings_percent": calculate_savings(*orig, *dx)
+                    }),
+                );
+            }
+
+            json!({
+                "name": result.name,
+                "format": result.format,
+                "models": model_data
+            })
         })
-    }).collect();
-    
+        .collect();
+
     let report = json!({
         "summary": model_summaries,
         "files": file_results,
         "total_files": results.len()
     });
-    
+
     serde_json::to_string_pretty(&report).unwrap_or_default()
 }
 
@@ -914,7 +974,7 @@ fn generate_json_report(results: &[BenchmarkResult], models: &[ModelType]) -> St
 
 async fn run_init(global: bool) -> Result<()> {
     let cwd = env::current_dir().context("Failed to get current directory")?;
-    
+
     println!(
         "{} Initializing DX Serializer{}...",
         style("[*]").cyan(),
@@ -924,7 +984,7 @@ async fn run_init(global: bool) -> Result<()> {
     // Create .dx/serializer directory
     let dx_dir = cwd.join(".dx");
     let serializer_dir = dx_dir.join("serializer");
-    
+
     fs::create_dir_all(&serializer_dir)
         .with_context(|| format!("Failed to create directory: {}", serializer_dir.display()))?;
 
@@ -980,7 +1040,7 @@ async fn run_init(global: bool) -> Result<()> {
 async fn generate_cache(input: &PathBuf, force: bool) -> Result<()> {
     let cwd = env::current_dir().context("Failed to get current directory")?;
     let cache_dir = cwd.join(".dx").join("serializer");
-    
+
     // Ensure cache directory exists
     fs::create_dir_all(&cache_dir)
         .with_context(|| format!("Failed to create cache directory: {}", cache_dir.display()))?;
@@ -990,7 +1050,7 @@ async fn generate_cache(input: &PathBuf, force: bool) -> Result<()> {
     } else if input.is_dir() {
         let files = collect_dxs_files(input)?;
         println!("{} Generating cache for {} files...", style("[*]").cyan(), files.len());
-        
+
         for file in &files {
             if let Err(e) = generate_cache_for_file(file, &cache_dir, force).await {
                 println!("  {} {}: {}", style("[ERR]").red(), file.display(), e);
@@ -1008,9 +1068,7 @@ async fn generate_cache_for_file(input: &PathBuf, cache_dir: &PathBuf, force: bo
     let content = fs::read_to_string(input)
         .with_context(|| format!("Failed to read: {}", input.display()))?;
 
-    let filename = input.file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("unknown");
+    let filename = input.file_name().and_then(|n| n.to_str()).unwrap_or("unknown");
 
     // Parse the LLM format
     let doc = llm_to_document(&content)
@@ -1047,7 +1105,7 @@ fn collect_dxs_files_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> Resul
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             if path.is_dir() {
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
                 if !name.starts_with('.') && name != "node_modules" && name != "target" {
@@ -1072,16 +1130,16 @@ fn collect_dxs_files_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> Resul
 
 async fn run_status() -> Result<()> {
     let cwd = env::current_dir().context("Failed to get current directory")?;
-    
+
     println!("{} DX Serializer Status", style("[#]").cyan());
     println!();
 
     // Check .dx/serializer directory
     let serializer_dir = cwd.join(".dx").join("serializer");
-    
+
     if serializer_dir.exists() {
         println!("  {} .dx/serializer/ exists", style("[OK]").green());
-        
+
         // Check config
         let config_path = serializer_dir.join("config.json");
         if config_path.exists() {
@@ -1093,7 +1151,7 @@ async fn run_status() -> Result<()> {
         // Count cache files
         let human_count = count_files_with_ext(&serializer_dir, "human");
         let machine_count = count_files_with_ext(&serializer_dir, "machine");
-        
+
         println!();
         println!("  Cache files:");
         println!("    Human format:   {} files", human_count);
@@ -1119,11 +1177,7 @@ fn count_files_with_ext(dir: &PathBuf, ext: &str) -> usize {
             entries
                 .flatten()
                 .filter(|e| {
-                    e.path()
-                        .extension()
-                        .and_then(|e| e.to_str())
-                        .map(|e| e == ext)
-                        .unwrap_or(false)
+                    e.path().extension().and_then(|e| e.to_str()).map(|e| e == ext).unwrap_or(false)
                 })
                 .count()
         })

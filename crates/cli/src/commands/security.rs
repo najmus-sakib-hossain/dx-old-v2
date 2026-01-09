@@ -3,7 +3,7 @@
 //! Commands for security scanning and vulnerability detection.
 //! _Requirements: 10.1, 11.1, 11.2, 11.3_
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Subcommand, ValueEnum};
 use console::style;
 use std::path::PathBuf;
@@ -218,7 +218,11 @@ async fn scan_security(
             result.score,
             fail_under.unwrap_or(0)
         );
-        std::process::exit(exit_code);
+        return Err(anyhow::anyhow!(
+            "Security score {} is below threshold {}",
+            result.score,
+            fail_under.unwrap_or(0)
+        ));
     }
 
     Ok(())
@@ -436,7 +440,11 @@ async fn verify_report(report_path: PathBuf, _key_path: Option<PathBuf>) -> Resu
     Ok(())
 }
 
-async fn generate_report(path: PathBuf, output: PathBuf, format: SecurityOutputFormat) -> Result<()> {
+async fn generate_report(
+    path: PathBuf,
+    output: PathBuf,
+    format: SecurityOutputFormat,
+) -> Result<()> {
     println!("{} Generating security report...", style("📝").cyan());
 
     let mut scanner = SecurityScanner::new();
@@ -460,7 +468,9 @@ async fn generate_report(path: PathBuf, output: PathBuf, format: SecurityOutputF
                 })).collect::<Vec<_>>(),
                 "files_scanned": result.files_scanned,
             }))?;
-            std::fs::write(&output, json_str)?;
+            std::fs::write(&output, json_str).with_context(|| {
+                format!("Failed to write security report to {}", output.display())
+            })?;
         }
         SecurityOutputFormat::Binary => {
             ReportExporter::export_unsigned(&report, &output)?;

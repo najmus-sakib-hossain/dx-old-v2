@@ -1189,6 +1189,12 @@ fn value_to_json(value: &PyValue) -> RuntimeResult<String> {
                 list.to_vec().iter().map(value_to_json).collect();
             Ok(format!("[{}]", items?.join(",")))
         }
+        PyValue::Set(set) => {
+            // JSON doesn't have sets, serialize as array
+            let items: RuntimeResult<Vec<String>> =
+                set.to_vec().iter().map(value_to_json).collect();
+            Ok(format!("[{}]", items?.join(",")))
+        }
         PyValue::Dict(dict) => {
             let items: RuntimeResult<Vec<String>> = dict
                 .items()
@@ -3444,6 +3450,34 @@ fn value_to_json_with_options(
         }
         PyValue::List(list) => {
             let items = list.to_vec();
+            if items.is_empty() {
+                return Ok("[]".to_string());
+            }
+
+            let inner: RuntimeResult<Vec<String>> = items
+                .iter()
+                .map(|v| value_to_json_with_options(v, options, depth + 1))
+                .collect();
+            let inner = inner?;
+
+            if let Some(ref indent) = indent_str {
+                let inner_indent = indent.repeat(depth + 1);
+                let outer_indent = indent.repeat(depth);
+                Ok(format!(
+                    "[{}{}{}{}\n{}]",
+                    newline,
+                    inner_indent,
+                    inner.join(&format!("{}{}{}", item_sep.trim_end(), newline, inner_indent)),
+                    newline,
+                    outer_indent
+                ))
+            } else {
+                Ok(format!("[{}]", inner.join(&item_sep)))
+            }
+        }
+        PyValue::Set(set) => {
+            // Sets are serialized as arrays (JSON doesn't have sets)
+            let items = set.to_vec();
             if items.is_empty() {
                 return Ok("[]".to_string());
             }

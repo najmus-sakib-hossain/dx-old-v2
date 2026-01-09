@@ -169,6 +169,8 @@ mod tests {
             component: "Test".to_string(),
             expression: "self.count".to_string(),
             dirty_bit: 0,
+            flag: crate::splitter::BindingFlag::Normal,
+            key_expression: None,
         }];
 
         let schemas = vec![];

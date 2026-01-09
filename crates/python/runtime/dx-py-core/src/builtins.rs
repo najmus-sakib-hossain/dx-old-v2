@@ -199,6 +199,14 @@ fn format_value(value: &PyValue) -> String {
             let items: Vec<String> = l.to_vec().iter().map(repr_value).collect();
             format!("[{}]", items.join(", "))
         }
+        PyValue::Set(s) => {
+            let items: Vec<String> = s.to_vec().iter().map(repr_value).collect();
+            if items.is_empty() {
+                "set()".to_string()
+            } else {
+                format!("{{{}}}", items.join(", "))
+            }
+        }
         PyValue::Tuple(t) => {
             let items: Vec<String> = t.to_vec().iter().map(repr_value).collect();
             if items.len() == 1 {

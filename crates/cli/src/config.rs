@@ -557,6 +557,7 @@ impl DxConfig {
     }
 
     /// Load configuration from a specific path
+    // Public API: Used for loading config from explicit paths
     #[allow(dead_code)]
     pub fn load_from(path: &PathBuf) -> Result<Self> {
         if path.extension().map(|e| e == "toml").unwrap_or(false) {
@@ -681,6 +682,7 @@ impl DxConfig {
     }
 
     /// Validate the configuration
+    // Public API: Used for config validation before use
     #[allow(dead_code)]
     pub fn validate(&self) -> Result<Vec<String>> {
         let mut warnings = Vec::new();

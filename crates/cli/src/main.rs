@@ -11,8 +11,11 @@ mod config;
 mod constants;
 mod daemon_client;
 mod dx_dir;
+mod logging;
 mod output;
 mod sample_cache;
+mod signal;
+mod utils;
 
 use commands::{
     branch::BranchCommands, cache::CacheCommands, check::CheckCommands, config::ConfigCommands,
@@ -30,6 +33,14 @@ use commands::{
 #[command(about = "The Unified CLI for the DX ecosystem", long_about = None)]
 #[command(version)]
 struct Cli {
+    /// Enable verbose output (debug-level logging)
+    #[arg(short, long, global = true)]
+    verbose: bool,
+
+    /// Suppress all non-error output
+    #[arg(short, long, global = true)]
+    quiet: bool,
+
     #[command(subcommand)]
     command: Commands,
 }
@@ -166,10 +177,31 @@ enum Commands {
 }
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() {
     let cli = Cli::parse();
 
-    match cli.command {
+    // Initialize logging based on verbose/quiet flags
+    if let Err(e) = logging::init(cli.verbose, cli.quiet) {
+        eprintln!("Warning: Failed to initialize logging: {}", e);
+    }
+
+    // Register signal handlers for graceful shutdown
+    if let Err(e) = signal::register_handlers() {
+        tracing::warn!("Failed to register signal handlers: {}", e);
+    }
+
+    let result = run_command(cli.command).await;
+
+    // Handle exit codes centrally
+    if let Err(e) = result {
+        // Print error message
+        eprintln!("{}", e);
+        std::process::exit(1);
+    }
+}
+
+async fn run_command(command: Commands) -> Result<()> {
+    match command {
         // New subcommands
         Commands::Forge(cmd) => cmd.execute().await,
         Commands::Tools(cmd) => cmd.execute().await,

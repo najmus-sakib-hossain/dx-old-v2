@@ -42,11 +42,15 @@ bytemuck = { version = "1.14", features = ["derive"] }
 # Hashing for string deduplication
 blake3 = "1.8"
 
+# CRC32 checksum for binary validation
+crc32fast = "1.4"
+
 # Error handling
 thiserror = "1.0"
 
 [dev-dependencies]
 hex = "0.4"
+proptest = "1.4"
 
 [features]
 default = ["client"]

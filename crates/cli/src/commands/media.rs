@@ -37,6 +37,34 @@ impl MediaTypeFilter {
 
 /// Media subcommands
 #[derive(Subcommand, Debug)]
+#[command(after_help = r#"EXAMPLES:
+    # Search for images
+    dx media search "nature landscape"
+
+    # Search by type
+    dx media search "cat" --media-type image
+
+    # Download an asset
+    dx media download unsplash:abc123 --output ./images
+
+    # List providers
+    dx media providers
+
+    # List processing tools
+    dx media tools
+
+    # Process an image
+    dx media process resize input.jpg --output output.jpg
+
+    # Scrape media from URL
+    dx media scrape https://example.com --media-type image
+
+    # Generate HTML reference
+    dx media reference "image.jpg" --alt "Description"
+
+    # Output as JSON
+    dx media search "dog" --format json
+"#)]
 pub enum MediaCommands {
     /// Search for media assets across all providers
     Search {
@@ -390,7 +418,7 @@ async fn download_media(asset_id: &str, output: &PathBuf) -> Result<()> {
     let parts: Vec<&str> = asset_id.splitn(2, ':').collect();
     if parts.len() != 2 {
         println!("{} Invalid asset ID format. Use: provider:id", style("✗").red());
-        std::process::exit(1);
+        return Err(anyhow::anyhow!("Invalid asset ID format. Use: provider:id"));
     }
 
     let (provider, id) = (parts[0], parts[1]);
@@ -405,12 +433,13 @@ async fn download_media(asset_id: &str, output: &PathBuf) -> Result<()> {
         .context("Failed to find asset")?;
 
     if let Some(asset) = results.assets.first() {
-        std::fs::create_dir_all(output)?;
+        std::fs::create_dir_all(output)
+            .with_context(|| format!("Failed to create output directory: {}", output.display()))?;
         let path = dx.download_to(asset, output).await.context("Download failed")?;
         println!("{} Downloaded to: {}", style("✓").green(), path.display());
     } else {
         println!("{} Asset not found: {}", style("✗").red(), asset_id);
-        std::process::exit(2);
+        return Err(anyhow::anyhow!("Asset not found: {}", asset_id));
     }
 
     Ok(())
@@ -782,7 +811,7 @@ async fn process_media(
     // Check if input file exists
     if !input.exists() {
         println!("{} Input file not found: {}", style("✗").red(), input.display());
-        std::process::exit(1);
+        return Err(anyhow::anyhow!("Input file not found: {}", input.display()));
     }
 
     println!("{} Processing with tool: {}", style("⚙").cyan(), tool);
@@ -790,15 +819,19 @@ async fn process_media(
     // Check for required dependencies
     // First, find the dependency info for this tool to get the install hint
     let dep_info = dx_media::find_dependency_for_tool(tool);
-    if let Err(_) = dx_media::check_tool_dependency(tool) {
+    if dx_media::check_tool_dependency(tool).is_err() {
         let hint = dep_info.map(|d| d.install_hint.to_string());
         let error = ErrorResponse {
             error: format!("Missing dependency for tool '{}'", tool),
             code: "MISSING_DEP".to_string(),
-            hint,
+            hint: hint.clone(),
         };
         println!("{}", serde_json::to_string_pretty(&error)?);
-        std::process::exit(5);
+        return Err(anyhow::anyhow!(
+            "Missing dependency for tool '{}'. {}",
+            tool,
+            hint.unwrap_or_default()
+        ));
     }
 
     // Determine output path

@@ -2,7 +2,7 @@
 //!
 //! Commands for viewing and managing DX configuration.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Subcommand;
 use std::path::PathBuf;
 
@@ -72,7 +72,8 @@ async fn show_config(raw: bool, json: bool) -> Result<()> {
 
     if raw {
         if let Some(path) = &config_path {
-            let content = std::fs::read_to_string(path)?;
+            let content = std::fs::read_to_string(path)
+                .with_context(|| format!("Failed to read config file: {}", path.display()))?;
             println!("{}", content);
         } else {
             println!("{} No dx config file found", style("ℹ").blue());
@@ -155,7 +156,8 @@ dx forge start|dx forge status|dx tools run bundler
 "#
     };
 
-    std::fs::write(&config_path, content)?;
+    std::fs::write(&config_path, content)
+        .with_context(|| format!("Failed to write config file: {}", config_path.display()))?;
 
     println!("{} Created config file: {}", style("✓").green(), config_path.display());
 

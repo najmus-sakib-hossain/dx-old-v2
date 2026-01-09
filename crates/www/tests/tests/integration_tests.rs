@@ -2,10 +2,14 @@
 //!
 //! These tests verify the full compilation pipeline from TSX source to HTIP binary.
 
+use dx_compiler;
 use dx_www_integration_tests::fixtures::*;
 use dx_www_integration_tests::helpers::*;
 use std::fs;
 use tempfile::TempDir;
+
+// Re-export for convenience
+use dx_compiler as dx_www_compiler;
 
 /// Test: Hello World - Minimal TSX compilation
 ///
@@ -203,7 +207,7 @@ fn test_analyze_tsx() {
     assert!(result.is_ok(), "Analysis should succeed: {:?}", result.err());
 
     let (metrics, variant) = result.unwrap();
-    assert!(metrics.total_nodes > 0, "Should have some nodes");
+    assert!(metrics.total_jsx_nodes > 0, "Should have some nodes");
     
     // Hello World should use micro runtime (simple component)
     assert_eq!(

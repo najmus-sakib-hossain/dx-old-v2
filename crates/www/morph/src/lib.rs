@@ -380,8 +380,26 @@ impl StatePatcher {
                             arg2: binding.name_id,
                             arg3: binding.value_offset,
                         },
+                        x if x == BindingType::ClassToggle as u8 => {
+                            // For ClassToggle, value_length is used as the add/remove flag
+                            // value_length > 0 means add the class, 0 means remove
+                            RenderOp::new_class_toggle(
+                                binding.node_id,
+                                binding.name_id,
+                                binding.value_length > 0,
+                            )
+                        }
+                        x if x == BindingType::Style as u8 => {
+                            // For Style, name_id is the style property name ID
+                            // value_offset points to the value in state region
+                            RenderOp::new_style(
+                                binding.node_id,
+                                binding.name_id,
+                                binding.value_offset,
+                            )
+                        }
                         _ => {
-                            // TODO: Implement ClassToggle and Style bindings
+                            // Unknown binding type - skip
                             continue;
                         }
                     };
@@ -663,6 +681,434 @@ mod props {
                 expected_count = expected_count.wrapping_add(step);
             }
             prop_assert_eq!(counter.count, expected_count);
+        }
+    }
+
+    // ============================================================================
+    // PROPERTY 6: Morph Dirty Bit Processing
+    // ============================================================================
+    //
+    // **Feature: production-readiness, Property 6: Morph Dirty Bit Processing**
+    // **Validates: Requirements 4.5**
+    //
+    // *For any* dirty bit mask and binding map, the morph module SHALL generate
+    // exactly one RenderOp for each binding associated with each set dirty bit.
+
+    /// Test state struct for property testing
+    #[repr(C)]
+    struct TestState {
+        dirty_mask: AtomicDirtyMask,
+        component_id: u32,
+    }
+
+    impl TestState {
+        fn new(component_id: u32) -> Self {
+            Self {
+                dirty_mask: AtomicDirtyMask::new(),
+                component_id,
+            }
+        }
+
+        fn with_dirty_bits(component_id: u32, dirty_bits: u64) -> Self {
+            Self {
+                dirty_mask: AtomicDirtyMask::with_value(dirty_bits),
+                component_id,
+            }
+        }
+    }
+
+    impl ComponentState for TestState {
+        fn dirty_mask(&self) -> &DirtyMask {
+            unsafe { &*(&self.dirty_mask as *const AtomicDirtyMask as *const DirtyMask) }
+        }
+
+        fn component_id(&self) -> u32 {
+            self.component_id
+        }
+    }
+
+    /// Create a binding map with entries for testing
+    fn create_test_binding_map(component_id: u32, entries: Vec<BindingEntry>) -> BindingMap {
+        // Leak the entries to get a 'static lifetime (acceptable in tests)
+        let entries_box = entries.into_boxed_slice();
+        let entries_static: &'static [BindingEntry] = Box::leak(entries_box);
+        
+        BindingMap {
+            component_id,
+            binding_count: entries_static.len() as u32,
+            entries: entries_static,
+        }
+    }
+
+    /// Create a binding entry for testing
+    fn create_binding_entry(dirty_bit: u8, binding_type: BindingType, node_id: u32) -> BindingEntry {
+        BindingEntry {
+            dirty_bit,
+            binding_type: binding_type as u8,
+            reserved: [0; 2],
+            node_id,
+            name_id: 0,
+            value_offset: 0,
+            value_length: 1, // For ClassToggle, this indicates "add"
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 6: Morph Dirty Bit Processing
+        ///
+        /// *For any* dirty bit mask and binding map, the morph module SHALL generate
+        /// exactly one RenderOp for each binding associated with each set dirty bit.
+        ///
+        /// **Feature: production-readiness, Property 6: Morph Dirty Bit Processing**
+        /// **Validates: Requirements 4.5**
+        #[test]
+        fn morph_dirty_bit_processing(
+            dirty_bits in 0u64..=0xFFFF, // Use lower 16 bits for reasonable test size
+            binding_bits in prop::collection::vec(0u8..16, 1..8)
+        ) {
+            let component_id = 42u32;
+            
+            // Create binding entries for each specified bit
+            let entries: Vec<BindingEntry> = binding_bits
+                .iter()
+                .enumerate()
+                .map(|(i, &bit)| create_binding_entry(bit, BindingType::Text, i as u32))
+                .collect();
+            
+            let binding_map = create_test_binding_map(component_id, entries.clone());
+            
+            let mut patcher = StatePatcher::new();
+            patcher.register_binding_map(binding_map);
+            
+            let state = TestState::with_dirty_bits(component_id, dirty_bits);
+            let ops = patcher.patch(&state);
+            
+            // Count expected ops: one for each binding whose dirty_bit is set in dirty_bits
+            let expected_count = entries
+                .iter()
+                .filter(|e| dirty_bits & (1u64 << e.dirty_bit) != 0)
+                .count();
+            
+            prop_assert_eq!(
+                ops.len(),
+                expected_count,
+                "Expected {} ops for dirty_bits={:016b}, got {}",
+                expected_count,
+                dirty_bits,
+                ops.len()
+            );
+            
+            // Verify each op corresponds to a binding with a set dirty bit
+            for op in &ops {
+                // Find the binding entry that generated this op
+                let binding = entries.iter().find(|e| e.node_id == op.arg1);
+                prop_assert!(
+                    binding.is_some(),
+                    "Op with node_id {} has no corresponding binding",
+                    op.arg1
+                );
+                
+                let binding = binding.unwrap();
+                prop_assert!(
+                    dirty_bits & (1u64 << binding.dirty_bit) != 0,
+                    "Op generated for binding with dirty_bit {} but that bit was not set",
+                    binding.dirty_bit
+                );
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// PROPERTY 7: Morph Binding Type Coverage
+// ============================================================================
+//
+// **Feature: production-readiness, Property 7: Morph Binding Type Coverage**
+// **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
+//
+// *For any* binding type (Text, Attribute, ClassToggle, Style), when the
+// corresponding dirty bit is set, the morph module SHALL generate a RenderOp
+// with the correct opcode.
+
+#[cfg(test)]
+mod binding_type_props {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// Test state struct for property testing
+    #[repr(C)]
+    struct TestState {
+        dirty_mask: AtomicDirtyMask,
+        component_id: u32,
+    }
+
+    impl TestState {
+        fn with_dirty_bits(component_id: u32, dirty_bits: u64) -> Self {
+            Self {
+                dirty_mask: AtomicDirtyMask::with_value(dirty_bits),
+                component_id,
+            }
+        }
+    }
+
+    impl ComponentState for TestState {
+        fn dirty_mask(&self) -> &DirtyMask {
+            unsafe { &*(&self.dirty_mask as *const AtomicDirtyMask as *const DirtyMask) }
+        }
+
+        fn component_id(&self) -> u32 {
+            self.component_id
+        }
+    }
+
+    /// Create a binding map with entries for testing
+    fn create_test_binding_map(component_id: u32, entries: Vec<BindingEntry>) -> BindingMap {
+        let entries_box = entries.into_boxed_slice();
+        let entries_static: &'static [BindingEntry] = Box::leak(entries_box);
+        
+        BindingMap {
+            component_id,
+            binding_count: entries_static.len() as u32,
+            entries: entries_static,
+        }
+    }
+
+    /// Create a binding entry for testing with all fields
+    fn create_binding_entry_full(
+        dirty_bit: u8,
+        binding_type: BindingType,
+        node_id: u32,
+        name_id: u32,
+        value_offset: u32,
+        value_length: u32,
+    ) -> BindingEntry {
+        BindingEntry {
+            dirty_bit,
+            binding_type: binding_type as u8,
+            reserved: [0; 2],
+            node_id,
+            name_id,
+            value_offset,
+            value_length,
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 7: Morph Binding Type Coverage - Text
+        ///
+        /// *For any* Text binding, when the corresponding dirty bit is set,
+        /// the morph module SHALL generate a RenderOp with UpdateText opcode.
+        ///
+        /// **Feature: production-readiness, Property 7: Morph Binding Type Coverage**
+        /// **Validates: Requirements 4.1**
+        #[test]
+        fn morph_text_binding_generates_correct_opcode(
+            node_id in 0u32..1000,
+            value_offset in 0u32..10000,
+            value_length in 1u32..1000
+        ) {
+            let component_id = 100u32;
+            let dirty_bit = 0u8;
+            
+            let entry = create_binding_entry_full(
+                dirty_bit,
+                BindingType::Text,
+                node_id,
+                0,
+                value_offset,
+                value_length,
+            );
+            
+            let binding_map = create_test_binding_map(component_id, vec![entry]);
+            
+            let mut patcher = StatePatcher::new();
+            patcher.register_binding_map(binding_map);
+            
+            let state = TestState::with_dirty_bits(component_id, 1u64 << dirty_bit);
+            let ops = patcher.patch(&state);
+            
+            prop_assert_eq!(ops.len(), 1, "Expected exactly one op");
+            prop_assert_eq!(ops[0].opcode, OpCode::UpdateText as u8, "Expected UpdateText opcode");
+            prop_assert_eq!(ops[0].arg1, node_id, "Expected correct node_id");
+            prop_assert_eq!(ops[0].arg2, value_offset, "Expected correct value_offset");
+            prop_assert_eq!(ops[0].arg3, value_length, "Expected correct value_length");
+        }
+
+        /// Property 7: Morph Binding Type Coverage - Attribute
+        ///
+        /// *For any* Attribute binding, when the corresponding dirty bit is set,
+        /// the morph module SHALL generate a RenderOp with UpdateAttr opcode.
+        ///
+        /// **Feature: production-readiness, Property 7: Morph Binding Type Coverage**
+        /// **Validates: Requirements 4.2**
+        #[test]
+        fn morph_attribute_binding_generates_correct_opcode(
+            node_id in 0u32..1000,
+            name_id in 0u32..256,
+            value_offset in 0u32..10000
+        ) {
+            let component_id = 101u32;
+            let dirty_bit = 1u8;
+            
+            let entry = create_binding_entry_full(
+                dirty_bit,
+                BindingType::Attribute,
+                node_id,
+                name_id,
+                value_offset,
+                0,
+            );
+            
+            let binding_map = create_test_binding_map(component_id, vec![entry]);
+            
+            let mut patcher = StatePatcher::new();
+            patcher.register_binding_map(binding_map);
+            
+            let state = TestState::with_dirty_bits(component_id, 1u64 << dirty_bit);
+            let ops = patcher.patch(&state);
+            
+            prop_assert_eq!(ops.len(), 1, "Expected exactly one op");
+            prop_assert_eq!(ops[0].opcode, OpCode::UpdateAttr as u8, "Expected UpdateAttr opcode");
+            prop_assert_eq!(ops[0].arg1, node_id, "Expected correct node_id");
+            prop_assert_eq!(ops[0].arg2, name_id, "Expected correct name_id");
+            prop_assert_eq!(ops[0].arg3, value_offset, "Expected correct value_offset");
+        }
+
+        /// Property 7: Morph Binding Type Coverage - ClassToggle
+        ///
+        /// *For any* ClassToggle binding, when the corresponding dirty bit is set,
+        /// the morph module SHALL generate a RenderOp with ClassToggle opcode.
+        ///
+        /// **Feature: production-readiness, Property 7: Morph Binding Type Coverage**
+        /// **Validates: Requirements 4.3**
+        #[test]
+        fn morph_class_toggle_binding_generates_correct_opcode(
+            node_id in 0u32..1000,
+            class_name_id in 0u32..256,
+            add_class in prop::bool::ANY
+        ) {
+            let component_id = 102u32;
+            let dirty_bit = 2u8;
+            
+            // value_length > 0 means add class, 0 means remove
+            let value_length = if add_class { 1 } else { 0 };
+            
+            let entry = create_binding_entry_full(
+                dirty_bit,
+                BindingType::ClassToggle,
+                node_id,
+                class_name_id,
+                0,
+                value_length,
+            );
+            
+            let binding_map = create_test_binding_map(component_id, vec![entry]);
+            
+            let mut patcher = StatePatcher::new();
+            patcher.register_binding_map(binding_map);
+            
+            let state = TestState::with_dirty_bits(component_id, 1u64 << dirty_bit);
+            let ops = patcher.patch(&state);
+            
+            prop_assert_eq!(ops.len(), 1, "Expected exactly one op");
+            prop_assert_eq!(ops[0].opcode, OpCode::ClassToggle as u8, "Expected ClassToggle opcode");
+            prop_assert_eq!(ops[0].arg1, node_id, "Expected correct node_id");
+            prop_assert_eq!(ops[0].arg2, class_name_id, "Expected correct class_name_id");
+            prop_assert_eq!(ops[0].arg3, if add_class { 1 } else { 0 }, "Expected correct add/remove flag");
+        }
+
+        /// Property 7: Morph Binding Type Coverage - Style
+        ///
+        /// *For any* Style binding, when the corresponding dirty bit is set,
+        /// the morph module SHALL generate a RenderOp with Style opcode.
+        ///
+        /// **Feature: production-readiness, Property 7: Morph Binding Type Coverage**
+        /// **Validates: Requirements 4.4**
+        #[test]
+        fn morph_style_binding_generates_correct_opcode(
+            node_id in 0u32..1000,
+            style_name_id in 0u32..256,
+            value_offset in 0u32..10000
+        ) {
+            let component_id = 103u32;
+            let dirty_bit = 3u8;
+            
+            let entry = create_binding_entry_full(
+                dirty_bit,
+                BindingType::Style,
+                node_id,
+                style_name_id,
+                value_offset,
+                0,
+            );
+            
+            let binding_map = create_test_binding_map(component_id, vec![entry]);
+            
+            let mut patcher = StatePatcher::new();
+            patcher.register_binding_map(binding_map);
+            
+            let state = TestState::with_dirty_bits(component_id, 1u64 << dirty_bit);
+            let ops = patcher.patch(&state);
+            
+            prop_assert_eq!(ops.len(), 1, "Expected exactly one op");
+            prop_assert_eq!(ops[0].opcode, OpCode::Style as u8, "Expected Style opcode");
+            prop_assert_eq!(ops[0].arg1, node_id, "Expected correct node_id");
+            prop_assert_eq!(ops[0].arg2, style_name_id, "Expected correct style_name_id");
+            prop_assert_eq!(ops[0].arg3, value_offset, "Expected correct value_offset");
+        }
+
+        /// Property 7: Morph Binding Type Coverage - All Types Together
+        ///
+        /// *For any* combination of binding types, when all corresponding dirty bits
+        /// are set, the morph module SHALL generate RenderOps with correct opcodes
+        /// for each binding type.
+        ///
+        /// **Feature: production-readiness, Property 7: Morph Binding Type Coverage**
+        /// **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
+        #[test]
+        fn morph_all_binding_types_generate_correct_opcodes(
+            node_ids in prop::collection::vec(0u32..1000, 4..=4)
+        ) {
+            let component_id = 104u32;
+            
+            let entries = vec![
+                create_binding_entry_full(0, BindingType::Text, node_ids[0], 0, 100, 50),
+                create_binding_entry_full(1, BindingType::Attribute, node_ids[1], 10, 200, 0),
+                create_binding_entry_full(2, BindingType::ClassToggle, node_ids[2], 20, 0, 1),
+                create_binding_entry_full(3, BindingType::Style, node_ids[3], 30, 300, 0),
+            ];
+            
+            let binding_map = create_test_binding_map(component_id, entries);
+            
+            let mut patcher = StatePatcher::new();
+            patcher.register_binding_map(binding_map);
+            
+            // Set all 4 dirty bits
+            let state = TestState::with_dirty_bits(component_id, 0b1111);
+            let ops = patcher.patch(&state);
+            
+            prop_assert_eq!(ops.len(), 4, "Expected exactly four ops");
+            
+            // Verify each binding type generated the correct opcode
+            let text_op = ops.iter().find(|op| op.arg1 == node_ids[0]);
+            let attr_op = ops.iter().find(|op| op.arg1 == node_ids[1]);
+            let class_op = ops.iter().find(|op| op.arg1 == node_ids[2]);
+            let style_op = ops.iter().find(|op| op.arg1 == node_ids[3]);
+            
+            prop_assert!(text_op.is_some(), "Text op not found");
+            prop_assert!(attr_op.is_some(), "Attribute op not found");
+            prop_assert!(class_op.is_some(), "ClassToggle op not found");
+            prop_assert!(style_op.is_some(), "Style op not found");
+            
+            prop_assert_eq!(text_op.unwrap().opcode, OpCode::UpdateText as u8);
+            prop_assert_eq!(attr_op.unwrap().opcode, OpCode::UpdateAttr as u8);
+            prop_assert_eq!(class_op.unwrap().opcode, OpCode::ClassToggle as u8);
+            prop_assert_eq!(style_op.unwrap().opcode, OpCode::Style as u8);
         }
     }
 }

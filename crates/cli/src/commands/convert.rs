@@ -25,10 +25,7 @@ use glob::glob;
 use std::fs;
 use std::path::PathBuf;
 
-use serializer::{
-    convert_to_dx,
-    TokenCounter, ModelType,
-};
+use serializer::{convert_to_dx, ModelType, TokenCounter};
 
 /// Convert commands for bulk file conversion to DX format
 #[derive(Subcommand, Debug)]
@@ -110,7 +107,15 @@ impl ConvertCommands {
                 overwrite,
                 verbose,
             } => {
-                convert_files(&pattern, output_dir.as_ref(), dry_run, format.as_deref(), overwrite, verbose).await
+                convert_files(
+                    &pattern,
+                    output_dir.as_ref(),
+                    dry_run,
+                    format.as_deref(),
+                    overwrite,
+                    verbose,
+                )
+                .await
             }
         }
     }
@@ -149,7 +154,7 @@ fn convert_single_file(
     overwrite: bool,
 ) -> ConversionResult {
     let format = detect_format(input_path).unwrap_or_else(|| "unknown".to_string());
-    
+
     // Determine output path
     let output_path = if let Some(dir) = output_dir {
         let file_stem = input_path.file_stem().unwrap_or_default();
@@ -281,11 +286,7 @@ async fn convert_files(
         .collect();
 
     if paths.is_empty() {
-        println!(
-            "{} No files found matching pattern '{}'",
-            style("ℹ").blue(),
-            pattern
-        );
+        println!("{} No files found matching pattern '{}'", style("ℹ").blue(), pattern);
         if let Some(filter) = format_filter {
             println!("  (filtered by format: {})", filter);
         }
@@ -300,7 +301,7 @@ async fn convert_files(
 
     for path in &paths {
         let _format = detect_format(path).unwrap_or_else(|| "unknown".to_string());
-        
+
         if dry_run {
             let output_path = if let Some(dir) = output_dir {
                 let file_stem = path.file_stem().unwrap_or_default();
@@ -318,7 +319,7 @@ async fn convert_files(
             summary.success_count += 1;
         } else {
             let result = convert_single_file(path, output_dir, overwrite);
-            
+
             if result.success {
                 summary.success_count += 1;
                 summary.total_input_tokens += result.input_tokens;
@@ -360,43 +361,22 @@ async fn convert_files(
     println!();
     println!("{} Conversion Summary", style("📊").cyan());
     println!("  {}", "─".repeat(40));
-    
+
     if dry_run {
-        println!(
-            "  {} {} files would be converted",
-            style("ℹ").blue(),
-            summary.total_files
-        );
+        println!("  {} {} files would be converted", style("ℹ").blue(), summary.total_files);
         println!("  Run without --dry-run to perform conversion");
     } else {
-        println!(
-            "  Total files:     {}",
-            summary.total_files
-        );
-        println!(
-            "  {} Successful:     {}",
-            style("✓").green(),
-            summary.success_count
-        );
-        
+        println!("  Total files:     {}", summary.total_files);
+        println!("  {} Successful:     {}", style("✓").green(), summary.success_count);
+
         if summary.failure_count > 0 {
-            println!(
-                "  {} Failed:         {}",
-                style("✗").red(),
-                summary.failure_count
-            );
+            println!("  {} Failed:         {}", style("✗").red(), summary.failure_count);
         }
 
         if summary.total_input_tokens > 0 {
             println!();
-            println!(
-                "  Input tokens:    {}",
-                summary.total_input_tokens
-            );
-            println!(
-                "  Output tokens:   {}",
-                summary.total_output_tokens
-            );
+            println!("  Input tokens:    {}", summary.total_input_tokens);
+            println!("  Output tokens:   {}", summary.total_output_tokens);
             println!(
                 "  {} Total savings:   {:.1}%",
                 style("💰").yellow(),

@@ -2,7 +2,10 @@
 //!
 //! Provides IPC communication with the Forge daemon.
 
-use crate::constants::{DEFAULT_DAEMON_READ_TIMEOUT_SECS, DEFAULT_DAEMON_WRITE_TIMEOUT_SECS, DEFAULT_IPC_PORT};
+use crate::constants::{
+    DAEMON_PROTOCOL_VERSION, DEFAULT_DAEMON_READ_TIMEOUT_SECS, DEFAULT_DAEMON_WRITE_TIMEOUT_SECS,
+    DEFAULT_IPC_PORT,
+};
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
@@ -18,27 +21,84 @@ use std::net::TcpStream;
 // IPC PROTOCOL TYPES
 // ============================================================================
 
+/// Handshake data for version compatibility checking
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DaemonHandshake {
+    /// Protocol version for IPC communication
+    pub protocol_version: String,
+    /// Client (CLI) version
+    pub client_version: String,
+}
+
+impl DaemonHandshake {
+    /// Create a new handshake with current versions
+    pub fn new() -> Self {
+        Self {
+            protocol_version: DAEMON_PROTOCOL_VERSION.to_string(),
+            client_version: env!("CARGO_PKG_VERSION").to_string(),
+        }
+    }
+}
+
+impl Default for DaemonHandshake {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Commands sent to the daemon
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum DaemonCommand {
+    /// Handshake for version compatibility check
+    Handshake(DaemonHandshake),
     GetStatus,
     ListTools,
-    RunTool { name: String, args: Vec<String> },
-    EnableTool { name: String },
-    DisableTool { name: String },
+    RunTool {
+        name: String,
+        args: Vec<String>,
+    },
+    EnableTool {
+        name: String,
+    },
+    DisableTool {
+        name: String,
+    },
     GetBranchStatus,
-    ApproveChange { id: String },
+    ApproveChange {
+        id: String,
+    },
     ApproveAllPending,
-    RejectChange { id: String },
+    RejectChange {
+        id: String,
+    },
     RejectAllPending,
-    GetBranchHistory { limit: usize },
-    Shutdown { force: bool },
+    GetBranchHistory {
+        limit: usize,
+    },
+    Shutdown {
+        force: bool,
+    },
     Ping,
+}
+
+/// Handshake response from daemon
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HandshakeResponse {
+    /// Whether the handshake was successful
+    pub compatible: bool,
+    /// Daemon's protocol version
+    pub daemon_protocol_version: String,
+    /// Daemon version
+    pub daemon_version: String,
+    /// Warning message if versions are mismatched but compatible
+    pub warning: Option<String>,
 }
 
 /// Responses from the daemon
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum DaemonResponse {
+    /// Handshake response with version info
+    Handshake(HandshakeResponse),
     Status(DaemonStatus),
     ToolList(Vec<ToolInfo>),
     ToolResult(ToolResult),
@@ -128,6 +188,8 @@ pub struct DaemonClient {
     stream: UnixStream,
     #[cfg(windows)]
     stream: TcpStream,
+    /// Whether handshake has been performed
+    handshake_done: bool,
 }
 
 impl DaemonClient {
@@ -172,9 +234,16 @@ impl DaemonClient {
             let stream = UnixStream::connect(&socket_path).map_err(|e| {
                 anyhow!("Failed to connect to daemon at {}: {}", socket_path.display(), e)
             })?;
-            stream.set_read_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_READ_TIMEOUT_SECS)))?;
-            stream.set_write_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_WRITE_TIMEOUT_SECS)))?;
-            Ok(Self { stream })
+            stream.set_read_timeout(Some(std::time::Duration::from_secs(
+                DEFAULT_DAEMON_READ_TIMEOUT_SECS,
+            )))?;
+            stream.set_write_timeout(Some(std::time::Duration::from_secs(
+                DEFAULT_DAEMON_WRITE_TIMEOUT_SECS,
+            )))?;
+            Ok(Self {
+                stream,
+                handshake_done: false,
+            })
         }
 
         #[cfg(windows)]
@@ -182,9 +251,70 @@ impl DaemonClient {
             let port = Self::ipc_port();
             let stream = TcpStream::connect(format!("127.0.0.1:{}", port))
                 .map_err(|e| anyhow!("Failed to connect to daemon on port {}: {}", port, e))?;
-            stream.set_read_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_READ_TIMEOUT_SECS)))?;
-            stream.set_write_timeout(Some(std::time::Duration::from_secs(DEFAULT_DAEMON_WRITE_TIMEOUT_SECS)))?;
-            Ok(Self { stream })
+            stream.set_read_timeout(Some(std::time::Duration::from_secs(
+                DEFAULT_DAEMON_READ_TIMEOUT_SECS,
+            )))?;
+            stream.set_write_timeout(Some(std::time::Duration::from_secs(
+                DEFAULT_DAEMON_WRITE_TIMEOUT_SECS,
+            )))?;
+            Ok(Self {
+                stream,
+                handshake_done: false,
+            })
+        }
+    }
+
+    /// Connect to the daemon and perform version handshake
+    pub fn connect_with_handshake() -> Result<Self> {
+        let mut client = Self::connect()?;
+        client.perform_handshake()?;
+        Ok(client)
+    }
+
+    /// Perform version compatibility handshake
+    pub fn perform_handshake(&mut self) -> Result<HandshakeResponse> {
+        if self.handshake_done {
+            return Err(anyhow!("Handshake already performed"));
+        }
+
+        let handshake = DaemonHandshake::new();
+        match self.send(DaemonCommand::Handshake(handshake))? {
+            DaemonResponse::Handshake(response) => {
+                self.handshake_done = true;
+
+                // Display warning if versions are mismatched
+                if let Some(warning) = &response.warning {
+                    tracing::warn!("{}", warning);
+                }
+
+                // Check compatibility
+                if !response.compatible {
+                    tracing::error!(
+                        "Protocol version mismatch: client={}, daemon={}",
+                        DAEMON_PROTOCOL_VERSION,
+                        response.daemon_protocol_version
+                    );
+                    tracing::error!(
+                        "Please upgrade your CLI or daemon. Run 'dx forge stop' and restart."
+                    );
+                }
+
+                Ok(response)
+            }
+            DaemonResponse::Error(e) => Err(anyhow!("Handshake failed: {}", e)),
+            _ => {
+                // Daemon might be older version without handshake support
+                self.handshake_done = true;
+                tracing::warn!(
+                    "Daemon does not support handshake protocol. Consider upgrading the daemon."
+                );
+                Ok(HandshakeResponse {
+                    compatible: true,
+                    daemon_protocol_version: "unknown".to_string(),
+                    daemon_version: "unknown".to_string(),
+                    warning: Some("Daemon does not support version handshake".to_string()),
+                })
+            }
         }
     }
 

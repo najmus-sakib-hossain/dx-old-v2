@@ -133,14 +133,53 @@ impl Dispatcher {
 
             match self.dispatch(frame, opcode, arg)? {
                 DispatchResult::Continue => continue,
-                DispatchResult::Return(value) => return Ok(value),
+                DispatchResult::Return(value) => {
+                    // Check if there are any finally blocks that need to execute
+                    // before returning
+                    if let Some(finally_block) = frame.find_finally_handler() {
+                        let handler = finally_block.handler;
+                        let level = finally_block.level;
+                        // Pop the finally block so we don't re-enter it
+                        frame.pop_block();
+                        frame.unwind_to(level);
+                        // Push None to indicate normal exit (not exception)
+                        frame.push(PyValue::None);
+                        // Store the return value for later
+                        frame.push(value);
+                        frame.ip = handler;
+                        continue;
+                    }
+                    return Ok(value);
+                }
                 DispatchResult::Yield(value) => return Ok(value),
                 DispatchResult::Exception(exc) => {
+                    // Find the nearest exception handler (Except or Finally)
                     if let Some(block) = frame.find_exception_handler() {
                         let handler = block.handler;
                         let level = block.level;
+                        let block_type = block.block_type;
+                        
+                        // Pop the block we're jumping to
+                        frame.pop_block();
                         frame.unwind_to(level);
-                        frame.push(exc);
+                        
+                        match block_type {
+                            dx_py_core::pyframe::BlockType::Except => {
+                                // Push exception for the except handler
+                                frame.push(exc);
+                            }
+                            dx_py_core::pyframe::BlockType::Finally => {
+                                // Push exception so finally can re-raise it
+                                frame.push(exc);
+                            }
+                            _ => {
+                                // For other block types (Loop, With), continue unwinding
+                                // Re-raise the exception to find the next handler
+                                frame.push(exc.clone());
+                                continue;
+                            }
+                        }
+                        
                         frame.ip = handler;
                         continue;
                     } else {
@@ -892,6 +931,9 @@ impl Dispatcher {
                     PyValue::List(list) => {
                         PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(list.to_vec())))
                     }
+                    PyValue::Set(set) => {
+                        PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(set.to_vec())))
+                    }
                     PyValue::Tuple(tuple) => {
                         PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(tuple.to_vec())))
                     }
@@ -1330,8 +1372,7 @@ impl Dispatcher {
                     items.push(frame.pop());
                 }
                 items.reverse();
-                // TODO: Implement PySet
-                frame.push(PyValue::List(Arc::new(dx_py_core::PyList::from_values(items))));
+                frame.push(PyValue::Set(Arc::new(dx_py_core::PySet::from_values(items))));
             }
             Opcode::BuildDict => {
                 let count = arg.ok_or_else(|| {
@@ -1372,23 +1413,58 @@ impl Dispatcher {
                 return Err(InterpreterError::Runtime("BUILD_SLICE not implemented".into()));
             }
             Opcode::ListAppend => {
-                let _depth = arg.unwrap_or(1);
+                // LIST_APPEND(i) - Calls list.append(TOS[-i], TOS)
+                // The depth argument specifies how deep in the stack the list is
+                // For list comprehensions, depth=2 means: TOS=element, TOS-1=iterator, TOS-2=list
+                let depth = arg.unwrap_or(1);
+                if depth == 0 {
+                    return Err(InterpreterError::Runtime("LIST_APPEND depth must be > 0".into()));
+                }
                 let value = frame.pop();
-                let list = frame.peek().clone();
+                // peek_n(n) looks at position stack.len() - n - 1, so for depth=2:
+                // we want the item at stack.len() - 2, which is peek_n(1)
+                let list = frame.peek_n(depth - 1).clone();
                 if let PyValue::List(l) = list {
                     l.append(value);
+                } else {
+                    return Err(InterpreterError::TypeError(format!(
+                        "LIST_APPEND expected list at depth {}, got {}",
+                        depth,
+                        list.type_name()
+                    )));
                 }
             }
             Opcode::SetAdd => {
-                let _depth = arg.unwrap_or(1);
-                let _value = frame.pop();
-                // TODO: Implement set add
+                // SET_ADD(i) - Calls set.add(TOS[-i], TOS)
+                // Similar to LIST_APPEND but for sets
+                let depth = arg.unwrap_or(1);
+                if depth == 0 {
+                    return Err(InterpreterError::Runtime("SET_ADD depth must be > 0".into()));
+                }
+                let value = frame.pop();
+                let set = frame.peek_n(depth - 1).clone();
+                if let PyValue::Set(s) = set {
+                    s.add(value);
+                } else {
+                    return Err(InterpreterError::TypeError(format!(
+                        "SET_ADD expected set at depth {}, got {}",
+                        depth,
+                        set.type_name()
+                    )));
+                }
             }
             Opcode::MapAdd => {
-                let _depth = arg.unwrap_or(1);
+                // MAP_ADD(i) - Calls dict.__setitem__(TOS1[-i], TOS1, TOS)
+                // The depth argument specifies how deep in the stack the dict is
+                // For dict comprehensions: TOS=value, TOS-1=key, TOS-2=iterator, TOS-3=dict
+                let depth = arg.unwrap_or(1);
+                if depth < 2 {
+                    return Err(InterpreterError::Runtime("MAP_ADD depth must be >= 2".into()));
+                }
                 let value = frame.pop();
                 let key = frame.pop();
-                let dict = frame.peek().clone();
+                // After popping value and key, the dict is at depth-2 from the new top
+                let dict = frame.peek_n(depth - 2).clone();
                 if let PyValue::Dict(d) = dict {
                     let py_key = match key {
                         PyValue::Str(s) => PyKey::Str(s),
@@ -1396,6 +1472,12 @@ impl Dispatcher {
                         _ => return Err(InterpreterError::TypeError("unhashable type".into())),
                     };
                     d.setitem(py_key, value);
+                } else {
+                    return Err(InterpreterError::TypeError(format!(
+                        "MAP_ADD expected dict at depth {}, got {}",
+                        depth,
+                        dict.type_name()
+                    )));
                 }
             }
             Opcode::UnpackSequence => {
@@ -1519,23 +1601,98 @@ impl Dispatcher {
                 frame.pop_block();
             }
             Opcode::EndFinally => {
+                // END_FINALLY: End of a finally block
+                // The stack contains either:
+                // - None (normal exit)
+                // - An exception (exceptional exit - re-raise it)
+                // - A return value with a marker (return from within try/finally)
                 let value = frame.pop();
-                if let PyValue::Exception(_) = value {
-                    return Ok(DispatchResult::Exception(value));
+                match &value {
+                    PyValue::Exception(_) => {
+                        // Re-raise the exception after finally block completes
+                        return Ok(DispatchResult::Exception(value));
+                    }
+                    PyValue::None => {
+                        // Normal exit from finally block - continue execution
+                    }
+                    _ => {
+                        // Could be a return value - for now, treat as normal exit
+                        // In a full implementation, we'd check for a special marker
+                    }
                 }
             }
             Opcode::Raise => {
                 let argc = arg.unwrap_or(0);
                 let exc = match argc {
                     0 => {
-                        return Err(InterpreterError::Runtime(
-                            "bare raise not in exception handler".into(),
-                        ));
+                        // Bare raise - re-raise the current exception
+                        // This is only valid inside an exception handler
+                        if frame.in_exception_handler() {
+                            // Look for the exception on the stack (it should be there from the handler)
+                            // In Python, the exception is stored in a special location
+                            // For now, we'll check if there's an exception value on the stack
+                            let top = frame.peek().clone();
+                            if let PyValue::Exception(_) = top {
+                                top
+                            } else {
+                                return Err(InterpreterError::Runtime(
+                                    "No active exception to re-raise".into(),
+                                ));
+                            }
+                        } else {
+                            return Err(InterpreterError::Runtime(
+                                "No active exception to re-raise".into(),
+                            ));
+                        }
                     }
-                    1 => frame.pop(),
+                    1 => {
+                        // raise exc
+                        let exc_value = frame.pop();
+                        // If it's a Type, instantiate it with no args
+                        match exc_value {
+                            PyValue::Type(type_obj) => {
+                                // Create an exception instance from the type
+                                use dx_py_core::pyexception::PyException;
+                                PyValue::Exception(Arc::new(PyException::new(&type_obj.name, "")))
+                            }
+                            PyValue::Exception(_) => exc_value,
+                            PyValue::Str(msg) => {
+                                // String is treated as a RuntimeError message
+                                use dx_py_core::pyexception::PyException;
+                                PyValue::Exception(Arc::new(PyException::new("RuntimeError", msg.to_string())))
+                            }
+                            _ => {
+                                return Err(InterpreterError::TypeError(
+                                    format!("exceptions must derive from BaseException, not '{}'", exc_value.type_name())
+                                ));
+                            }
+                        }
+                    }
                     2 => {
-                        let _cause = frame.pop();
-                        frame.pop()
+                        // raise exc from cause
+                        let cause = frame.pop();
+                        let exc_value = frame.pop();
+                        
+                        // Convert exc_value to exception if needed
+                        let mut exc = match exc_value {
+                            PyValue::Type(type_obj) => {
+                                use dx_py_core::pyexception::PyException;
+                                PyException::new(&type_obj.name, "")
+                            }
+                            PyValue::Exception(e) => (*e).clone(),
+                            _ => {
+                                return Err(InterpreterError::TypeError(
+                                    format!("exceptions must derive from BaseException, not '{}'", exc_value.type_name())
+                                ));
+                            }
+                        };
+                        
+                        // Set the cause if it's an exception
+                        if let PyValue::Exception(cause_exc) = cause {
+                            exc = exc.with_cause(cause_exc);
+                        }
+                        
+                        PyValue::Exception(Arc::new(exc))
                     }
                     _ => {
                         return Err(InterpreterError::Runtime(format!(
@@ -1555,10 +1712,34 @@ impl Dispatcher {
                 frame.push(exc);
             }
             Opcode::CheckExcMatch => {
+                // CHECK_EXC_MATCH: Check if exception matches the given type
+                // Stack: [exc, exc_type] -> [exc, bool]
+                // The exception type can be:
+                // - A string (exception type name)
+                // - A Type object (exception class)
+                // - A tuple of types (for multiple exception types)
                 let exc_type = frame.pop();
                 let exc = frame.peek();
-                let matches = match (exc, &exc_type) {
-                    (PyValue::Exception(e), PyValue::Str(type_name)) => e.is_instance(type_name),
+                let matches = match exc {
+                    PyValue::Exception(e) => {
+                        match &exc_type {
+                            // Match against string type name
+                            PyValue::Str(type_name) => e.is_instance(type_name),
+                            // Match against Type object
+                            PyValue::Type(type_obj) => e.is_instance(&type_obj.name),
+                            // Match against tuple of types (for `except (TypeError, ValueError):`)
+                            PyValue::Tuple(types) => {
+                                types.to_vec().iter().any(|t| {
+                                    match t {
+                                        PyValue::Str(name) => e.is_instance(name),
+                                        PyValue::Type(type_obj) => e.is_instance(&type_obj.name),
+                                        _ => false,
+                                    }
+                                })
+                            }
+                            _ => false,
+                        }
+                    }
                     _ => false,
                 };
                 frame.push(PyValue::Bool(matches));
@@ -1572,10 +1753,117 @@ impl Dispatcher {
                 frame.push_block(dx_py_core::pyframe::BlockType::With, handler);
             }
             Opcode::BeforeWith => {
-                // TODO: Call __enter__
+                // BEFORE_WITH: Prepare context manager for 'with' statement
+                // Stack: [context_manager] -> [__exit__, result_of_enter]
+                //
+                // The context manager is on top of the stack.
+                // We need to:
+                // 1. Get __exit__ method and push it (for later cleanup)
+                // 2. Call __enter__ and push its result (for 'as' binding)
+                //
+                // This matches CPython's behavior where __exit__ is saved on the stack
+                // for later use when exiting the with block.
+                
+                let context_manager = frame.pop();
+                
+                // Get __exit__ method first (we need to save it for cleanup)
+                let exit_method = match &context_manager {
+                    PyValue::Instance(instance) => {
+                        instance.get_attr("__exit__").ok_or_else(|| {
+                            InterpreterError::AttributeError(format!(
+                                "'{}' object does not support the context manager protocol (missing __exit__)",
+                                instance.class_name()
+                            ))
+                        })?
+                    }
+                    _ => {
+                        return Err(InterpreterError::TypeError(format!(
+                            "'{}' object does not support the context manager protocol",
+                            context_manager.type_name()
+                        )));
+                    }
+                };
+                
+                // Get __enter__ method
+                let enter_method = match &context_manager {
+                    PyValue::Instance(instance) => {
+                        instance.get_attr("__enter__").ok_or_else(|| {
+                            InterpreterError::AttributeError(format!(
+                                "'{}' object does not support the context manager protocol (missing __enter__)",
+                                instance.class_name()
+                            ))
+                        })?
+                    }
+                    _ => {
+                        return Err(InterpreterError::TypeError(format!(
+                            "'{}' object does not support the context manager protocol",
+                            context_manager.type_name()
+                        )));
+                    }
+                };
+                
+                // Call __enter__() with no arguments (self is already bound)
+                let enter_result = match enter_method {
+                    PyValue::BoundMethod(ref method) => {
+                        self.call_bound_method(method, &[])?
+                    }
+                    PyValue::Function(ref func) => {
+                        // If it's an unbound function, we need to pass the instance
+                        self.call_user_function(func, &[context_manager.clone()])?
+                    }
+                    PyValue::Builtin(ref builtin) => {
+                        builtin.call(&[context_manager.clone()]).map_err(InterpreterError::RuntimeError)?
+                    }
+                    _ => {
+                        return Err(InterpreterError::TypeError(
+                            "__enter__ is not callable".into()
+                        ));
+                    }
+                };
+                
+                // Push __exit__ method (for cleanup - will be called later)
+                frame.push(exit_method);
+                // Push result of __enter__ (for 'as' binding)
+                frame.push(enter_result);
             }
             Opcode::WithExceptStart => {
-                frame.push(PyValue::Bool(false));
+                // WITH_EXCEPT_START: Call __exit__ with exception info
+                // Stack: [..., __exit__, exc_type, exc_value, exc_tb] -> [..., __exit__, exc_type, exc_value, exc_tb, result]
+                //
+                // This is called when an exception occurs in the with block.
+                // We need to call __exit__(exc_type, exc_value, exc_tb) and check if it returns True
+                // to suppress the exception.
+                //
+                // Note: We don't pop __exit__ or the exception info - they stay on the stack
+                // for potential re-raise or cleanup.
+                
+                // Get exception info from stack (don't pop)
+                let exc_tb = frame.peek_n(0).clone();
+                let exc_value = frame.peek_n(1).clone();
+                let exc_type = frame.peek_n(2).clone();
+                let exit_method = frame.peek_n(3).clone();
+                
+                // Call __exit__(exc_type, exc_value, exc_tb)
+                let suppress_result = match exit_method {
+                    PyValue::BoundMethod(ref method) => {
+                        self.call_bound_method(method, &[exc_type, exc_value, exc_tb])?
+                    }
+                    PyValue::Function(ref func) => {
+                        self.call_user_function(func, &[exc_type, exc_value, exc_tb])?
+                    }
+                    PyValue::Builtin(ref builtin) => {
+                        builtin.call(&[exc_type, exc_value, exc_tb])
+                            .map_err(InterpreterError::RuntimeError)?
+                    }
+                    _ => {
+                        return Err(InterpreterError::TypeError(
+                            "__exit__ is not callable".into()
+                        ));
+                    }
+                };
+                
+                // Push the result of __exit__ (True means suppress exception)
+                frame.push(suppress_result);
             }
 
             // Import operations
@@ -2003,6 +2291,7 @@ impl Dispatcher {
     fn compare_in(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<bool> {
         match b {
             PyValue::List(list) => Ok(list.to_vec().iter().any(|x| self.compare_eq(a, x))),
+            PyValue::Set(set) => Ok(set.contains(a)),
             PyValue::Tuple(tuple) => Ok(tuple.to_vec().iter().any(|x| self.compare_eq(a, x))),
             PyValue::Str(s) => {
                 if let PyValue::Str(needle) = a {

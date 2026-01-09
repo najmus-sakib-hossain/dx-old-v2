@@ -416,6 +416,16 @@ pub enum TypedInstruction {
         this_arg: LocalId,
     },
 
+    /// Call a method on the super class
+    /// Requirements: 6.5 - super.method() calls parent class method with current this
+    SuperMethodCall {
+        dest: Option<LocalId>,
+        super_class: LocalId,
+        method_name: String,
+        args: Vec<LocalId>,
+        this_arg: LocalId,
+    },
+
     /// Define a method on a prototype
     DefineMethod {
         prototype: LocalId,

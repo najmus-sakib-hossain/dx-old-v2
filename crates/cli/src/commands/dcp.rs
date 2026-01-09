@@ -381,7 +381,8 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
         })).collect::<Vec<_>>(),
         "required_mask": dcp_schema.required_mask,
     });
-    std::fs::write(output, serde_json::to_string_pretty(&output_content)?)?;
+    std::fs::write(output, serde_json::to_string_pretty(&output_content)?)
+        .with_context(|| format!("Failed to write DCP schema: {}", output.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -507,6 +508,7 @@ async fn run_validate(message: &str, is_file: bool, format: &OutputFormat) -> Re
     }
 
     let valid = errors.is_empty();
+    let error_count = errors.len();
 
     match format {
         OutputFormat::Json => {
@@ -546,7 +548,7 @@ async fn run_validate(message: &str, is_file: bool, format: &OutputFormat) -> Re
     }
 
     if !valid {
-        std::process::exit(1);
+        return Err(anyhow::anyhow!("Validation failed with {} error(s)", error_count));
     }
 
     Ok(())
@@ -633,7 +635,8 @@ async fn run_tools_list(format: &OutputFormat) -> Result<()> {
     let tools_dir = PathBuf::from(".dcp/tools");
 
     let tools: Vec<ToolInfo> = if tools_dir.exists() {
-        std::fs::read_dir(&tools_dir)?
+        std::fs::read_dir(&tools_dir)
+            .with_context(|| format!("Failed to read tools directory: {}", tools_dir.display()))?
             .filter_map(|e| e.ok())
             .filter(|e| e.path().extension().map(|ext| ext == "json").unwrap_or(false))
             .filter_map(|e| {
@@ -725,11 +728,13 @@ async fn run_tools_register(schema: &PathBuf, format: &OutputFormat) -> Result<(
 
     // Create tools directory
     let tools_dir = PathBuf::from(".dcp/tools");
-    std::fs::create_dir_all(&tools_dir)?;
+    std::fs::create_dir_all(&tools_dir)
+        .with_context(|| format!("Failed to create tools directory: {}", tools_dir.display()))?;
 
     // Copy schema to tools directory
     let tool_path = tools_dir.join(format!("{}.json", name));
-    std::fs::write(&tool_path, &content)?;
+    std::fs::write(&tool_path, &content)
+        .with_context(|| format!("Failed to write tool schema: {}", tool_path.display()))?;
 
     match format {
         OutputFormat::Json => {
@@ -830,11 +835,15 @@ async fn run_tools_sign(
         // Generate new keypair
         let default_keys_dir = PathBuf::from(".dcp/keys");
         let keys_dir = key_path.parent().unwrap_or(&default_keys_dir);
-        std::fs::create_dir_all(keys_dir)?;
+        std::fs::create_dir_all(keys_dir)
+            .with_context(|| format!("Failed to create keys directory: {}", keys_dir.display()))?;
 
         let key_pair = KeyPair::generate()?;
-        std::fs::write(&key_path, key_pair.secret_bytes())?;
-        std::fs::write(keys_dir.join("public.key"), key_pair.public.as_bytes())?;
+        std::fs::write(&key_path, key_pair.secret_bytes())
+            .with_context(|| format!("Failed to write private key: {}", key_path.display()))?;
+        std::fs::write(keys_dir.join("public.key"), key_pair.public.as_bytes()).with_context(
+            || format!("Failed to write public key: {}", keys_dir.join("public.key").display()),
+        )?;
 
         println!("{} Generated new keypair at {}", style("ℹ").blue(), keys_dir.display());
     }
@@ -858,7 +867,8 @@ async fn run_tools_sign(
     }
 
     // Write signed schema
-    std::fs::write(schema, serde_json::to_string_pretty(&tool)?)?;
+    std::fs::write(schema, serde_json::to_string_pretty(&tool)?)
+        .with_context(|| format!("Failed to write signed schema: {}", schema.display()))?;
 
     match format {
         OutputFormat::Json => {

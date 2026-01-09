@@ -13,10 +13,13 @@ use std::path::PathBuf;
 
 use dx_markdown::{
     auto_parse, compare_efficiency, detect_format,
-    git::{find_repo_root, bundle_directory, process_directory, CleanFilter, RepoInitializer, SmudgeFilter, SyncManager},
-    to_markdown, BinaryBuilder, CompilerConfig, CompilerMode, DxMarkdown, HumanFormatter, LlmSerializer,
+    git::{
+        bundle_directory, find_repo_root, process_directory, CleanFilter, RepoInitializer,
+        SmudgeFilter, SyncManager,
+    },
+    to_markdown, BenchmarkReporter, BenchmarkRunner, BenchmarkTokenizer, BinaryBuilder,
+    CompilerConfig, CompilerMode, DxMarkdown, FileCategory, HumanFormatter, LlmSerializer,
     ReferenceGraph, TokenDistribution, TokenizerType,
-    BenchmarkRunner, BenchmarkReporter, BenchmarkTokenizer, FileCategory,
 };
 
 /// DXM (DX Markdown) commands
@@ -253,21 +256,24 @@ impl DxmCommands {
                 no_minify_code,
                 keep_filler,
                 verbose,
-            } => run_compile(
-                input.as_ref(),
-                output.as_ref(),
-                &mode,
-                &tokenizer,
-                stats,
-                stream,
-                git,
-                bundle,
-                keep_urls,
-                no_dictionary,
-                no_minify_code,
-                keep_filler,
-                verbose,
-            ).await,
+            } => {
+                run_compile(
+                    input.as_ref(),
+                    output.as_ref(),
+                    &mode,
+                    &tokenizer,
+                    stats,
+                    stream,
+                    git,
+                    bundle,
+                    keep_urls,
+                    no_dictionary,
+                    no_minify_code,
+                    keep_filler,
+                    verbose,
+                )
+                .await
+            }
             // Benchmark command
             DxmCommands::Benchmark {
                 input,
@@ -275,7 +281,10 @@ impl DxmCommands {
                 tokenizer,
                 file,
                 openai_only,
-            } => run_benchmark(&input, &output, tokenizer.as_deref(), file.as_ref(), openai_only).await,
+            } => {
+                run_benchmark(&input, &output, tokenizer.as_deref(), file.as_ref(), openai_only)
+                    .await
+            }
             // Cache command
             DxmCommands::Cache { input, force } => run_cache(&input, force).await,
         }
@@ -408,7 +417,11 @@ async fn show_tokens(input: &PathBuf, detailed: bool) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!("{} Analyzing tokens in {}...", style("[*]").cyan(), style(input.display()).cyan());
+    println!(
+        "{} Analyzing tokens in {}...",
+        style("[*]").cyan(),
+        style(input.display()).cyan()
+    );
 
     let doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
@@ -1296,7 +1309,11 @@ async fn run_compile_git_directory(
     verbose: bool,
 ) -> Result<()> {
     if verbose {
-        println!("{} Processing directory {}...", style("[*]").cyan(), style(path.display()).cyan());
+        println!(
+            "{} Processing directory {}...",
+            style("[*]").cyan(),
+            style(path.display()).cyan()
+        );
     }
 
     let result = process_directory(path, config)
@@ -1450,7 +1467,10 @@ async fn run_benchmark(
         return Err(anyhow::anyhow!("No valid tokenizers specified"));
     }
 
-    println!("  Tokenizers: {}", tokenizers.iter().map(|t| t.short_name()).collect::<Vec<_>>().join(", "));
+    println!(
+        "  Tokenizers: {}",
+        tokenizers.iter().map(|t| t.short_name()).collect::<Vec<_>>().join(", ")
+    );
 
     // Create benchmark runner
     let runner = BenchmarkRunner::with_tokenizers(tokenizers)
@@ -1458,7 +1478,7 @@ async fn run_benchmark(
 
     // Collect files to benchmark
     let files = collect_benchmark_files(input)?;
-    
+
     if files.is_empty() {
         return Err(anyhow::anyhow!("No markdown files found in {}", input.display()));
     }
@@ -1467,7 +1487,8 @@ async fn run_benchmark(
     println!();
 
     // Run benchmarks
-    let result = runner.benchmark_suite(&files)
+    let result = runner
+        .benchmark_suite(&files)
         .map_err(|e| anyhow::anyhow!("Benchmark failed: {}", e))?;
 
     // Generate report
@@ -1481,7 +1502,11 @@ async fn run_benchmark(
     if let Some(out_path) = output_file {
         fs::write(out_path, &report)
             .with_context(|| format!("Failed to write report: {}", out_path.display()))?;
-        println!("{} Report written to {}", style("[OK]").green(), style(out_path.display()).cyan());
+        println!(
+            "{} Report written to {}",
+            style("[OK]").green(),
+            style(out_path.display()).cyan()
+        );
     } else {
         println!("{}", report);
     }
@@ -1490,7 +1515,7 @@ async fn run_benchmark(
     println!();
     println!("{} Benchmark Summary", style("[#]").cyan());
     println!("  Files benchmarked: {}", result.file_results.len());
-    
+
     if let Some(summary) = result.tokenizer_summaries.get(&BenchmarkTokenizer::OpenAiCl100k) {
         println!("  Average savings (cl100k): {:.1}%", summary.average_savings_percent);
     }
@@ -1506,10 +1531,7 @@ fn collect_benchmark_files(path: &PathBuf) -> Result<Vec<(String, String, FileCa
         // Single file
         let content = fs::read_to_string(path)
             .with_context(|| format!("Failed to read file: {}", path.display()))?;
-        let name = path.file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("input.md")
-            .to_string();
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("input.md").to_string();
         let category = detect_file_category(&content);
         files.push((name, content, category));
     } else if path.is_dir() {
@@ -1531,7 +1553,7 @@ fn collect_markdown_files_recursive(
     if let Ok(entries) = fs::read_dir(current) {
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             if path.is_dir() {
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
                 // Skip hidden directories and common non-source directories
@@ -1561,7 +1583,7 @@ fn detect_file_category(content: &str) -> FileCategory {
     let table_count = content.matches("|---").count() + content.matches("| ---").count();
     let code_block_count = content.matches("```").count() / 2;
     let total_lines = content.lines().count();
-    
+
     // Calculate ratios
     let badge_ratio = badge_count as f64 / total_lines.max(1) as f64;
     let table_ratio = table_count as f64 / total_lines.max(1) as f64;
@@ -1589,7 +1611,7 @@ fn detect_file_category(content: &str) -> FileCategory {
 async fn run_cache(input: &PathBuf, force: bool) -> Result<()> {
     let cwd = env::current_dir().context("Failed to get current directory")?;
     let cache_dir = cwd.join(".dx").join("markdown");
-    
+
     // Ensure cache directory exists
     fs::create_dir_all(&cache_dir)
         .with_context(|| format!("Failed to create cache directory: {}", cache_dir.display()))?;
@@ -1604,7 +1626,7 @@ async fn run_cache(input: &PathBuf, force: bool) -> Result<()> {
         let files = collect_dxm_files(input)?;
         println!("  Found {} .dxm files", files.len());
         println!();
-        
+
         for file in &files {
             if let Err(e) = generate_dxm_cache_for_file(file, &cache_dir, force).await {
                 println!("  {} {}: {}", style("[ERR]").red(), file.display(), e);
@@ -1622,13 +1644,15 @@ async fn run_cache(input: &PathBuf, force: bool) -> Result<()> {
     Ok(())
 }
 
-async fn generate_dxm_cache_for_file(input: &PathBuf, cache_dir: &PathBuf, force: bool) -> Result<()> {
-    let content = fs::read(input)
-        .with_context(|| format!("Failed to read: {}", input.display()))?;
+async fn generate_dxm_cache_for_file(
+    input: &PathBuf,
+    cache_dir: &PathBuf,
+    force: bool,
+) -> Result<()> {
+    let content =
+        fs::read(input).with_context(|| format!("Failed to read: {}", input.display()))?;
 
-    let filename = input.file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("unknown");
+    let filename = input.file_name().and_then(|n| n.to_str()).unwrap_or("unknown");
 
     // Parse the DXM document
     let doc = auto_parse(&content)
@@ -1666,7 +1690,7 @@ fn collect_dxm_files_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> Resul
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             if path.is_dir() {
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
                 if !name.starts_with('.') && name != "node_modules" && name != "target" {

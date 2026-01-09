@@ -43,6 +43,11 @@ pub struct StatementLowerer {
     label_continue_blocks: HashMap<String, BlockId>,
     /// Async function context (if in async function)
     async_context: Option<AsyncContext>,
+    /// Super class local (if in a class constructor/method that extends another class)
+    /// Requirements: 6.4 - super() calls parent constructor with correct this
+    super_class: Option<LocalId>,
+    /// Current 'this' local (if in a class constructor/method)
+    this_local: Option<LocalId>,
 }
 
 /// Context for async function compilation
@@ -66,7 +71,16 @@ impl StatementLowerer {
             label_break_blocks: HashMap::new(),
             label_continue_blocks: HashMap::new(),
             async_context: None,
+            super_class: None,
+            this_local: None,
         }
+    }
+
+    /// Set class context for class constructor/method compilation
+    /// Requirements: 6.4, 6.5 - super() and super.method() calls
+    pub fn set_class_context(&mut self, super_class: Option<LocalId>, this_local: LocalId) {
+        self.super_class = super_class;
+        self.this_local = Some(this_local);
     }
 
     /// Set async context for async function compilation
@@ -86,6 +100,16 @@ impl StatementLowerer {
     /// Get the promise local for the current async function
     pub fn get_async_promise(&self) -> Option<LocalId> {
         self.async_context.as_ref().map(|ctx| ctx.promise_local)
+    }
+
+    /// Create an ExprContext with the current class context
+    fn make_expr_context(&mut self) -> ExprContext {
+        ExprContext {
+            builder: &mut self.builder,
+            variables: &mut self.variables,
+            super_class: self.super_class,
+            this_local: self.this_local,
+        }
     }
 
     pub fn lower_statement(&mut self, stmt: &Statement) -> DxResult<Option<LocalId>> {
@@ -161,10 +185,7 @@ impl StatementLowerer {
         &mut self,
         expr_stmt: &ExpressionStatement,
     ) -> DxResult<Option<LocalId>> {
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let result = lower_expr(&mut ctx, &expr_stmt.expression)?;
         Ok(Some(result))
     }
@@ -185,10 +206,7 @@ impl StatementLowerer {
 
         for declarator in &var_decl.declarations {
             if let Some(init) = &declarator.init {
-                let mut ctx = ExprContext {
-                    builder: &mut self.builder,
-                    variables: &mut self.variables,
-                };
+                let mut ctx = self.make_expr_context();
                 let value = lower_expr(&mut ctx, init)?;
 
                 // Bind the variable(s) based on the binding pattern
@@ -243,10 +261,7 @@ impl StatementLowerer {
                         BindingPatternKind::AssignmentPattern(assign) => {
                             // Has default value - for simplicity, just use the property value
                             // A full implementation would check if undefined and use default
-                            let mut ctx = ExprContext {
-                                builder: &mut self.builder,
-                                variables: &mut self.variables,
-                            };
+                            let mut ctx = self.make_expr_context();
                             let _default_val = lower_expr(&mut ctx, &assign.right)?;
                             prop_value
                         }
@@ -296,10 +311,7 @@ impl StatementLowerer {
 
                 // For simplicity, just use source value (proper implementation would check undefined)
                 // In a full implementation, we'd branch and use default if undefined
-                let mut ctx = ExprContext {
-                    builder: &mut self.builder,
-                    variables: &mut self.variables,
-                };
+                let mut ctx = self.make_expr_context();
                 let _default_val = lower_expr(&mut ctx, &assign_pattern.right)?;
 
                 // Bind the left pattern to source (or default if undefined)
@@ -365,10 +377,7 @@ impl StatementLowerer {
 
         // Handle super class if present
         let super_class = if let Some(super_expr) = &class.super_class {
-            let mut ctx = ExprContext {
-                builder: &mut self.builder,
-                variables: &mut self.variables,
-            };
+            let mut ctx = self.make_expr_context();
             Some(lower_expr(&mut ctx, super_expr)?)
         } else {
             None
@@ -457,10 +466,7 @@ impl StatementLowerer {
                     if prop.r#static {
                         let prop_name = self.extract_property_key_name(&prop.key);
                         if let Some(value_expr) = &prop.value {
-                            let mut ctx = ExprContext {
-                                builder: &mut self.builder,
-                                variables: &mut self.variables,
-                            };
+                            let mut ctx = self.make_expr_context();
                             let value = lower_expr(&mut ctx, value_expr)?;
                             self.builder.emit(TypedInstruction::SetPropertyDynamic {
                                 object: dest,
@@ -492,10 +498,7 @@ impl StatementLowerer {
 
     fn lower_return_statement(&mut self, ret: &ReturnStatement) -> DxResult<Option<LocalId>> {
         let value = if let Some(arg) = &ret.argument {
-            let mut ctx = ExprContext {
-                builder: &mut self.builder,
-                variables: &mut self.variables,
-            };
+            let mut ctx = self.make_expr_context();
             Some(lower_expr(&mut ctx, arg)?)
         } else {
             None
@@ -532,10 +535,7 @@ impl StatementLowerer {
 
     fn lower_if_statement(&mut self, if_stmt: &IfStatement) -> DxResult<Option<LocalId>> {
         // if (condition) then else alternate
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let condition = lower_expr(&mut ctx, &if_stmt.test)?;
 
         // Create blocks
@@ -578,10 +578,7 @@ impl StatementLowerer {
         // switch (discriminant) { case x: ... default: ... }
 
         // Lower the discriminant
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let discriminant = lower_expr(&mut ctx, &switch.discriminant)?;
 
         // Create exit block
@@ -617,10 +614,7 @@ impl StatementLowerer {
 
                 if let Some(test_expr) = &case.test {
                     // Compare discriminant with case value
-                    let mut ctx = ExprContext {
-                        builder: &mut self.builder,
-                        variables: &mut self.variables,
-                    };
+                    let mut ctx = self.make_expr_context();
                     let case_value = lower_expr(&mut ctx, test_expr)?;
 
                     // Strict equality comparison (===)
@@ -703,10 +697,7 @@ impl StatementLowerer {
                     // ForStatementInit inherits from Expression for other variants
                     // Try to convert to expression and lower it
                     if let Some(expr) = init.as_expression() {
-                        let mut ctx = ExprContext {
-                            builder: &mut self.builder,
-                            variables: &mut self.variables,
-                        };
+                        let mut ctx = self.make_expr_context();
                         lower_expr(&mut ctx, expr)?;
                     }
                 }
@@ -734,10 +725,7 @@ impl StatementLowerer {
 
         // Lower test and generate conditional branch
         if let Some(test) = &for_stmt.test {
-            let mut ctx = ExprContext {
-                builder: &mut self.builder,
-                variables: &mut self.variables,
-            };
+            let mut ctx = self.make_expr_context();
             let condition = lower_expr(&mut ctx, test)?;
 
             // Branch: if condition is true, enter body; otherwise exit
@@ -759,10 +747,7 @@ impl StatementLowerer {
         // Lower update
         self.builder.switch_to_block(update_block);
         if let Some(update) = &for_stmt.update {
-            let mut ctx = ExprContext {
-                builder: &mut self.builder,
-                variables: &mut self.variables,
-            };
+            let mut ctx = self.make_expr_context();
             lower_expr(&mut ctx, update)?;
         }
         self.builder.set_terminator(Terminator::Goto(test_block));
@@ -786,10 +771,7 @@ impl StatementLowerer {
         // Iterate over enumerable property names
 
         // Lower the object expression
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let obj = lower_expr(&mut ctx, &for_in.right)?;
 
         // Get the enumerable keys from the object
@@ -927,10 +909,7 @@ impl StatementLowerer {
         // Iterate over iterable values
 
         // Lower the iterable expression
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let iterable = lower_expr(&mut ctx, &for_of.right)?;
 
         // Get the length of the iterable
@@ -1071,10 +1050,7 @@ impl StatementLowerer {
         self.builder.switch_to_block(test_block);
 
         // Lower test and generate conditional branch
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let test = lower_expr(&mut ctx, &while_stmt.test)?;
 
         // Branch based on condition

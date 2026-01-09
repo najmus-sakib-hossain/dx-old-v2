@@ -1678,6 +1678,10 @@ struct RuntimeHeap {
     strings: HashMap<u64, String>,
     /// BigInt storage: bigint_id -> BigInt value
     bigints: HashMap<u64, num_bigint::BigInt>,
+    /// Class storage: class_id -> class data
+    classes: HashMap<u64, ClassData>,
+    /// Object prototype chain: object_id -> prototype_id (0 means no prototype)
+    prototypes: HashMap<u64, u64>,
     /// Next available ID
     next_id: u64,
 }
@@ -1743,6 +1747,26 @@ struct AsyncFunctionData {
     started: bool,
 }
 
+/// Class data for ES6 class support
+/// Stores class metadata including constructor, prototype, and inheritance info
+#[derive(Clone)]
+struct ClassData {
+    /// The constructor function ID (None for classes without explicit constructor)
+    constructor_id: Option<u32>,
+    /// The prototype object ID - methods are stored here
+    prototype_id: u64,
+    /// The parent class ID (None if no extends clause)
+    super_class_id: Option<u64>,
+    /// Static properties stored on the class constructor
+    static_properties: HashMap<String, f64>,
+    /// Private fields definitions (field_name -> initial_value)
+    private_fields: HashMap<String, f64>,
+    /// Getters defined on the prototype (property_name -> function_id)
+    getters: HashMap<String, u32>,
+    /// Setters defined on the prototype (property_name -> function_id)
+    setters: HashMap<String, u32>,
+}
+
 impl RuntimeHeap {
     fn new() -> Self {
         Self {
@@ -1754,6 +1778,8 @@ impl RuntimeHeap {
             async_functions: HashMap::new(),
             strings: HashMap::new(),
             bigints: HashMap::new(),
+            classes: HashMap::new(),
+            prototypes: HashMap::new(),
             next_id: 1,
         }
     }
@@ -1948,6 +1974,165 @@ impl RuntimeHeap {
         self.promises.get_mut(&id)
     }
 
+    /// Allocate a class and return its ID
+    /// Creates a prototype object for the class and sets up inheritance if super_class_id is provided
+    fn allocate_class(&mut self, constructor_id: Option<u32>, super_class_id: Option<u64>) -> u64 {
+        let class_id = self.next_id;
+        self.next_id += 1;
+        
+        // Create the prototype object for this class
+        let prototype_id = self.allocate_object(HashMap::new());
+        
+        // If there's a super class, set up the prototype chain
+        if let Some(super_id) = super_class_id {
+            if let Some(super_class) = self.classes.get(&super_id) {
+                // Set the prototype's __proto__ to the super class's prototype
+                self.prototypes.insert(prototype_id, super_class.prototype_id);
+            }
+        }
+        
+        self.classes.insert(class_id, ClassData {
+            constructor_id,
+            prototype_id,
+            super_class_id,
+            static_properties: HashMap::new(),
+            private_fields: HashMap::new(),
+            getters: HashMap::new(),
+            setters: HashMap::new(),
+        });
+        
+        class_id
+    }
+
+    /// Get a class by ID
+    fn get_class(&self, id: u64) -> Option<&ClassData> {
+        self.classes.get(&id)
+    }
+
+    /// Get a mutable reference to a class
+    fn get_class_mut(&mut self, id: u64) -> Option<&mut ClassData> {
+        self.classes.get_mut(&id)
+    }
+
+    /// Create an instance of a class
+    /// Returns the instance object ID
+    fn create_instance(&mut self, class_id: u64) -> Option<u64> {
+        let class = self.classes.get(&class_id)?;
+        let prototype_id = class.prototype_id;
+        
+        // Create a new object for the instance
+        let instance_id = self.allocate_object(HashMap::new());
+        
+        // Set the instance's prototype to the class's prototype
+        self.prototypes.insert(instance_id, prototype_id);
+        
+        Some(instance_id)
+    }
+
+    /// Get the prototype of an object
+    fn get_prototype(&self, object_id: u64) -> Option<u64> {
+        self.prototypes.get(&object_id).copied()
+    }
+
+    /// Set the prototype of an object
+    fn set_prototype(&mut self, object_id: u64, prototype_id: u64) {
+        self.prototypes.insert(object_id, prototype_id);
+    }
+
+    /// Check if an object is an instance of a class (instanceof operator)
+    /// Walks the prototype chain to check
+    fn is_instance_of(&self, object_id: u64, class_id: u64) -> bool {
+        let class = match self.classes.get(&class_id) {
+            Some(c) => c,
+            None => return false,
+        };
+        
+        let target_prototype = class.prototype_id;
+        let mut current_proto = self.prototypes.get(&object_id).copied();
+        
+        while let Some(proto_id) = current_proto {
+            if proto_id == target_prototype {
+                return true;
+            }
+            current_proto = self.prototypes.get(&proto_id).copied();
+        }
+        
+        false
+    }
+
+    /// Get a property from an object, walking the prototype chain if needed
+    fn get_property_with_prototype(&self, object_id: u64, key: &str) -> Option<f64> {
+        // First check the object itself
+        if let Some(obj) = self.objects.get(&object_id) {
+            if let Some(&value) = obj.get(key) {
+                return Some(value);
+            }
+        }
+        
+        // Walk the prototype chain
+        let mut current_proto = self.prototypes.get(&object_id).copied();
+        while let Some(proto_id) = current_proto {
+            if let Some(proto_obj) = self.objects.get(&proto_id) {
+                if let Some(&value) = proto_obj.get(key) {
+                    return Some(value);
+                }
+            }
+            current_proto = self.prototypes.get(&proto_id).copied();
+        }
+        
+        None
+    }
+
+    /// Define a method on a class prototype
+    fn define_method(&mut self, class_id: u64, name: String, function_id: u32, is_static: bool) {
+        if is_static {
+            // Static methods go on the class itself
+            if let Some(class) = self.classes.get_mut(&class_id) {
+                // Store function_id as f64 (it will be used as a closure reference)
+                class.static_properties.insert(name, function_id as f64);
+            }
+        } else {
+            // Instance methods go on the prototype
+            if let Some(class) = self.classes.get(&class_id) {
+                let prototype_id = class.prototype_id;
+                if let Some(proto) = self.objects.get_mut(&prototype_id) {
+                    proto.insert(name, function_id as f64);
+                }
+            }
+        }
+    }
+
+    /// Define a getter on a class
+    fn define_getter(&mut self, class_id: u64, name: String, function_id: u32, _is_static: bool) {
+        if let Some(class) = self.classes.get_mut(&class_id) {
+            class.getters.insert(name, function_id);
+        }
+    }
+
+    /// Define a setter on a class
+    fn define_setter(&mut self, class_id: u64, name: String, function_id: u32, _is_static: bool) {
+        if let Some(class) = self.classes.get_mut(&class_id) {
+            class.setters.insert(name, function_id);
+        }
+    }
+
+    /// Get a getter function ID for a property
+    fn get_getter(&self, class_id: u64, name: &str) -> Option<u32> {
+        self.classes.get(&class_id)?.getters.get(name).copied()
+    }
+
+    /// Get a setter function ID for a property
+    fn get_setter(&self, class_id: u64, name: &str) -> Option<u32> {
+        self.classes.get(&class_id)?.setters.get(name).copied()
+    }
+
+    /// Define a private field on a class
+    fn define_private_field(&mut self, class_id: u64, name: String, initial_value: f64) {
+        if let Some(class) = self.classes.get_mut(&class_id) {
+            class.private_fields.insert(name, initial_value);
+        }
+    }
+
     /// Calculate approximate memory usage of the runtime heap
     /// Returns (heap_used, heap_total, object_count)
     fn memory_usage(&self) -> (usize, usize, usize) {
@@ -1992,13 +2177,23 @@ impl RuntimeHeap {
             heap_used += bigint.to_string().len() + 32; // Base overhead + digits
         }
 
+        // Estimate memory for classes
+        for class in self.classes.values() {
+            heap_used += std::mem::size_of::<ClassData>();
+            heap_used += class.static_properties.len() * 40;
+            heap_used += class.private_fields.len() * 40;
+            heap_used += class.getters.len() * 40;
+            heap_used += class.setters.len() * 40;
+        }
+
         let object_count = self.strings.len()
             + self.arrays.len()
             + self.objects.len()
             + self.closures.len()
             + self.generators.len()
             + self.promises.len()
-            + self.bigints.len();
+            + self.bigints.len()
+            + self.classes.len();
 
         // Heap total is an estimate - we don't have a fixed heap size
         let heap_total = heap_used.max(1024 * 1024); // At least 1 MB
@@ -2165,6 +2360,283 @@ extern "C" fn builtin_object_get(object_id: f64, key_hash: f64) -> f64 {
         f64::NAN
     }
 }
+
+// ============================================================================
+// Class-related Built-in Functions (ES6 Classes)
+// Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8
+// ============================================================================
+
+/// Create a class and return its ID
+/// constructor_id: The function ID of the constructor (NaN if no explicit constructor)
+/// super_class_id: The ID of the parent class (NaN if no extends clause)
+extern "C" fn builtin_create_class(constructor_id: f64, super_class_id: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    let ctor_id = if constructor_id.is_nan() {
+        None
+    } else {
+        Some(constructor_id as u32)
+    };
+    
+    let super_id = if super_class_id.is_nan() || super_class_id == 0.0 {
+        None
+    } else {
+        Some(super_class_id as u64)
+    };
+    
+    let class_id = heap.allocate_class(ctor_id, super_id);
+    class_id as f64
+}
+
+/// Create an instance of a class
+/// Returns the instance object ID
+/// Requirements: 6.1 - WHEN a class is instantiated with new, THE DX_Runtime SHALL call the constructor
+extern "C" fn builtin_create_instance(class_id: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    match heap.create_instance(class_id as u64) {
+        Some(instance_id) => instance_id as f64,
+        None => {
+            drop(heap);
+            throw_type_error("Cannot create instance of non-class");
+            f64::NAN
+        }
+    }
+}
+
+/// Get the constructor function ID for a class
+/// Returns NaN if the class has no explicit constructor
+extern "C" fn builtin_get_class_constructor(class_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    
+    match heap.get_class(class_id as u64) {
+        Some(class) => match class.constructor_id {
+            Some(ctor_id) => ctor_id as f64,
+            None => f64::NAN,
+        },
+        None => f64::NAN,
+    }
+}
+
+/// Get the prototype object ID for a class
+extern "C" fn builtin_get_class_prototype(class_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    
+    match heap.get_class(class_id as u64) {
+        Some(class) => class.prototype_id as f64,
+        None => f64::NAN,
+    }
+}
+
+/// Get the super class ID for a class
+/// Returns NaN if the class has no parent
+extern "C" fn builtin_get_super_class(class_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    
+    match heap.get_class(class_id as u64) {
+        Some(class) => match class.super_class_id {
+            Some(super_id) => super_id as f64,
+            None => f64::NAN,
+        },
+        None => f64::NAN,
+    }
+}
+
+/// Check if an object is an instance of a class (instanceof operator)
+/// Requirements: 6.3 - prototype chain for inheritance
+extern "C" fn builtin_instanceof(object_id: f64, class_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    
+    if heap.is_instance_of(object_id as u64, class_id as u64) {
+        1.0
+    } else {
+        0.0
+    }
+}
+
+/// Define a method on a class prototype
+/// Requirements: 6.2 - methods are accessible on instances
+extern "C" fn builtin_define_method(class_id: f64, name_id: f64, function_id: f64, is_static: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    // Get the method name from the string heap
+    let name = if is_string_id(name_id) {
+        let string_id = decode_string_id(name_id);
+        match heap.get_string(string_id) {
+            Some(s) => s.clone(),
+            None => return f64::NAN,
+        }
+    } else {
+        // Use hash-based name as fallback
+        format!("method_{}", name_id as u64)
+    };
+    
+    heap.define_method(class_id as u64, name, function_id as u32, is_static != 0.0);
+    f64::NAN // Return undefined
+}
+
+/// Define a getter on a class
+/// Requirements: 6.7 - getters/setters are invoked on property access/assignment
+extern "C" fn builtin_define_getter(class_id: f64, name_id: f64, function_id: f64, is_static: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    let name = if is_string_id(name_id) {
+        let string_id = decode_string_id(name_id);
+        match heap.get_string(string_id) {
+            Some(s) => s.clone(),
+            None => return f64::NAN,
+        }
+    } else {
+        format!("getter_{}", name_id as u64)
+    };
+    
+    heap.define_getter(class_id as u64, name, function_id as u32, is_static != 0.0);
+    f64::NAN
+}
+
+/// Define a setter on a class
+/// Requirements: 6.7 - getters/setters are invoked on property access/assignment
+extern "C" fn builtin_define_setter(class_id: f64, name_id: f64, function_id: f64, is_static: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    let name = if is_string_id(name_id) {
+        let string_id = decode_string_id(name_id);
+        match heap.get_string(string_id) {
+            Some(s) => s.clone(),
+            None => return f64::NAN,
+        }
+    } else {
+        format!("setter_{}", name_id as u64)
+    };
+    
+    heap.define_setter(class_id as u64, name, function_id as u32, is_static != 0.0);
+    f64::NAN
+}
+
+/// Get a static property from a class
+/// Requirements: 6.6 - static methods are attached to class constructor
+extern "C" fn builtin_get_static_property(class_id: f64, name_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    
+    let name = if is_string_id(name_id) {
+        let string_id = decode_string_id(name_id);
+        match heap.get_string(string_id) {
+            Some(s) => s.clone(),
+            None => return f64::NAN,
+        }
+    } else {
+        format!("prop_{}", name_id as u64)
+    };
+    
+    match heap.get_class(class_id as u64) {
+        Some(class) => class.static_properties.get(&name).copied().unwrap_or(f64::NAN),
+        None => f64::NAN,
+    }
+}
+
+/// Set a static property on a class
+/// Requirements: 6.6 - static methods are attached to class constructor
+extern "C" fn builtin_set_static_property(class_id: f64, name_id: f64, value: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    let name = if is_string_id(name_id) {
+        let string_id = decode_string_id(name_id);
+        match heap.get_string(string_id) {
+            Some(s) => s.clone(),
+            None => return f64::NAN,
+        }
+    } else {
+        format!("prop_{}", name_id as u64)
+    };
+    
+    if let Some(class) = heap.get_class_mut(class_id as u64) {
+        class.static_properties.insert(name, value);
+    }
+    value
+}
+
+/// Get a property from an object, walking the prototype chain
+/// This is used for method lookup on instances
+extern "C" fn builtin_get_property_with_proto(object_id: f64, name_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    
+    let name = if is_string_id(name_id) {
+        let string_id = decode_string_id(name_id);
+        match heap.get_string(string_id) {
+            Some(s) => s.clone(),
+            None => return f64::NAN,
+        }
+    } else {
+        format!("prop_{}", name_id as u64)
+    };
+    
+    heap.get_property_with_prototype(object_id as u64, &name).unwrap_or(f64::NAN)
+}
+
+/// Set the prototype of an object
+extern "C" fn builtin_set_object_prototype(object_id: f64, prototype_id: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    heap.set_prototype(object_id as u64, prototype_id as u64);
+    f64::NAN
+}
+
+/// Get the prototype of an object
+extern "C" fn builtin_get_object_prototype(object_id: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    match heap.get_prototype(object_id as u64) {
+        Some(proto_id) => proto_id as f64,
+        None => f64::NAN,
+    }
+}
+
+/// Define a private field on a class
+/// Requirements: 6.8 - private fields are stored separately
+extern "C" fn builtin_define_private_field(class_id: f64, name_id: f64, initial_value: f64) -> f64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    let name = if is_string_id(name_id) {
+        let string_id = decode_string_id(name_id);
+        match heap.get_string(string_id) {
+            Some(s) => s.clone(),
+            None => return f64::NAN,
+        }
+    } else {
+        format!("#field_{}", name_id as u64)
+    };
+    
+    heap.define_private_field(class_id as u64, name, initial_value);
+    f64::NAN
+}
+
+/// Get a method from the super class's prototype
+/// Requirements: 6.5 - super.method() looks up method on parent prototype
+extern "C" fn builtin_get_super_method(class_id: f64, method_name_hash: f64) -> f64 {
+    let heap = get_runtime_heap_lock().lock().unwrap();
+    
+    // Get the super class
+    let super_class_id = match heap.get_class(class_id as u64) {
+        Some(class) => match class.super_class_id {
+            Some(id) => id,
+            None => return f64::NAN, // No super class
+        },
+        None => return f64::NAN,
+    };
+    
+    // Get the super class's prototype
+    let super_prototype_id = match heap.get_class(super_class_id) {
+        Some(class) => class.prototype_id,
+        None => return f64::NAN,
+    };
+    
+    // Look up the method on the super prototype
+    // The method_name_hash is used to look up the method
+    // For now, we return the prototype ID and let the caller handle the lookup
+    super_prototype_id as f64
+}
+
+// ============================================================================
+// End Class-related Built-in Functions
+// ============================================================================
 
 extern "C" fn builtin_set_captured(closure_id: f64, index: f64, value: f64) -> f64 {
     let mut heap = get_runtime_heap_lock().lock().unwrap();
@@ -3845,6 +4317,24 @@ impl CodeGenerator {
         builder.symbol("__dx_get_stack_depth", builtin_get_stack_depth as *const u8);
         builder.symbol("__dx_clear_call_stack", builtin_clear_call_stack as *const u8);
         
+        // Class-related built-ins (ES6 Classes)
+        builder.symbol("__dx_create_class", builtin_create_class as *const u8);
+        builder.symbol("__dx_create_instance", builtin_create_instance as *const u8);
+        builder.symbol("__dx_get_class_constructor", builtin_get_class_constructor as *const u8);
+        builder.symbol("__dx_get_class_prototype", builtin_get_class_prototype as *const u8);
+        builder.symbol("__dx_get_super_class", builtin_get_super_class as *const u8);
+        builder.symbol("__dx_instanceof", builtin_instanceof as *const u8);
+        builder.symbol("__dx_define_method", builtin_define_method as *const u8);
+        builder.symbol("__dx_define_getter", builtin_define_getter as *const u8);
+        builder.symbol("__dx_define_setter", builtin_define_setter as *const u8);
+        builder.symbol("__dx_get_static_property", builtin_get_static_property as *const u8);
+        builder.symbol("__dx_set_static_property", builtin_set_static_property as *const u8);
+        builder.symbol("__dx_get_property_with_proto", builtin_get_property_with_proto as *const u8);
+        builder.symbol("__dx_set_object_prototype", builtin_set_object_prototype as *const u8);
+        builder.symbol("__dx_get_object_prototype", builtin_get_object_prototype as *const u8);
+        builder.symbol("__dx_define_private_field", builtin_define_private_field as *const u8);
+        builder.symbol("__dx_get_super_method", builtin_get_super_method as *const u8);
+        
         // Dynamic import built-in
         builder.symbol("__dx_dynamic_import", crate::compiler::dynamic_import::builtin_dynamic_import as *const u8);
 
@@ -4022,6 +4512,23 @@ impl CodeGenerator {
             ("__dx_string_concat", u32::MAX - 125, 2),
             ("__dx_is_string_operand", u32::MAX - 126, 1),
             ("__dx_check_bigint_number_mix", u32::MAX - 127, 2),
+            // Class-related built-ins (ES6 Classes)
+            ("__dx_create_class", u32::MAX - 140, 2),           // constructor_id, super_class_id
+            ("__dx_create_instance", u32::MAX - 141, 1),        // class_id
+            ("__dx_get_class_constructor", u32::MAX - 142, 1),  // class_id
+            ("__dx_get_class_prototype", u32::MAX - 143, 1),    // class_id
+            ("__dx_get_super_class", u32::MAX - 144, 1),        // class_id
+            ("__dx_instanceof", u32::MAX - 145, 2),             // object_id, class_id
+            ("__dx_define_method", u32::MAX - 146, 4),          // class_id, name_id, function_id, is_static
+            ("__dx_define_getter", u32::MAX - 147, 4),          // class_id, name_id, function_id, is_static
+            ("__dx_define_setter", u32::MAX - 148, 4),          // class_id, name_id, function_id, is_static
+            ("__dx_get_static_property", u32::MAX - 149, 2),    // class_id, name_id
+            ("__dx_set_static_property", u32::MAX - 150, 3),    // class_id, name_id, value
+            ("__dx_get_property_with_proto", u32::MAX - 151, 2), // object_id, name_id
+            ("__dx_set_object_prototype", u32::MAX - 152, 2),   // object_id, prototype_id
+            ("__dx_get_object_prototype", u32::MAX - 153, 1),   // object_id
+            ("__dx_define_private_field", u32::MAX - 154, 3),   // class_id, name_id, initial_value
+            ("__dx_get_super_method", u32::MAX - 155, 2),       // class_id, method_name_hash
         ];
 
         for (name, magic_id, arg_count) in builtins {
@@ -5542,12 +6049,25 @@ impl CodeGenerator {
                 object,
                 constructor,
             } => {
-                // instanceof operator - call runtime
-                let _obj_val = locals[object];
-                let _ctor_val = locals[constructor];
-                // For now, return false (0.0)
-                let result = builder.ins().f64const(0.0);
-                locals.insert(*dest, result);
+                // instanceof operator - check prototype chain
+                // Requirements: 6.3 - prototype chain for inheritance
+                let obj_val = locals[object];
+                let ctor_val = locals[constructor];
+                
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 145)) {
+                    let call = builder.ins().call(func_ref, &[obj_val, ctor_val]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        let zero = builder.ins().f64const(0.0);
+                        locals.insert(*dest, zero);
+                    }
+                } else {
+                    // Fallback: return false
+                    let result = builder.ins().f64const(0.0);
+                    locals.insert(*dest, result);
+                }
             }
 
             TypedInstruction::In {
@@ -5587,18 +6107,25 @@ impl CodeGenerator {
             // Class-related instructions
             TypedInstruction::CreateClass {
                 dest,
-                class_id,
+                class_id: _class_id,
                 constructor_id,
                 super_class,
             } => {
-                // Create a class constructor function
-                // For now, create a closure that represents the class
-                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 20)) {
-                    let class_id_val = builder.ins().f64const(class_id.0 as f64);
+                // Create a class using the new class builtin
+                // Requirements: 6.1, 6.2, 6.3 - class instantiation and prototype chain
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 140)) {
+                    // Get constructor ID (NaN if no explicit constructor)
                     let ctor_id_val = builder
                         .ins()
                         .f64const(constructor_id.map(|id| id.0 as f64).unwrap_or(f64::NAN));
-                    let call = builder.ins().call(func_ref, &[class_id_val, ctor_id_val]);
+                    
+                    // Get super class ID (NaN if no extends clause)
+                    let super_class_val = match super_class {
+                        Some(super_local) => locals[super_local],
+                        None => builder.ins().f64const(f64::NAN),
+                    };
+                    
+                    let call = builder.ins().call(func_ref, &[ctor_id_val, super_class_val]);
                     let results = builder.inst_results(call);
                     if !results.is_empty() {
                         locals.insert(*dest, results[0]);
@@ -5610,23 +6137,36 @@ impl CodeGenerator {
                     let nan = builder.ins().f64const(f64::NAN);
                     locals.insert(*dest, nan);
                 }
-                // Note: Class inheritance (extends) is not yet fully implemented.
-                // The super_class value is available but prototype chain setup
-                // requires additional runtime support for proper inheritance semantics.
-                let _ = super_class;
             }
 
             TypedInstruction::GetPrototype { dest, constructor } => {
-                // Get the prototype of a constructor
-                // For now, just return the constructor itself as a placeholder
+                // Get the prototype of a class/constructor
+                // Requirements: 6.3 - prototype chain for inheritance
                 let ctor_val = locals[constructor];
-                locals.insert(*dest, ctor_val);
+                
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 143)) {
+                    let call = builder.ins().call(func_ref, &[ctor_val]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        locals.insert(*dest, ctor_val);
+                    }
+                } else {
+                    // Fallback: return the constructor itself
+                    locals.insert(*dest, ctor_val);
+                }
             }
 
             TypedInstruction::SetPrototype { object, prototype } => {
                 // Set the prototype of an object
-                // This is a no-op for now
-                let _ = (object, prototype);
+                // Requirements: 6.3 - prototype chain setup
+                let obj_val = locals[object];
+                let proto_val = locals[prototype];
+                
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 152)) {
+                    let _call = builder.ins().call(func_ref, &[obj_val, proto_val]);
+                }
             }
 
             TypedInstruction::CallSuper {
@@ -5636,47 +6176,62 @@ impl CodeGenerator {
                 this_arg,
             } => {
                 // Call super constructor
-                // The this_arg is the instance being constructed, which should be
-                // initialized by the super constructor call
+                // Requirements: 6.4 - super() calls parent constructor with correct this
                 let super_val = locals[super_constructor];
                 let this_val = locals[this_arg];
 
-                if let Some(&call_func_ref) = func_refs.get(&(u32::MAX - 90)) {
-                    let nan = builder.ins().f64const(f64::NAN);
-                    let arg_count = builder.ins().f64const(args.len() as f64);
+                // First, get the parent class's constructor function
+                if let Some(&get_ctor_ref) = func_refs.get(&(u32::MAX - 142)) {
+                    let get_ctor_call = builder.ins().call(get_ctor_ref, &[super_val]);
+                    let ctor_results = builder.inst_results(get_ctor_call);
+                    
+                    let parent_ctor = if !ctor_results.is_empty() {
+                        ctor_results[0]
+                    } else {
+                        super_val
+                    };
+                    
+                    // Call the parent constructor with this binding
+                    if let Some(&call_func_ref) = func_refs.get(&(u32::MAX - 90)) {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        let arg_count = builder.ins().f64const(args.len() as f64);
 
-                    let arg0 = args.first().map(|a| locals[a]).unwrap_or(nan);
-                    let arg1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
-                    let arg2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
-                    let arg3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
-                    let arg4 = args.get(4).map(|a| locals[a]).unwrap_or(nan);
-                    let arg5 = args.get(5).map(|a| locals[a]).unwrap_or(nan);
-                    let arg6 = args.get(6).map(|a| locals[a]).unwrap_or(nan);
-                    let arg7 = args.get(7).map(|a| locals[a]).unwrap_or(nan);
+                        let arg0 = args.first().map(|a| locals[a]).unwrap_or(nan);
+                        let arg1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
+                        let arg2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
+                        let arg3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
+                        let arg4 = args.get(4).map(|a| locals[a]).unwrap_or(nan);
+                        let arg5 = args.get(5).map(|a| locals[a]).unwrap_or(nan);
+                        let arg6 = args.get(6).map(|a| locals[a]).unwrap_or(nan);
+                        let arg7 = args.get(7).map(|a| locals[a]).unwrap_or(nan);
 
-                    let call = builder.ins().call(
-                        call_func_ref,
-                        &[
-                            super_val, arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7,
-                        ],
-                    );
-                    let results = builder.inst_results(call);
-
-                    if let Some(dest) = dest {
-                        if !results.is_empty() {
-                            locals.insert(*dest, results[0]);
-                        } else {
-                            locals.insert(*dest, nan);
+                        // Set this binding before calling
+                        if let Some(&set_this_ref) = func_refs.get(&(u32::MAX - 32)) {
+                            let _set_call = builder.ins().call(set_this_ref, &[this_val]);
                         }
+
+                        let call = builder.ins().call(
+                            call_func_ref,
+                            &[
+                                parent_ctor, arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7,
+                            ],
+                        );
+                        let results = builder.inst_results(call);
+
+                        if let Some(dest) = dest {
+                            if !results.is_empty() {
+                                locals.insert(*dest, results[0]);
+                            } else {
+                                locals.insert(*dest, this_val);
+                            }
+                        }
+                    } else if let Some(dest) = dest {
+                        locals.insert(*dest, this_val);
                     }
                 } else if let Some(dest) = dest {
                     let nan = builder.ins().f64const(f64::NAN);
                     locals.insert(*dest, nan);
                 }
-                // Note: The this_arg binding is used to track the instance being constructed.
-                // Full super() semantics with proper 'this' binding requires additional
-                // runtime support for the [[Construct]] internal method.
-                let _ = this_val;
             }
 
             TypedInstruction::DefineMethod {
@@ -5685,9 +6240,19 @@ impl CodeGenerator {
                 function_id,
                 is_static,
             } => {
-                // Define a method on a prototype
-                // For now, this is a no-op - methods are compiled separately
-                let _ = (prototype, name, function_id, is_static);
+                // Define a method on a class prototype
+                // Requirements: 6.2, 6.6 - methods accessible on instances, static methods on class
+                let proto_val = locals[prototype];
+                
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 146)) {
+                    // Allocate the method name as a string
+                    let name_hash = hash_string(name) as f64;
+                    let name_val = builder.ins().f64const(name_hash);
+                    let func_id_val = builder.ins().f64const(function_id.0 as f64);
+                    let is_static_val = builder.ins().f64const(if *is_static { 1.0 } else { 0.0 });
+                    
+                    let _call = builder.ins().call(func_ref, &[proto_val, name_val, func_id_val, is_static_val]);
+                }
             }
 
             TypedInstruction::DefineGetter {
@@ -5696,8 +6261,18 @@ impl CodeGenerator {
                 function_id,
                 is_static,
             } => {
-                // Define a getter on a prototype
-                let _ = (prototype, name, function_id, is_static);
+                // Define a getter on a class
+                // Requirements: 6.7 - getters invoked on property access
+                let proto_val = locals[prototype];
+                
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 147)) {
+                    let name_hash = hash_string(name) as f64;
+                    let name_val = builder.ins().f64const(name_hash);
+                    let func_id_val = builder.ins().f64const(function_id.0 as f64);
+                    let is_static_val = builder.ins().f64const(if *is_static { 1.0 } else { 0.0 });
+                    
+                    let _call = builder.ins().call(func_ref, &[proto_val, name_val, func_id_val, is_static_val]);
+                }
             }
 
             TypedInstruction::DefineSetter {
@@ -5706,8 +6281,18 @@ impl CodeGenerator {
                 function_id,
                 is_static,
             } => {
-                // Define a setter on a prototype
-                let _ = (prototype, name, function_id, is_static);
+                // Define a setter on a class
+                // Requirements: 6.7 - setters invoked on property assignment
+                let proto_val = locals[prototype];
+                
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 148)) {
+                    let name_hash = hash_string(name) as f64;
+                    let name_val = builder.ins().f64const(name_hash);
+                    let func_id_val = builder.ins().f64const(function_id.0 as f64);
+                    let is_static_val = builder.ins().f64const(if *is_static { 1.0 } else { 0.0 });
+                    
+                    let _call = builder.ins().call(func_ref, &[proto_val, name_val, func_id_val, is_static_val]);
+                }
             }
 
             TypedInstruction::DynamicImport { dest, specifier } => {

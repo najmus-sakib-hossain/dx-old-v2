@@ -23,6 +23,37 @@ use crate::output::OutputFormat;
 
 /// Generator subcommands
 #[derive(Subcommand, Debug)]
+#[command(after_help = r#"EXAMPLES:
+    # Generate from template
+    dx gen run component --param name=Button
+
+    # Generate with output path
+    dx gen run component --param name=Button --output src/components/button.rs
+
+    # Preview without writing (dry run)
+    dx gen run component --param name=Button --dry-run
+
+    # List available templates
+    dx gen list
+
+    # Filter by category
+    dx gen list --category rust
+
+    # Initialize template directory
+    dx gen init --examples
+
+    # Compile a template
+    dx gen compile template.hbs
+
+    # Scaffold a project
+    dx gen scaffold rust-crate --param name=my_lib
+
+    # Show generation statistics
+    dx gen stats
+
+    # Output as JSON
+    dx gen list --format json
+"#)]
 pub enum GenCommands {
     /// Generate from a template
     Run {
@@ -421,9 +452,11 @@ async fn run_generate(
     // Write output (unless dry run)
     if !dry_run {
         if let Some(parent) = output_path.parent() {
-            std::fs::create_dir_all(parent)?;
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
         }
-        std::fs::write(&output_path, &output_content)?;
+        std::fs::write(&output_path, &output_content)
+            .with_context(|| format!("Failed to write output file: {}", output_path.display()))?;
     }
 
     // Output result
@@ -727,7 +760,8 @@ async fn compile_template(
     // Compile template
     let (template, stats) = compiler
         .compile_with_stats(
-            &std::fs::read(source)?,
+            &std::fs::read(source)
+                .with_context(|| format!("Failed to read source file: {}", source.display()))?,
             CompileOptions::with_name(
                 source.file_stem().and_then(|s| s.to_str()).unwrap_or("template"),
             ),
@@ -746,7 +780,9 @@ async fn compile_template(
     // Write output (unless check mode)
     if !check {
         let bytes = template.to_bytes();
-        std::fs::write(&output_path, &bytes)?;
+        std::fs::write(&output_path, &bytes).with_context(|| {
+            format!("Failed to write compiled template: {}", output_path.display())
+        })?;
     }
 
     match format {
@@ -851,9 +887,11 @@ async fn run_scaffold(
         for output in &outputs {
             let full_path = target.join(&output.path);
             if let Some(parent) = full_path.parent() {
-                std::fs::create_dir_all(parent)?;
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
             }
-            std::fs::write(&full_path, &output.content)?;
+            std::fs::write(&full_path, &output.content)
+                .with_context(|| format!("Failed to write file: {}", full_path.display()))?;
         }
     }
 

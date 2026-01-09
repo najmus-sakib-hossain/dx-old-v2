@@ -635,39 +635,63 @@ impl SourceCompiler {
         // while still providing correct semantics for simple comprehensions
         self.emitter().emit_arg(DpbOpcode::BuildList, 0);
 
-        if let Some(gen) = generators.first() {
-            self.compile_expression(&gen.iter)?;
-            self.emitter().emit(DpbOpcode::GetIter);
+        // Compile nested generators recursively
+        self.compile_comprehension_generators(elt, generators, 0, DpbOpcode::ListAppend)?;
 
-            let loop_label = self.emitter().new_label();
-            let end_label = self.emitter().new_label();
+        Ok(())
+    }
 
-            self.emitter().define_label(loop_label);
-            self.emitter().emit_jump(DpbOpcode::ForIter, end_label);
-
-            // Store loop variable
-            self.compile_store_target(&gen.target)?;
-
-            // Compile conditions
-            let mut skip_label = None;
-            for cond in &gen.ifs {
-                self.compile_expression(cond)?;
-                let skip = self.emitter().new_label();
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, skip);
-                skip_label = Some(skip);
-            }
-
-            // Compile element and append
+    /// Compile comprehension generators recursively
+    /// This handles multiple 'for' clauses by nesting loops
+    fn compile_comprehension_generators(
+        &mut self,
+        elt: &Expression,
+        generators: &[Comprehension],
+        depth: usize,
+        append_opcode: DpbOpcode,
+    ) -> CompileResult<()> {
+        if depth >= generators.len() {
+            // Base case: compile the element and append
             self.compile_expression(elt)?;
-            self.emitter().emit_arg(DpbOpcode::ListAppend, 2);
-
-            if let Some(skip) = skip_label {
-                self.emitter().define_label(skip);
-            }
-
-            self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
-            self.emitter().define_label(end_label);
+            // Stack depth for append: list is at depth + 2 (element on top, then iterators)
+            self.emitter().emit_arg(append_opcode, (depth + 2) as u16);
+            return Ok(());
         }
+
+        let gen = &generators[depth];
+        
+        // Compile the iterator expression
+        self.compile_expression(&gen.iter)?;
+        self.emitter().emit(DpbOpcode::GetIter);
+
+        let loop_label = self.emitter().new_label();
+        let end_label = self.emitter().new_label();
+
+        self.emitter().define_label(loop_label);
+        self.emitter().emit_jump(DpbOpcode::ForIter, end_label);
+
+        // Store loop variable
+        self.compile_store_target(&gen.target)?;
+
+        // Compile conditions (if clauses)
+        let mut skip_labels = Vec::new();
+        for cond in &gen.ifs {
+            self.compile_expression(cond)?;
+            let skip = self.emitter().new_label();
+            self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, skip);
+            skip_labels.push(skip);
+        }
+
+        // Recurse to handle nested generators or compile the element
+        self.compile_comprehension_generators(elt, generators, depth + 1, append_opcode)?;
+
+        // Define skip labels for conditions
+        for skip in skip_labels {
+            self.emitter().define_label(skip);
+        }
+
+        self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
+        self.emitter().define_label(end_label);
 
         Ok(())
     }
@@ -681,39 +705,8 @@ impl SourceCompiler {
         // Similar to list comprehension but builds a set
         self.emitter().emit_arg(DpbOpcode::BuildSet, 0);
 
-        if let Some(gen) = generators.first() {
-            self.compile_expression(&gen.iter)?;
-            self.emitter().emit(DpbOpcode::GetIter);
-
-            let loop_label = self.emitter().new_label();
-            let end_label = self.emitter().new_label();
-
-            self.emitter().define_label(loop_label);
-            self.emitter().emit_jump(DpbOpcode::ForIter, end_label);
-
-            // Store loop variable
-            self.compile_store_target(&gen.target)?;
-
-            // Compile conditions
-            let mut skip_label = None;
-            for cond in &gen.ifs {
-                self.compile_expression(cond)?;
-                let skip = self.emitter().new_label();
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, skip);
-                skip_label = Some(skip);
-            }
-
-            // Compile element and add to set
-            self.compile_expression(elt)?;
-            self.emitter().emit_arg(DpbOpcode::SetAdd, 2);
-
-            if let Some(skip) = skip_label {
-                self.emitter().define_label(skip);
-            }
-
-            self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
-            self.emitter().define_label(end_label);
-        }
+        // Compile nested generators recursively
+        self.compile_comprehension_generators(elt, generators, 0, DpbOpcode::SetAdd)?;
 
         Ok(())
     }
@@ -728,40 +721,64 @@ impl SourceCompiler {
         // Similar to list comprehension but builds a dict
         self.emitter().emit_arg(DpbOpcode::BuildDict, 0);
 
-        if let Some(gen) = generators.first() {
-            self.compile_expression(&gen.iter)?;
-            self.emitter().emit(DpbOpcode::GetIter);
+        // Compile nested generators recursively for dict comprehension
+        self.compile_dict_comprehension_generators(key, value, generators, 0)?;
 
-            let loop_label = self.emitter().new_label();
-            let end_label = self.emitter().new_label();
+        Ok(())
+    }
 
-            self.emitter().define_label(loop_label);
-            self.emitter().emit_jump(DpbOpcode::ForIter, end_label);
-
-            // Store loop variable
-            self.compile_store_target(&gen.target)?;
-
-            // Compile conditions
-            let mut skip_label = None;
-            for cond in &gen.ifs {
-                self.compile_expression(cond)?;
-                let skip = self.emitter().new_label();
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, skip);
-                skip_label = Some(skip);
-            }
-
-            // Compile key and value, then add to dict
+    /// Compile dict comprehension generators recursively
+    /// This handles multiple 'for' clauses by nesting loops
+    fn compile_dict_comprehension_generators(
+        &mut self,
+        key: &Expression,
+        value: &Expression,
+        generators: &[Comprehension],
+        depth: usize,
+    ) -> CompileResult<()> {
+        if depth >= generators.len() {
+            // Base case: compile key and value, then add to dict
             self.compile_expression(key)?;
             self.compile_expression(value)?;
-            self.emitter().emit_arg(DpbOpcode::MapAdd, 2);
-
-            if let Some(skip) = skip_label {
-                self.emitter().define_label(skip);
-            }
-
-            self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
-            self.emitter().define_label(end_label);
+            // Stack depth for map_add: dict is at depth + 3 (value on top, key below, then iterators)
+            self.emitter().emit_arg(DpbOpcode::MapAdd, (depth + 3) as u16);
+            return Ok(());
         }
+
+        let gen = &generators[depth];
+        
+        // Compile the iterator expression
+        self.compile_expression(&gen.iter)?;
+        self.emitter().emit(DpbOpcode::GetIter);
+
+        let loop_label = self.emitter().new_label();
+        let end_label = self.emitter().new_label();
+
+        self.emitter().define_label(loop_label);
+        self.emitter().emit_jump(DpbOpcode::ForIter, end_label);
+
+        // Store loop variable
+        self.compile_store_target(&gen.target)?;
+
+        // Compile conditions (if clauses)
+        let mut skip_labels = Vec::new();
+        for cond in &gen.ifs {
+            self.compile_expression(cond)?;
+            let skip = self.emitter().new_label();
+            self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, skip);
+            skip_labels.push(skip);
+        }
+
+        // Recurse to handle nested generators or compile the key/value
+        self.compile_dict_comprehension_generators(key, value, generators, depth + 1)?;
+
+        // Define skip labels for conditions
+        for skip in skip_labels {
+            self.emitter().define_label(skip);
+        }
+
+        self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
+        self.emitter().define_label(end_label);
 
         Ok(())
     }

@@ -32,7 +32,7 @@ impl HtipStream {
 
         let header: &HtipHeader = bytemuck::from_bytes(&binary[..HtipHeader::SIZE]);
 
-        // Verify header
+        // Verify header (magic bytes and version)
         header.verify()?;
 
         // Extract signature
@@ -40,6 +40,15 @@ impl HtipStream {
 
         // Extract payload
         let payload_bytes = &binary[HtipHeader::SIZE..];
+
+        // Verify CRC32 checksum
+        let computed_checksum = crc32fast::hash(payload_bytes);
+        if computed_checksum != header.checksum {
+            return Err(DxBinaryError::ChecksumMismatch {
+                expected: header.checksum,
+                actual: computed_checksum,
+            });
+        }
 
         // Verify signature
         if !verify_payload(payload_bytes, &signature, verifying_key) {
@@ -207,6 +216,25 @@ mod tests {
         let result = HtipStream::new(&binary, &verifying_key);
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), DxBinaryError::SignatureVerificationFailed));
+    }
+
+    #[test]
+    fn test_deserializer_invalid_checksum() {
+        let mut writer = HtipWriter::new();
+        writer.write_template(0, "<div></div>", vec![]);
+
+        let signing_key = SigningKey::from_bytes(&[0u8; 32]);
+        let mut binary = writer.finish_and_sign(&signing_key).unwrap();
+
+        // Corrupt a byte in the payload (after header)
+        if binary.len() > HtipHeader::SIZE + 1 {
+            binary[HtipHeader::SIZE + 1] ^= 0xFF;
+        }
+
+        let verifying_key = signing_key.verifying_key();
+        let result = HtipStream::new(&binary, &verifying_key);
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), DxBinaryError::ChecksumMismatch { .. }));
     }
 
     #[test]

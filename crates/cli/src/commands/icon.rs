@@ -22,6 +22,31 @@ pub enum Framework {
 
 /// Icon subcommands
 #[derive(Subcommand, Debug)]
+#[command(after_help = r#"EXAMPLES:
+    # Search for icons
+    dx icon search "arrow"
+
+    # Search within specific icon set
+    dx icon search "home" --prefix mdi
+
+    # List all icon sets
+    dx icon list
+
+    # Get specific icon
+    dx icon get mdi home
+
+    # Generate React component
+    dx icon component mdi home --framework react
+
+    # Generate TypeScript component
+    dx icon component mdi home --framework react --typescript
+
+    # Show icon statistics
+    dx icon stats
+
+    # Output as JSON
+    dx icon search "user" --format json
+"#)]
 pub enum IconCommands {
     /// Search for icons across all icon sets
     Search {
@@ -433,7 +458,7 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
                     println!("{} Icon not found: {}/{}", style("✗").red(), prefix, id);
                 }
             }
-            std::process::exit(2);
+            return Err(anyhow::anyhow!("Icon not found: {}/{}", prefix, id));
         }
     }
 

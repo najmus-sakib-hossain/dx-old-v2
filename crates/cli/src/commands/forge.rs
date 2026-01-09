@@ -2,13 +2,35 @@
 //!
 //! Commands for managing the Forge daemon lifecycle.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Subcommand;
 
 use crate::daemon_client::DaemonClient;
 
 /// Forge daemon control commands
 #[derive(Subcommand, Debug)]
+#[command(after_help = r#"EXAMPLES:
+    # Start the daemon in background
+    dx forge start
+
+    # Start with custom port
+    dx forge start --port 9880
+
+    # Check daemon status
+    dx forge status
+
+    # Stop the daemon gracefully
+    dx forge stop
+
+    # Force stop the daemon
+    dx forge stop --force
+
+    # View last 100 log lines
+    dx forge logs --lines 100
+
+    # Follow logs in real-time
+    dx forge logs --follow
+"#)]
 pub enum ForgeCommands {
     /// Start the Forge daemon
     Start {
@@ -310,7 +332,8 @@ async fn show_logs(follow: bool, lines: usize) -> Result<()> {
                 .status()?;
         }
     } else {
-        let content = std::fs::read_to_string(&log_path)?;
+        let content = std::fs::read_to_string(&log_path)
+            .with_context(|| format!("Failed to read log file: {}", log_path.display()))?;
         let log_lines: Vec<&str> = content.lines().collect();
         let start = log_lines.len().saturating_sub(lines);
 

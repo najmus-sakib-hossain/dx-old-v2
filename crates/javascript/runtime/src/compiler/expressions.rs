@@ -32,6 +32,10 @@ pub struct ExpressionLowerer {
 pub struct ExprContext<'a> {
     pub builder: &'a mut FunctionBuilder,
     pub variables: &'a mut HashMap<String, LocalId>,
+    /// Super class local (if in a class constructor/method that extends another class)
+    pub super_class: Option<LocalId>,
+    /// Current 'this' local (if in a class constructor/method)
+    pub this_local: Option<LocalId>,
 }
 
 impl ExpressionLowerer {
@@ -46,6 +50,8 @@ impl ExpressionLowerer {
         let mut ctx = ExprContext {
             builder: &mut self.builder,
             variables: &mut self.variables,
+            super_class: None,
+            this_local: None,
         };
         lower_expr(&mut ctx, expr)
     }
@@ -136,11 +142,20 @@ pub fn lower_expr(ctx: &mut ExprContext, expr: &Expression) -> DxResult<LocalId>
                 "Check DX-JS documentation for supported meta properties",
             ))
         }
-        Expression::Super(_) => Err(unsupported_feature(
-            "super keyword",
-            "The 'super' keyword for calling parent class methods is not yet fully supported",
-            "Use explicit parent class method calls or restructure your code",
-        )),
+        Expression::Super(_) => {
+            // super keyword used as a value (not in a call context)
+            // This is typically used in super.property access
+            // Return the super class reference if available
+            if let Some(super_class) = ctx.super_class {
+                Ok(super_class)
+            } else {
+                Err(unsupported_feature(
+                    "super keyword outside class",
+                    "The 'super' keyword can only be used inside a class that extends another class",
+                    "Ensure super is used within a class that uses 'extends'",
+                ))
+            }
+        },
         Expression::ChainExpression(_) => Err(unsupported_feature(
             "optional chaining",
             "Optional chaining (e.g., obj?.prop, obj?.method()) is not yet supported in DX-JS",
@@ -1082,6 +1097,69 @@ fn lower_update_expression(ctx: &mut ExprContext, update: &UpdateExpression) -> 
 }
 
 fn lower_call_expression(ctx: &mut ExprContext, call: &CallExpression) -> DxResult<LocalId> {
+    // Check for super() constructor call
+    // Requirements: 6.4 - super() calls parent constructor with correct this
+    if matches!(&call.callee, Expression::Super(_)) {
+        // This is a super() call - call the parent constructor
+        if let (Some(super_class), Some(this_local)) = (ctx.super_class, ctx.this_local) {
+            // Lower arguments
+            let args: Vec<LocalId> = call
+                .arguments
+                .iter()
+                .filter_map(|arg| lower_argument(ctx, arg).ok())
+                .collect();
+
+            let dest = ctx.builder.add_local("_super_result".to_string(), Type::Any);
+            ctx.builder.emit(TypedInstruction::CallSuper {
+                dest: Some(dest),
+                super_constructor: super_class,
+                args,
+                this_arg: this_local,
+            });
+            return Ok(dest);
+        } else {
+            return Err(unsupported_feature(
+                "super() outside class constructor",
+                "The 'super()' call can only be used inside a class constructor that extends another class",
+                "Ensure super() is called within a constructor of a class that uses 'extends'",
+            ));
+        }
+    }
+
+    // Check for super.method() calls
+    // Requirements: 6.5 - super.method() calls parent class method with current this
+    if let Expression::StaticMemberExpression(member) = &call.callee {
+        if matches!(&member.object, Expression::Super(_)) {
+            // This is a super.method() call
+            if let (Some(super_class), Some(this_local)) = (ctx.super_class, ctx.this_local) {
+                let method_name = member.property.name.to_string();
+                
+                // Lower arguments
+                let args: Vec<LocalId> = call
+                    .arguments
+                    .iter()
+                    .filter_map(|arg| lower_argument(ctx, arg).ok())
+                    .collect();
+
+                let dest = ctx.builder.add_local("_super_method_result".to_string(), Type::Any);
+                ctx.builder.emit(TypedInstruction::SuperMethodCall {
+                    dest: Some(dest),
+                    super_class,
+                    method_name,
+                    args,
+                    this_arg: this_local,
+                });
+                return Ok(dest);
+            } else {
+                return Err(unsupported_feature(
+                    "super.method() outside class",
+                    "The 'super.method()' call can only be used inside a class that extends another class",
+                    "Ensure super.method() is called within a class that uses 'extends'",
+                ));
+            }
+        }
+    }
+
     // Check for builtin calls like Math.floor, console.log, etc.
     if let Expression::StaticMemberExpression(member) = &call.callee {
         if let Expression::Identifier(obj_ident) = &member.object {

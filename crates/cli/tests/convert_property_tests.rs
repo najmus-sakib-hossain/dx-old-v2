@@ -190,28 +190,19 @@ fn test_format_filter_correctness() {
 
     // Test JSON filter
     let json_pattern = format!("{}/*.json", dir_path.display());
-    let json_files: Vec<_> = glob::glob(&json_pattern)
-        .unwrap()
-        .filter_map(|r| r.ok())
-        .collect();
+    let json_files: Vec<_> = glob::glob(&json_pattern).unwrap().filter_map(|r| r.ok()).collect();
     assert_eq!(json_files.len(), 1, "Should find exactly 1 JSON file");
     assert!(json_files[0].to_string_lossy().ends_with(".json"));
 
     // Test YAML filter
     let yaml_pattern = format!("{}/*.yaml", dir_path.display());
-    let yaml_files: Vec<_> = glob::glob(&yaml_pattern)
-        .unwrap()
-        .filter_map(|r| r.ok())
-        .collect();
+    let yaml_files: Vec<_> = glob::glob(&yaml_pattern).unwrap().filter_map(|r| r.ok()).collect();
     assert_eq!(yaml_files.len(), 1, "Should find exactly 1 YAML file");
     assert!(yaml_files[0].to_string_lossy().ends_with(".yaml"));
 
     // Test TOML filter
     let toml_pattern = format!("{}/*.toml", dir_path.display());
-    let toml_files: Vec<_> = glob::glob(&toml_pattern)
-        .unwrap()
-        .filter_map(|r| r.ok())
-        .collect();
+    let toml_files: Vec<_> = glob::glob(&toml_pattern).unwrap().filter_map(|r| r.ok()).collect();
     assert_eq!(toml_files.len(), 1, "Should find exactly 1 TOML file");
     assert!(toml_files[0].to_string_lossy().ends_with(".toml"));
 }
@@ -220,12 +211,12 @@ fn test_format_filter_correctness() {
 #[test]
 fn test_conversion_produces_valid_dx() {
     let json_input = r#"{"name": "test", "version": "1.0.0", "enabled": true, "count": 42}"#;
-    
+
     let dx_output = serializer::json_to_dx(json_input).expect("JSON conversion should succeed");
-    
+
     // DX output should not be empty
     assert!(!dx_output.is_empty(), "DX output should not be empty");
-    
+
     // DX output should be shorter than JSON (token efficient)
     // Note: This may not always be true for very small inputs
     // but should generally hold for typical config files
@@ -234,24 +225,24 @@ fn test_conversion_produces_valid_dx() {
 /// Test that token counting works for converted content
 #[test]
 fn test_token_counting_for_converted_content() {
-    use serializer::{TokenCounter, ModelType};
-    
+    use serializer::{ModelType, TokenCounter};
+
     let json_input = r#"{"name": "test-app", "version": "1.0.0", "description": "A test application", "enabled": true}"#;
     let dx_output = serializer::json_to_dx(json_input).expect("JSON conversion should succeed");
-    
+
     let counter = TokenCounter::new();
-    
+
     let json_tokens = counter.count(json_input, ModelType::Gpt4o);
     let dx_tokens = counter.count(&dx_output, ModelType::Gpt4o);
-    
+
     // Both should have non-zero token counts
     assert!(json_tokens.count > 0, "JSON should have tokens");
     assert!(dx_tokens.count > 0, "DX should have tokens");
-    
+
     // Token counts should be available for all primary models
     let json_all = counter.count_primary_models(json_input);
     let dx_all = counter.count_primary_models(&dx_output);
-    
+
     assert_eq!(json_all.len(), 4, "Should have 4 model counts for JSON");
     assert_eq!(dx_all.len(), 4, "Should have 4 model counts for DX");
 }

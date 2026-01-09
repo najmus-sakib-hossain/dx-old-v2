@@ -240,6 +240,7 @@ pub enum PyValue {
     Float(f64),
     Str(Arc<str>),
     List(Arc<PyList>),
+    Set(Arc<PySet>),
     Tuple(Arc<crate::PyTuple>),
     Dict(Arc<crate::PyDict>),
     Exception(Arc<crate::pyexception::PyException>),
@@ -292,6 +293,7 @@ impl PyValue {
             PyValue::Float(_) => "float",
             PyValue::Str(_) => "str",
             PyValue::List(_) => "list",
+            PyValue::Set(_) => "set",
             PyValue::Tuple(_) => "tuple",
             PyValue::Dict(_) => "dict",
             PyValue::Exception(_) => "exception",
@@ -317,6 +319,7 @@ impl PyValue {
             PyValue::Float(f) => *f != 0.0,
             PyValue::Str(s) => !s.is_empty(),
             PyValue::List(l) => !l.is_empty(),
+            PyValue::Set(s) => !s.is_empty(),
             PyValue::Tuple(t) => !t.is_empty(),
             PyValue::Dict(d) => !d.is_empty(),
             PyValue::Exception(_) => true,
@@ -485,6 +488,21 @@ impl PyValue {
             | PyValue::Int(_)
             | PyValue::Float(_)
             | PyValue::Str(_) => {}
+            // Set has a header
+            PyValue::Set(set) => {
+                if set.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+
+                if set.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
             // Exception, BoundMethod, Builtin, Function, Iterator don't have headers in current implementation
             PyValue::Exception(_) | PyValue::BoundMethod(_) | PyValue::Builtin(_) | PyValue::Function(_) | PyValue::Iterator(_) => {}
             // Module has a header but uses Arc for reference counting
@@ -572,6 +590,7 @@ impl std::fmt::Debug for PyValue {
             PyValue::Float(fl) => write!(f, "{}", fl),
             PyValue::Str(s) => write!(f, "'{}'", s),
             PyValue::List(_) => write!(f, "[...]"),
+            PyValue::Set(_) => write!(f, "{{...}}"),
             PyValue::Tuple(_) => write!(f, "(...)"),
             PyValue::Dict(_) => write!(f, "{{...}}"),
             PyValue::Exception(e) => write!(f, "<{}: {}>", e.exc_type, e.message),
@@ -835,6 +854,155 @@ impl Default for PyList {
 impl std::fmt::Debug for PyList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "PyList({:?})", self.elements.read())
+    }
+}
+
+/// Python set object
+/// 
+/// A set is an unordered collection of unique elements.
+/// For simplicity, this implementation uses a Vec and checks for duplicates on add.
+pub struct PySet {
+    /// Object header
+    pub header: PyObjectHeader,
+    /// Set elements (thread-safe)
+    elements: RwLock<Vec<PyValue>>,
+}
+
+impl PySet {
+    /// Create a new empty set
+    pub fn new() -> Self {
+        Self {
+            header: PyObjectHeader::new(TypeTag::Set, ObjectFlags::NONE),
+            elements: RwLock::new(Vec::new()),
+        }
+    }
+
+    /// Create from values (removes duplicates)
+    pub fn from_values(values: Vec<PyValue>) -> Self {
+        let mut unique = Vec::new();
+        for value in values {
+            if !unique.iter().any(|v| Self::values_equal(v, &value)) {
+                unique.push(value);
+            }
+        }
+        Self {
+            header: PyObjectHeader::new(TypeTag::Set, ObjectFlags::NONE),
+            elements: RwLock::new(unique),
+        }
+    }
+
+    /// Get length
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.elements.read().len()
+    }
+
+    /// Check if empty
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.elements.read().is_empty()
+    }
+
+    /// Add an element to the set
+    pub fn add(&self, value: PyValue) {
+        let mut elements = self.elements.write();
+        if !elements.iter().any(|v| Self::values_equal(v, &value)) {
+            elements.push(value);
+        }
+    }
+
+    /// Remove an element from the set
+    pub fn remove(&self, value: &PyValue) -> RuntimeResult<()> {
+        let mut elements = self.elements.write();
+        for (i, elem) in elements.iter().enumerate() {
+            if Self::values_equal(elem, value) {
+                elements.remove(i);
+                return Ok(());
+            }
+        }
+        Err(RuntimeError::key_error("element not in set"))
+    }
+
+    /// Discard an element (no error if not present)
+    pub fn discard(&self, value: &PyValue) {
+        let mut elements = self.elements.write();
+        if let Some(i) = elements.iter().position(|v| Self::values_equal(v, value)) {
+            elements.remove(i);
+        }
+    }
+
+    /// Check if contains value
+    pub fn contains(&self, value: &PyValue) -> bool {
+        self.elements.read().iter().any(|v| Self::values_equal(v, value))
+    }
+
+    /// Clear the set
+    pub fn clear(&self) {
+        self.elements.write().clear();
+    }
+
+    /// Get all elements as a vector
+    pub fn to_vec(&self) -> Vec<PyValue> {
+        self.elements.read().clone()
+    }
+
+    /// Union with another set
+    pub fn union(&self, other: &PySet) -> PySet {
+        let mut result = self.elements.read().clone();
+        for elem in other.elements.read().iter() {
+            if !result.iter().any(|v| Self::values_equal(v, elem)) {
+                result.push(elem.clone());
+            }
+        }
+        PySet::from_values(result)
+    }
+
+    /// Intersection with another set
+    pub fn intersection(&self, other: &PySet) -> PySet {
+        let elements = self.elements.read();
+        let other_elements = other.elements.read();
+        let result: Vec<PyValue> = elements
+            .iter()
+            .filter(|v| other_elements.iter().any(|o| Self::values_equal(v, o)))
+            .cloned()
+            .collect();
+        PySet::from_values(result)
+    }
+
+    /// Difference with another set
+    pub fn difference(&self, other: &PySet) -> PySet {
+        let elements = self.elements.read();
+        let other_elements = other.elements.read();
+        let result: Vec<PyValue> = elements
+            .iter()
+            .filter(|v| !other_elements.iter().any(|o| Self::values_equal(v, o)))
+            .cloned()
+            .collect();
+        PySet::from_values(result)
+    }
+
+    /// Simple value equality check
+    fn values_equal(a: &PyValue, b: &PyValue) -> bool {
+        match (a, b) {
+            (PyValue::None, PyValue::None) => true,
+            (PyValue::Bool(x), PyValue::Bool(y)) => x == y,
+            (PyValue::Int(x), PyValue::Int(y)) => x == y,
+            (PyValue::Float(x), PyValue::Float(y)) => x == y,
+            (PyValue::Str(x), PyValue::Str(y)) => x == y,
+            _ => false,
+        }
+    }
+}
+
+impl Default for PySet {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl std::fmt::Debug for PySet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "PySet({:?})", self.elements.read())
     }
 }
 
