@@ -343,6 +343,7 @@ dependencies = [
  "num_cpus",
  "proptest",
  "rayon",
+ "tempfile",
  "thiserror",
 ]
 

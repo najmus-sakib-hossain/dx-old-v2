@@ -120,7 +120,7 @@ impl FileScanner {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             if path.is_dir() {
                 // Check if directory should be excluded
                 if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
@@ -183,7 +183,7 @@ impl SizeCalculator {
         let selector_size = self.group_prefix_len + 3; // ".dxg-xxxx { "
         let properties_size: usize = classes.len() * 20; // Average property size
         let closing = 2; // " }"
-        
+
         selector_size + properties_size + closing
     }
 }
@@ -225,11 +225,8 @@ pub struct GroupingOptimizer {
 impl GroupingOptimizer {
     /// Create a new grouping optimizer
     pub fn new(config: GroupingConfig) -> Self {
-        let scanner = FileScanner::new(
-            config.extensions.clone(),
-            config.excluded_dirs.clone(),
-        );
-        
+        let scanner = FileScanner::new(config.extensions.clone(), config.excluded_dirs.clone());
+
         Self {
             config,
             scanner,
@@ -285,12 +282,10 @@ impl GroupingOptimizer {
     /// **Validates: Requirements 3.7**
     pub fn analyze_incremental(&mut self, project_root: &Path) -> GroupingReport {
         let files = self.scanner.scan(project_root);
-        
+
         // Filter to only changed files
-        let changed_files: Vec<PathBuf> = files
-            .into_iter()
-            .filter(|f| self.is_file_changed(f))
-            .collect();
+        let changed_files: Vec<PathBuf> =
+            files.into_iter().filter(|f| self.is_file_changed(f)).collect();
 
         if changed_files.is_empty() {
             return GroupingReport {
@@ -389,23 +384,21 @@ impl GroupingOptimizer {
     fn extract_class_attributes(&self, content: &[u8]) -> Vec<Vec<String>> {
         let mut results = Vec::new();
         let content_str = String::from_utf8_lossy(content);
-        
+
         // Find class="..." and class='...' and className="..." patterns
         let patterns = ["class=\"", "class='", "className=\"", "className='"];
-        
+
         for pattern in patterns {
             let quote = if pattern.ends_with('"') { '"' } else { '\'' };
             let mut pos = 0;
-            
+
             while let Some(start) = content_str[pos..].find(pattern) {
                 let attr_start = pos + start + pattern.len();
                 if let Some(end) = content_str[attr_start..].find(quote) {
                     let class_value = &content_str[attr_start..attr_start + end];
-                    let classes: Vec<String> = class_value
-                        .split_whitespace()
-                        .map(|s| s.to_string())
-                        .collect();
-                    
+                    let classes: Vec<String> =
+                        class_value.split_whitespace().map(|s| s.to_string()).collect();
+
                     if !classes.is_empty() {
                         results.push(classes);
                     }
@@ -422,10 +415,7 @@ impl GroupingOptimizer {
     /// Generate a group name based on occurrence count
     fn generate_group_name(&self, _occurrences: usize) -> String {
         use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
+        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         format!("dxg-{:x}", (timestamp % 0xFFFF) as u16)
     }
 
@@ -459,7 +449,11 @@ impl GroupingOptimizer {
     }
 
     /// Apply a single grouping to a file
-    fn apply_grouping_to_file(&self, file: &Path, candidate: &GroupingCandidate) -> Result<(), std::io::Error> {
+    fn apply_grouping_to_file(
+        &self,
+        file: &Path,
+        candidate: &GroupingCandidate,
+    ) -> Result<(), std::io::Error> {
         let content = std::fs::read_to_string(file)?;
         let modified = self.replace_classes_in_content(&content, candidate);
         std::fs::write(file, modified)?;
@@ -473,41 +467,39 @@ impl GroupingOptimizer {
 
         // Find and replace class attributes
         let patterns = ["class=\"", "class='", "className=\"", "className='"];
-        
+
         for pattern in patterns {
             let quote = if pattern.ends_with('"') { '"' } else { '\'' };
             let mut new_result = String::new();
             let mut pos = 0;
-            
+
             while let Some(start) = result[pos..].find(pattern) {
                 let attr_start = pos + start + pattern.len();
                 new_result.push_str(&result[pos..attr_start]);
-                
+
                 if let Some(end) = result[attr_start..].find(quote) {
                     let class_value = &result[attr_start..attr_start + end];
                     let classes: Vec<&str> = class_value.split_whitespace().collect();
-                    
+
                     // Check if all pattern classes are present
                     let all_present = pattern_set.iter().all(|p| classes.contains(p));
-                    
+
                     if all_present {
                         // Replace with group name
-                        let mut new_classes: Vec<&str> = classes
-                            .into_iter()
-                            .filter(|c| !pattern_set.contains(c))
-                            .collect();
+                        let mut new_classes: Vec<&str> =
+                            classes.into_iter().filter(|c| !pattern_set.contains(c)).collect();
                         new_classes.push(&candidate.suggested_name);
                         new_result.push_str(&new_classes.join(" "));
                     } else {
                         new_result.push_str(class_value);
                     }
-                    
+
                     pos = attr_start + end;
                 } else {
                     pos = attr_start;
                 }
             }
-            
+
             new_result.push_str(&result[pos..]);
             result = new_result;
         }
@@ -560,7 +552,6 @@ impl Default for GroupingOptimizer {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -579,17 +570,14 @@ mod tests {
     #[test]
     fn test_file_scanner() {
         let dir = tempdir().unwrap();
-        
+
         // Create test files
         fs::write(dir.path().join("test.html"), "<div class=\"flex\"></div>").unwrap();
         fs::write(dir.path().join("test.jsx"), "<div className=\"flex\"></div>").unwrap();
         fs::write(dir.path().join("test.txt"), "not scanned").unwrap();
-        
-        let scanner = FileScanner::new(
-            vec!["html".to_string(), "jsx".to_string()],
-            vec![],
-        );
-        
+
+        let scanner = FileScanner::new(vec!["html".to_string(), "jsx".to_string()], vec![]);
+
         let files = scanner.scan(dir.path());
         assert_eq!(files.len(), 2);
     }
@@ -597,17 +585,14 @@ mod tests {
     #[test]
     fn test_file_scanner_excludes_dirs() {
         let dir = tempdir().unwrap();
-        
+
         // Create test structure
         fs::write(dir.path().join("test.html"), "<div></div>").unwrap();
         fs::create_dir(dir.path().join("node_modules")).unwrap();
         fs::write(dir.path().join("node_modules/test.html"), "<div></div>").unwrap();
-        
-        let scanner = FileScanner::new(
-            vec!["html".to_string()],
-            vec!["node_modules".to_string()],
-        );
-        
+
+        let scanner = FileScanner::new(vec!["html".to_string()], vec!["node_modules".to_string()]);
+
         let files = scanner.scan(dir.path());
         assert_eq!(files.len(), 1);
     }
@@ -615,7 +600,7 @@ mod tests {
     #[test]
     fn test_size_calculator() {
         let calc = SizeCalculator::new();
-        
+
         // Test with classes that should have positive savings
         let classes = vec![
             "flex".to_string(),
@@ -623,7 +608,7 @@ mod tests {
             "justify-between".to_string(),
             "p-4".to_string(),
         ];
-        
+
         let savings = calc.calculate_savings(&classes, 10);
         // With 10 occurrences, grouping should save bytes
         assert!(savings > 0, "Expected positive savings, got {}", savings);
@@ -632,11 +617,11 @@ mod tests {
     #[test]
     fn test_size_calculator_negative_savings() {
         let calc = SizeCalculator::new();
-        
+
         // Single short class with few occurrences
         let classes = vec!["p-4".to_string()];
         let savings = calc.calculate_savings(&classes, 2);
-        
+
         // Should have negative savings (not worth grouping)
         assert!(savings < 0, "Expected negative savings for single class");
     }
@@ -644,7 +629,7 @@ mod tests {
     #[test]
     fn test_grouping_optimizer_analyze() {
         let dir = tempdir().unwrap();
-        
+
         // Create files with repeated patterns
         let html = r#"
             <div class="flex items-center p-4">Content 1</div>
@@ -652,16 +637,16 @@ mod tests {
             <div class="flex items-center p-4">Content 3</div>
         "#;
         fs::write(dir.path().join("test.html"), html).unwrap();
-        
+
         let config = GroupingConfig {
             min_occurrences: 2,
             min_savings: -1000, // Allow any savings for testing
             ..Default::default()
         };
-        
+
         let mut optimizer = GroupingOptimizer::new(config);
         let report = optimizer.analyze(dir.path());
-        
+
         assert_eq!(report.files_scanned, 1);
         assert!(report.patterns_analyzed > 0);
     }
@@ -669,17 +654,17 @@ mod tests {
     #[test]
     fn test_grouping_optimizer_analyze_only() {
         let dir = tempdir().unwrap();
-        
+
         let html = r#"<div class="flex items-center">Test</div>"#;
         fs::write(dir.path().join("test.html"), html).unwrap();
-        
+
         let config = GroupingConfig::default();
         let mut optimizer = GroupingOptimizer::new(config);
         let report = optimizer.analyze(dir.path());
-        
+
         // Apply in analyze-only mode
         let result = optimizer.apply(&report, true);
-        
+
         match result {
             ApplyResult::AnalyzeOnly(_) => {
                 // Verify file wasn't modified
@@ -695,24 +680,22 @@ mod tests {
     #[test]
     fn test_generate_report() {
         let optimizer = GroupingOptimizer::default();
-        
+
         let report = GroupingReport {
-            candidates: vec![
-                GroupingCandidate {
-                    classes: vec!["flex".to_string(), "items-center".to_string()],
-                    occurrences: 5,
-                    savings: 100,
-                    files: vec![PathBuf::from("test.html")],
-                    suggested_name: "dxg-test1".to_string(),
-                },
-            ],
+            candidates: vec![GroupingCandidate {
+                classes: vec!["flex".to_string(), "items-center".to_string()],
+                occurrences: 5,
+                savings: 100,
+                files: vec![PathBuf::from("test.html")],
+                suggested_name: "dxg-test1".to_string(),
+            }],
             files_scanned: 10,
             total_savings: 100,
             patterns_analyzed: 50,
         };
-        
+
         let md = optimizer.generate_report(&report);
-        
+
         assert!(md.contains("# Grouping Optimization Report"));
         assert!(md.contains("Files scanned: 10"));
         assert!(md.contains("dxg-test1"));
@@ -722,15 +705,15 @@ mod tests {
     #[test]
     fn test_extract_class_attributes() {
         let optimizer = GroupingOptimizer::default();
-        
+
         let content = br#"
             <div class="flex items-center">Test</div>
             <div className="bg-white p-4">React</div>
             <div class='single-quotes'>Vue</div>
         "#;
-        
+
         let classes = optimizer.extract_class_attributes(content);
-        
+
         assert!(classes.len() >= 3);
         assert!(classes.iter().any(|c| c.contains(&"flex".to_string())));
         assert!(classes.iter().any(|c| c.contains(&"bg-white".to_string())));
@@ -741,14 +724,23 @@ mod tests {
 mod prop_tests {
     use super::*;
     use proptest::prelude::*;
-    use tempfile::tempdir;
     use std::fs;
+    use tempfile::tempdir;
 
     fn arb_class_name() -> impl Strategy<Value = String> {
         prop::sample::select(vec![
-            "flex", "items-center", "justify-between", "p-4", "m-2",
-            "bg-white", "text-black", "rounded", "shadow", "border",
-        ]).prop_map(|s| s.to_string())
+            "flex",
+            "items-center",
+            "justify-between",
+            "p-4",
+            "m-2",
+            "bg-white",
+            "text-black",
+            "rounded",
+            "shadow",
+            "border",
+        ])
+        .prop_map(|s| s.to_string())
     }
 
     fn arb_class_list() -> impl Strategy<Value = Vec<String>> {
@@ -772,7 +764,7 @@ mod prop_tests {
 
             // If savings is positive, grouping reduces size
             // If savings is negative, grouping increases size (and shouldn't be applied)
-            
+
             // Calculate original size
             let original_size: usize = classes
                 .iter()
@@ -801,7 +793,7 @@ mod prop_tests {
             classes in arb_class_list()
         ) {
             let dir = tempdir().unwrap();
-            
+
             // Create test file
             let class_str = classes.join(" ");
             let html = format!(
@@ -812,10 +804,10 @@ mod prop_tests {
             );
             let file_path = dir.path().join("test.html");
             fs::write(&file_path, &html).unwrap();
-            
+
             // Get original content
             let original_content = fs::read_to_string(&file_path).unwrap();
-            
+
             // Run optimizer in analyze-only mode
             let config = GroupingConfig {
                 min_occurrences: 2,
@@ -825,13 +817,13 @@ mod prop_tests {
             let mut optimizer = GroupingOptimizer::new(config);
             let report = optimizer.analyze(dir.path());
             let result = optimizer.apply(&report, true); // analyze_only = true
-            
+
             // Verify it's AnalyzeOnly result
             prop_assert!(
                 matches!(result, ApplyResult::AnalyzeOnly(_)),
                 "Should return AnalyzeOnly result"
             );
-            
+
             // Verify file wasn't modified
             let final_content = fs::read_to_string(&file_path).unwrap();
             prop_assert_eq!(
@@ -844,14 +836,14 @@ mod prop_tests {
         #[test]
         fn prop_class_extraction(classes in arb_class_list()) {
             let optimizer = GroupingOptimizer::default();
-            
+
             let class_str = classes.join(" ");
             let html = format!(r#"<div class="{}">Test</div>"#, class_str);
-            
+
             let extracted = optimizer.extract_class_attributes(html.as_bytes());
-            
+
             prop_assert!(!extracted.is_empty(), "Should extract at least one class list");
-            
+
             // All original classes should be present
             let first = &extracted[0];
             for class in &classes {
@@ -871,7 +863,7 @@ mod prop_tests {
             savings in -100i64..1000i64
         ) {
             let optimizer = GroupingOptimizer::default();
-            
+
             let report = GroupingReport {
                 candidates: vec![
                     GroupingCandidate {
@@ -886,9 +878,9 @@ mod prop_tests {
                 total_savings: savings,
                 patterns_analyzed: 1,
             };
-            
+
             let md = optimizer.generate_report(&report);
-            
+
             // Report should contain key information
             prop_assert!(md.contains("Grouping Optimization Report"));
             prop_assert!(md.contains("dxg-test"));

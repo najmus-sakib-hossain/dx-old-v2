@@ -131,9 +131,9 @@ fn read_dxs_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     if !path.exists() {
         return None;
     }
-    
+
     let content = fs::read_to_string(path).ok()?;
-    
+
     // Try to parse as DX format first by converting to JSON
     // DX format uses key=value syntax, we need to convert to JSON
     let json_content = dxs_to_json(&content);
@@ -148,13 +148,13 @@ fn dxs_to_json(dxs: &str) -> String {
     let mut in_section = false;
     let mut section_name = String::new();
     let mut section_content = String::new();
-    
+
     for line in dxs.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        
+
         // Handle section headers like [section]
         if line.starts_with('[') && line.ends_with(']') {
             // Close previous section if any
@@ -166,17 +166,17 @@ fn dxs_to_json(dxs: &str) -> String {
                 first = false;
                 section_content.clear();
             }
-            
-            section_name = line[1..line.len()-1].trim().trim_matches('"').to_string();
+
+            section_name = line[1..line.len() - 1].trim().trim_matches('"').to_string();
             in_section = true;
             continue;
         }
-        
+
         // Handle key=value pairs
         if let Some(eq_pos) = line.find('=') {
             let key = line[..eq_pos].trim().trim_matches('"');
             let value = line[eq_pos + 1..].trim();
-            
+
             let json_value = if value.starts_with('"') && value.ends_with('"') {
                 value.to_string()
             } else if value == "true" || value == "false" {
@@ -188,7 +188,7 @@ fn dxs_to_json(dxs: &str) -> String {
             } else {
                 format!("\"{}\"", value)
             };
-            
+
             if in_section {
                 if !section_content.is_empty() {
                     section_content.push(',');
@@ -203,7 +203,7 @@ fn dxs_to_json(dxs: &str) -> String {
             }
         }
     }
-    
+
     // Close last section if any
     if in_section && !section_name.is_empty() {
         if !first {
@@ -211,7 +211,7 @@ fn dxs_to_json(dxs: &str) -> String {
         }
         result.push_str(&format!("\"{}\":{{{}}}", section_name, section_content));
     }
-    
+
     result.push('}');
     result
 }
@@ -226,7 +226,7 @@ fn read_config_file<T: for<'de> Deserialize<'de>>(style_dir: &Path, base_name: &
             return Some(config);
         }
     }
-    
+
     // Fall back to .toml (legacy format) - use dx-serializer's converter
     let toml_path = style_dir.join(format!("{}.toml", base_name));
     if toml_path.exists() {
@@ -246,7 +246,7 @@ fn read_config_file<T: for<'de> Deserialize<'de>>(style_dir: &Path, base_name: &
             }
         }
     }
-    
+
     None
 }
 
@@ -270,7 +270,7 @@ fn get_style_dir() -> String {
             }
         }
     }
-    
+
     // Fall back to .toml config using dx-serializer's converter
     let toml_config_path = Path::new(".dx/config.toml");
     if toml_config_path.exists() {
@@ -303,7 +303,7 @@ fn get_style_dir() -> String {
             }
         }
     }
-    
+
     ".dx/style".to_string()
 }
 
@@ -343,7 +343,7 @@ fn main() {
     let properties = read_config_file::<PropertiesConfig>(style_dir, "property")
         .map(|c| c.properties)
         .unwrap_or_default();
-    
+
     // Read theme tokens (supports both .dxs and legacy .toml)
     let themes = {
         let dxs_path = style_dir.join("themes.dxs");
@@ -354,7 +354,7 @@ fn main() {
             read_theme_tokens(&toml_path)
         }
     };
-    
+
     let base_css = fs::read_to_string(style_dir.join("base.css")).unwrap_or_default();
     let property_css = fs::read_to_string(style_dir.join("property.css")).unwrap_or_default();
 

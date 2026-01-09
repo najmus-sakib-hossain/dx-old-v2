@@ -76,193 +76,328 @@ impl AnimationEngine {
     /// **Validates: Requirements 4.7**
     fn load_builtin_presets(&mut self) {
         // Fade animations
-        self.presets.insert("fade-in".to_string(), AnimationPreset {
-            name: "fade-in".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![("opacity".to_string(), "0".to_string())] },
-                Keyframe { percent: 100, properties: vec![("opacity".to_string(), "1".to_string())] },
-            ],
-            default_duration: "300ms".to_string(),
-            default_easing: "ease-out".to_string(),
-        });
+        self.presets.insert(
+            "fade-in".to_string(),
+            AnimationPreset {
+                name: "fade-in".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![("opacity".to_string(), "0".to_string())],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![("opacity".to_string(), "1".to_string())],
+                    },
+                ],
+                default_duration: "300ms".to_string(),
+                default_easing: "ease-out".to_string(),
+            },
+        );
 
-        self.presets.insert("fade-out".to_string(), AnimationPreset {
-            name: "fade-out".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![("opacity".to_string(), "1".to_string())] },
-                Keyframe { percent: 100, properties: vec![("opacity".to_string(), "0".to_string())] },
-            ],
-            default_duration: "300ms".to_string(),
-            default_easing: "ease-in".to_string(),
-        });
+        self.presets.insert(
+            "fade-out".to_string(),
+            AnimationPreset {
+                name: "fade-out".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![("opacity".to_string(), "1".to_string())],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![("opacity".to_string(), "0".to_string())],
+                    },
+                ],
+                default_duration: "300ms".to_string(),
+                default_easing: "ease-in".to_string(),
+            },
+        );
 
         // Slide animations
-        self.presets.insert("slide-up".to_string(), AnimationPreset {
-            name: "slide-up".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![
-                    ("transform".to_string(), "translateY(20px)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-                Keyframe { percent: 100, properties: vec![
-                    ("transform".to_string(), "translateY(0)".to_string()),
-                    ("opacity".to_string(), "1".to_string()),
-                ]},
-            ],
-            default_duration: "400ms".to_string(),
-            default_easing: "ease-out".to_string(),
-        });
+        self.presets.insert(
+            "slide-up".to_string(),
+            AnimationPreset {
+                name: "slide-up".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![
+                            ("transform".to_string(), "translateY(20px)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![
+                            ("transform".to_string(), "translateY(0)".to_string()),
+                            ("opacity".to_string(), "1".to_string()),
+                        ],
+                    },
+                ],
+                default_duration: "400ms".to_string(),
+                default_easing: "ease-out".to_string(),
+            },
+        );
 
-        self.presets.insert("slide-down".to_string(), AnimationPreset {
-            name: "slide-down".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![
-                    ("transform".to_string(), "translateY(-20px)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-                Keyframe { percent: 100, properties: vec![
-                    ("transform".to_string(), "translateY(0)".to_string()),
-                    ("opacity".to_string(), "1".to_string()),
-                ]},
-            ],
-            default_duration: "400ms".to_string(),
-            default_easing: "ease-out".to_string(),
-        });
+        self.presets.insert(
+            "slide-down".to_string(),
+            AnimationPreset {
+                name: "slide-down".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![
+                            ("transform".to_string(), "translateY(-20px)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![
+                            ("transform".to_string(), "translateY(0)".to_string()),
+                            ("opacity".to_string(), "1".to_string()),
+                        ],
+                    },
+                ],
+                default_duration: "400ms".to_string(),
+                default_easing: "ease-out".to_string(),
+            },
+        );
 
-        self.presets.insert("slide-left".to_string(), AnimationPreset {
-            name: "slide-left".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![
-                    ("transform".to_string(), "translateX(20px)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-                Keyframe { percent: 100, properties: vec![
-                    ("transform".to_string(), "translateX(0)".to_string()),
-                    ("opacity".to_string(), "1".to_string()),
-                ]},
-            ],
-            default_duration: "400ms".to_string(),
-            default_easing: "ease-out".to_string(),
-        });
+        self.presets.insert(
+            "slide-left".to_string(),
+            AnimationPreset {
+                name: "slide-left".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![
+                            ("transform".to_string(), "translateX(20px)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![
+                            ("transform".to_string(), "translateX(0)".to_string()),
+                            ("opacity".to_string(), "1".to_string()),
+                        ],
+                    },
+                ],
+                default_duration: "400ms".to_string(),
+                default_easing: "ease-out".to_string(),
+            },
+        );
 
-        self.presets.insert("slide-right".to_string(), AnimationPreset {
-            name: "slide-right".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![
-                    ("transform".to_string(), "translateX(-20px)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-                Keyframe { percent: 100, properties: vec![
-                    ("transform".to_string(), "translateX(0)".to_string()),
-                    ("opacity".to_string(), "1".to_string()),
-                ]},
-            ],
-            default_duration: "400ms".to_string(),
-            default_easing: "ease-out".to_string(),
-        });
+        self.presets.insert(
+            "slide-right".to_string(),
+            AnimationPreset {
+                name: "slide-right".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![
+                            ("transform".to_string(), "translateX(-20px)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![
+                            ("transform".to_string(), "translateX(0)".to_string()),
+                            ("opacity".to_string(), "1".to_string()),
+                        ],
+                    },
+                ],
+                default_duration: "400ms".to_string(),
+                default_easing: "ease-out".to_string(),
+            },
+        );
 
         // Scale animations
-        self.presets.insert("scale-in".to_string(), AnimationPreset {
-            name: "scale-in".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![
-                    ("transform".to_string(), "scale(0.9)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-                Keyframe { percent: 100, properties: vec![
-                    ("transform".to_string(), "scale(1)".to_string()),
-                    ("opacity".to_string(), "1".to_string()),
-                ]},
-            ],
-            default_duration: "300ms".to_string(),
-            default_easing: "ease-out".to_string(),
-        });
+        self.presets.insert(
+            "scale-in".to_string(),
+            AnimationPreset {
+                name: "scale-in".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![
+                            ("transform".to_string(), "scale(0.9)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![
+                            ("transform".to_string(), "scale(1)".to_string()),
+                            ("opacity".to_string(), "1".to_string()),
+                        ],
+                    },
+                ],
+                default_duration: "300ms".to_string(),
+                default_easing: "ease-out".to_string(),
+            },
+        );
 
-        self.presets.insert("scale-out".to_string(), AnimationPreset {
-            name: "scale-out".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![
-                    ("transform".to_string(), "scale(1)".to_string()),
-                    ("opacity".to_string(), "1".to_string()),
-                ]},
-                Keyframe { percent: 100, properties: vec![
-                    ("transform".to_string(), "scale(0.9)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-            ],
-            default_duration: "300ms".to_string(),
-            default_easing: "ease-in".to_string(),
-        });
+        self.presets.insert(
+            "scale-out".to_string(),
+            AnimationPreset {
+                name: "scale-out".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![
+                            ("transform".to_string(), "scale(1)".to_string()),
+                            ("opacity".to_string(), "1".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![
+                            ("transform".to_string(), "scale(0.9)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                ],
+                default_duration: "300ms".to_string(),
+                default_easing: "ease-in".to_string(),
+            },
+        );
 
         // Bounce animation
-        self.presets.insert("bounce".to_string(), AnimationPreset {
-            name: "bounce".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![("transform".to_string(), "scale(1)".to_string())] },
-                Keyframe { percent: 50, properties: vec![("transform".to_string(), "scale(1.1)".to_string())] },
-                Keyframe { percent: 100, properties: vec![("transform".to_string(), "scale(1)".to_string())] },
-            ],
-            default_duration: "600ms".to_string(),
-            default_easing: "ease-in-out".to_string(),
-        });
+        self.presets.insert(
+            "bounce".to_string(),
+            AnimationPreset {
+                name: "bounce".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![("transform".to_string(), "scale(1)".to_string())],
+                    },
+                    Keyframe {
+                        percent: 50,
+                        properties: vec![("transform".to_string(), "scale(1.1)".to_string())],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![("transform".to_string(), "scale(1)".to_string())],
+                    },
+                ],
+                default_duration: "600ms".to_string(),
+                default_easing: "ease-in-out".to_string(),
+            },
+        );
 
         // Pulse animation
-        self.presets.insert("pulse".to_string(), AnimationPreset {
-            name: "pulse".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![("opacity".to_string(), "1".to_string())] },
-                Keyframe { percent: 50, properties: vec![("opacity".to_string(), "0.5".to_string())] },
-                Keyframe { percent: 100, properties: vec![("opacity".to_string(), "1".to_string())] },
-            ],
-            default_duration: "1000ms".to_string(),
-            default_easing: "ease-in-out".to_string(),
-        });
+        self.presets.insert(
+            "pulse".to_string(),
+            AnimationPreset {
+                name: "pulse".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![("opacity".to_string(), "1".to_string())],
+                    },
+                    Keyframe {
+                        percent: 50,
+                        properties: vec![("opacity".to_string(), "0.5".to_string())],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![("opacity".to_string(), "1".to_string())],
+                    },
+                ],
+                default_duration: "1000ms".to_string(),
+                default_easing: "ease-in-out".to_string(),
+            },
+        );
 
         // Spin animation
-        self.presets.insert("spin".to_string(), AnimationPreset {
-            name: "spin".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![("transform".to_string(), "rotate(0deg)".to_string())] },
-                Keyframe { percent: 100, properties: vec![("transform".to_string(), "rotate(360deg)".to_string())] },
-            ],
-            default_duration: "1000ms".to_string(),
-            default_easing: "linear".to_string(),
-        });
+        self.presets.insert(
+            "spin".to_string(),
+            AnimationPreset {
+                name: "spin".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![("transform".to_string(), "rotate(0deg)".to_string())],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![("transform".to_string(), "rotate(360deg)".to_string())],
+                    },
+                ],
+                default_duration: "1000ms".to_string(),
+                default_easing: "linear".to_string(),
+            },
+        );
 
         // Shake animation
-        self.presets.insert("shake".to_string(), AnimationPreset {
-            name: "shake".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![("transform".to_string(), "translateX(0)".to_string())] },
-                Keyframe { percent: 25, properties: vec![("transform".to_string(), "translateX(-5px)".to_string())] },
-                Keyframe { percent: 50, properties: vec![("transform".to_string(), "translateX(5px)".to_string())] },
-                Keyframe { percent: 75, properties: vec![("transform".to_string(), "translateX(-5px)".to_string())] },
-                Keyframe { percent: 100, properties: vec![("transform".to_string(), "translateX(0)".to_string())] },
-            ],
-            default_duration: "500ms".to_string(),
-            default_easing: "ease-in-out".to_string(),
-        });
+        self.presets.insert(
+            "shake".to_string(),
+            AnimationPreset {
+                name: "shake".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![("transform".to_string(), "translateX(0)".to_string())],
+                    },
+                    Keyframe {
+                        percent: 25,
+                        properties: vec![("transform".to_string(), "translateX(-5px)".to_string())],
+                    },
+                    Keyframe {
+                        percent: 50,
+                        properties: vec![("transform".to_string(), "translateX(5px)".to_string())],
+                    },
+                    Keyframe {
+                        percent: 75,
+                        properties: vec![("transform".to_string(), "translateX(-5px)".to_string())],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![("transform".to_string(), "translateX(0)".to_string())],
+                    },
+                ],
+                default_duration: "500ms".to_string(),
+                default_easing: "ease-in-out".to_string(),
+            },
+        );
 
         // Ping animation (like Tailwind's ping)
-        self.presets.insert("ping".to_string(), AnimationPreset {
-            name: "ping".to_string(),
-            keyframes: vec![
-                Keyframe { percent: 0, properties: vec![
-                    ("transform".to_string(), "scale(1)".to_string()),
-                    ("opacity".to_string(), "1".to_string()),
-                ]},
-                Keyframe { percent: 75, properties: vec![
-                    ("transform".to_string(), "scale(2)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-                Keyframe { percent: 100, properties: vec![
-                    ("transform".to_string(), "scale(2)".to_string()),
-                    ("opacity".to_string(), "0".to_string()),
-                ]},
-            ],
-            default_duration: "1000ms".to_string(),
-            default_easing: "cubic-bezier(0, 0, 0.2, 1)".to_string(),
-        });
+        self.presets.insert(
+            "ping".to_string(),
+            AnimationPreset {
+                name: "ping".to_string(),
+                keyframes: vec![
+                    Keyframe {
+                        percent: 0,
+                        properties: vec![
+                            ("transform".to_string(), "scale(1)".to_string()),
+                            ("opacity".to_string(), "1".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 75,
+                        properties: vec![
+                            ("transform".to_string(), "scale(2)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                    Keyframe {
+                        percent: 100,
+                        properties: vec![
+                            ("transform".to_string(), "scale(2)".to_string()),
+                            ("opacity".to_string(), "0".to_string()),
+                        ],
+                    },
+                ],
+                default_duration: "1000ms".to_string(),
+                default_easing: "cubic-bezier(0, 0, 0.2, 1)".to_string(),
+            },
+        );
     }
 
     /// Parse an animation class name
@@ -328,10 +463,10 @@ impl AnimationEngine {
     fn parse_modifiers(&self, anim: &mut AnimationClass, modifiers: &str) {
         // We need to handle multi-word modifiers like "ease-in-out" and "alternate-reverse"
         let mut remaining = modifiers;
-        
+
         while !remaining.is_empty() {
             let mut matched = false;
-            
+
             // Try multi-word easing functions first
             for easing in &["ease-in-out", "ease-out", "ease-in"] {
                 if remaining.starts_with(easing) {
@@ -341,34 +476,49 @@ impl AnimationEngine {
                     break;
                 }
             }
-            if matched { continue; }
-            
+            if matched {
+                continue;
+            }
+
             // Try multi-word directions
             if remaining.starts_with("alternate-reverse") {
                 anim.direction = Some("alternate-reverse".to_string());
                 remaining = remaining[17..].trim_start_matches('-');
                 continue;
             }
-            
+
             // Try delay prefix
             if remaining.starts_with("delay") {
                 let rest = &remaining[5..];
                 // Find the end of the delay value
-                let end = rest.find(|c: char| c == '-' && !rest[..rest.find(c).unwrap_or(0)].ends_with(|c: char| c.is_ascii_digit()))
+                let end = rest
+                    .find(|c: char| {
+                        c == '-'
+                            && !rest[..rest.find(c).unwrap_or(0)]
+                                .ends_with(|c: char| c.is_ascii_digit())
+                    })
                     .unwrap_or(rest.len());
                 let delay_val = &rest[..end].trim_start_matches('-');
                 if !delay_val.is_empty() {
                     anim.delay = Some(Self::normalize_duration(delay_val));
                 }
-                remaining = if end < rest.len() { &rest[end + 1..] } else { "" };
+                remaining = if end < rest.len() {
+                    &rest[end + 1..]
+                } else {
+                    ""
+                };
                 continue;
             }
-            
+
             // Find next part (up to next dash or end)
             let end = remaining.find('-').unwrap_or(remaining.len());
             let part = &remaining[..end];
-            remaining = if end < remaining.len() { &remaining[end + 1..] } else { "" };
-            
+            remaining = if end < remaining.len() {
+                &remaining[end + 1..]
+            } else {
+                ""
+            };
+
             if part.is_empty() {
                 continue;
             }
@@ -422,11 +572,13 @@ impl AnimationEngine {
     }
 
     /// Check if a string is an easing function
+    #[allow(dead_code)]
     fn is_easing(s: &str) -> bool {
-        matches!(s, 
-            "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" |
-            "step-start" | "step-end"
-        ) || s.starts_with("cubic-bezier") || s.starts_with("steps")
+        matches!(
+            s,
+            "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end"
+        ) || s.starts_with("cubic-bezier")
+            || s.starts_with("steps")
     }
 
     /// Get keyframes for an animation (handles composition)
@@ -478,9 +630,12 @@ impl AnimationEngine {
 
         let mut result: Vec<Keyframe> = merged
             .into_iter()
-            .map(|(percent, properties)| Keyframe { percent, properties })
+            .map(|(percent, properties)| Keyframe {
+                percent,
+                properties,
+            })
             .collect();
-        
+
         result.sort_by_key(|kf| kf.percent);
         result
     }
@@ -516,7 +671,8 @@ impl AnimationEngine {
         output.push_str("}\n\n");
 
         // Get defaults from preset if available
-        let (default_duration, default_easing) = if let Some(preset) = self.presets.get(&anim.name) {
+        let (default_duration, default_easing) = if let Some(preset) = self.presets.get(&anim.name)
+        {
             (preset.default_duration.clone(), preset.default_easing.clone())
         } else {
             ("300ms".to_string(), "ease-out".to_string())
@@ -561,7 +717,6 @@ impl Default for AnimationEngine {
         Self::new()
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -648,17 +803,15 @@ mod tests {
             ..Default::default()
         };
         let keyframes = engine.get_keyframes(&anim);
-        
+
         // Should have merged keyframes
         assert!(!keyframes.is_empty());
-        
+
         // Check that both opacity and transform are present
-        let has_opacity = keyframes.iter().any(|kf| 
-            kf.properties.iter().any(|(p, _)| p == "opacity")
-        );
-        let has_transform = keyframes.iter().any(|kf| 
-            kf.properties.iter().any(|(p, _)| p == "transform")
-        );
+        let has_opacity =
+            keyframes.iter().any(|kf| kf.properties.iter().any(|(p, _)| p == "opacity"));
+        let has_transform =
+            keyframes.iter().any(|kf| kf.properties.iter().any(|(p, _)| p == "transform"));
         assert!(has_opacity);
         assert!(has_transform);
     }
@@ -672,7 +825,7 @@ mod tests {
             ..Default::default()
         };
         let css = engine.generate_css(&anim);
-        
+
         assert!(css.contains("@keyframes dx-fade-in"));
         assert!(css.contains("opacity"));
         assert!(css.contains("500ms"));
@@ -687,7 +840,7 @@ mod tests {
             ..Default::default()
         };
         let css = engine.generate_css(&anim);
-        
+
         assert!(css.contains("@keyframes dx-fade-in-slide-up"));
         assert!(css.contains("opacity"));
         assert!(css.contains("transform"));
@@ -696,10 +849,19 @@ mod tests {
     #[test]
     fn test_custom_keyframes() {
         let mut engine = AnimationEngine::new();
-        engine.add_custom_keyframes("my-anim", vec![
-            Keyframe { percent: 0, properties: vec![("color".to_string(), "red".to_string())] },
-            Keyframe { percent: 100, properties: vec![("color".to_string(), "blue".to_string())] },
-        ]);
+        engine.add_custom_keyframes(
+            "my-anim",
+            vec![
+                Keyframe {
+                    percent: 0,
+                    properties: vec![("color".to_string(), "red".to_string())],
+                },
+                Keyframe {
+                    percent: 100,
+                    properties: vec![("color".to_string(), "blue".to_string())],
+                },
+            ],
+        );
 
         let anim = AnimationClass {
             name: "my-anim".to_string(),
@@ -734,9 +896,21 @@ mod prop_tests {
 
     fn arb_preset_name() -> impl Strategy<Value = String> {
         prop::sample::select(vec![
-            "fade-in", "fade-out", "slide-up", "slide-down", "slide-left", "slide-right",
-            "scale-in", "scale-out", "bounce", "pulse", "spin", "shake", "ping",
-        ]).prop_map(|s| s.to_string())
+            "fade-in",
+            "fade-out",
+            "slide-up",
+            "slide-down",
+            "slide-left",
+            "slide-right",
+            "scale-in",
+            "scale-out",
+            "bounce",
+            "pulse",
+            "spin",
+            "shake",
+            "ping",
+        ])
+        .prop_map(|s| s.to_string())
     }
 
     fn arb_duration() -> impl Strategy<Value = String> {
@@ -747,9 +921,8 @@ mod prop_tests {
     }
 
     fn arb_easing() -> impl Strategy<Value = String> {
-        prop::sample::select(vec![
-            "linear", "ease", "ease-in", "ease-out", "ease-in-out",
-        ]).prop_map(|s| s.to_string())
+        prop::sample::select(vec!["linear", "ease", "ease-in", "ease-out", "ease-in-out"])
+            .prop_map(|s| s.to_string())
     }
 
     fn arb_iteration() -> impl Strategy<Value = String> {
@@ -760,9 +933,8 @@ mod prop_tests {
     }
 
     fn arb_direction() -> impl Strategy<Value = String> {
-        prop::sample::select(vec![
-            "normal", "reverse", "alternate", "alternate-reverse",
-        ]).prop_map(|s| s.to_string())
+        prop::sample::select(vec!["normal", "reverse", "alternate", "alternate-reverse"])
+            .prop_map(|s| s.to_string())
     }
 
     proptest! {
@@ -780,7 +952,7 @@ mod prop_tests {
         ) {
             let engine = AnimationEngine::new();
             let class_name = format!("animate-{}-{}-{}", preset, duration, easing);
-            
+
             let result = engine.parse(&class_name);
             prop_assert!(
                 result.is_some(),
@@ -830,7 +1002,7 @@ mod prop_tests {
         ) {
             let engine = AnimationEngine::new();
             let class_name = format!("animate-{}-{}-{}", preset, iteration, direction);
-            
+
             let result = engine.parse(&class_name);
             prop_assert!(result.is_some());
 
@@ -863,7 +1035,7 @@ mod prop_tests {
         ) {
             let engine = AnimationEngine::new();
             let class_name = format!("animate-{}+{}", preset1, preset2);
-            
+
             let result = engine.parse(&class_name);
             prop_assert!(
                 result.is_some(),
@@ -872,7 +1044,7 @@ mod prop_tests {
             );
 
             let anim = result.unwrap();
-            
+
             // Should have composed animations
             prop_assert!(
                 anim.composed.len() >= 2,
@@ -881,7 +1053,7 @@ mod prop_tests {
 
             // Get merged keyframes
             let keyframes = engine.get_keyframes(&anim);
-            
+
             // Should have keyframes
             prop_assert!(
                 !keyframes.is_empty(),
@@ -890,7 +1062,7 @@ mod prop_tests {
 
             // Generate CSS
             let css = engine.generate_css(&anim);
-            
+
             // Should have single @keyframes block
             let keyframes_count = css.matches("@keyframes").count();
             prop_assert_eq!(
@@ -918,9 +1090,9 @@ mod prop_tests {
                 name: preset.clone(),
                 ..Default::default()
             };
-            
+
             let keyframes = engine.get_keyframes(&anim);
-            
+
             // Keyframes should be sorted by percentage
             for i in 1..keyframes.len() {
                 prop_assert!(
@@ -940,9 +1112,9 @@ mod prop_tests {
                 name: preset.clone(),
                 ..Default::default()
             };
-            
+
             let css = engine.generate_css(&anim);
-            
+
             // Should have balanced braces
             let open_braces = css.chars().filter(|&c| c == '{').count();
             let close_braces = css.chars().filter(|&c| c == '}').count();

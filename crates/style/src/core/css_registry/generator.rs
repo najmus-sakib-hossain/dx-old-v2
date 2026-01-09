@@ -79,7 +79,7 @@ impl CssPropertyGenerator {
     /// - `.dx/serializer/css-properties.machine` - Binary machine format
     pub fn generate(&self) -> Result<GeneratorResult, GeneratorError> {
         let properties = get_all_css_properties();
-        
+
         // Ensure directories exist
         fs::create_dir_all(&self.style_dir)?;
         fs::create_dir_all(&self.serializer_dir)?;
@@ -103,7 +103,7 @@ impl CssPropertyGenerator {
         fs::write(&machine_path, &machine.data)?;
 
         // Count categories
-        let categories: std::collections::HashSet<_> = 
+        let categories: std::collections::HashSet<_> =
             properties.iter().map(|p| &p.category).collect();
 
         Ok(GeneratorResult {
@@ -121,30 +121,30 @@ impl CssPropertyGenerator {
 
         for prop in properties {
             // Store property definition: p:{name}|cat -> category
-            doc.context.insert(
-                format!("p:{}|cat", prop.name),
-                DxLlmValue::Str(prop.category.clone()),
-            );
+            doc.context
+                .insert(format!("p:{}|cat", prop.name), DxLlmValue::Str(prop.category.clone()));
 
             // Store values: p:{name}|val -> [values]
             if !prop.values.is_empty() {
                 doc.context.insert(
                     format!("p:{}|val", prop.name),
-                    DxLlmValue::Arr(prop.values.iter().map(|v| DxLlmValue::Str(v.clone())).collect()),
+                    DxLlmValue::Arr(
+                        prop.values.iter().map(|v| DxLlmValue::Str(v.clone())).collect(),
+                    ),
                 );
             }
 
             // Store numeric flag: p:{name}|num -> bool
-            doc.context.insert(
-                format!("p:{}|num", prop.name),
-                DxLlmValue::Bool(prop.accepts_numeric),
-            );
+            doc.context
+                .insert(format!("p:{}|num", prop.name), DxLlmValue::Bool(prop.accepts_numeric));
 
             // Store valid units: p:{name}|units -> [units]
             if !prop.valid_units.is_empty() {
                 doc.context.insert(
                     format!("p:{}|units", prop.name),
-                    DxLlmValue::Arr(prop.valid_units.iter().map(|u| DxLlmValue::Str(u.clone())).collect()),
+                    DxLlmValue::Arr(
+                        prop.valid_units.iter().map(|u| DxLlmValue::Str(u.clone())).collect(),
+                    ),
                 );
             }
 
@@ -198,7 +198,11 @@ impl CssPropertyGenerator {
                 if prop.accepts_numeric {
                     out.push_str(&format!("p:{}|num=true\n", prop.name));
                     if !prop.valid_units.is_empty() {
-                        out.push_str(&format!("p:{}|units=[{}]\n", prop.name, prop.valid_units.join(",")));
+                        out.push_str(&format!(
+                            "p:{}|units=[{}]\n",
+                            prop.name,
+                            prop.valid_units.join(",")
+                        ));
                     }
                 }
             }

@@ -128,34 +128,45 @@ impl ThemeGenerator {
     /// Generate theme from a source color
     ///
     /// **Validates: Requirements 5.1, 5.3, 5.4, 5.5**
+    #[tracing::instrument(skip(self), fields(color = ?color))]
     pub fn from_color(&self, color: Argb) -> GeneratedTheme {
+        use tracing::{debug, info};
+
+        debug!("Generating theme from source color");
         let theme = ThemeBuilder::with_source(color).build();
-        
-        GeneratedTheme {
+
+        let result = GeneratedTheme {
             source: color,
             light: self.extract_tokens(&theme, false),
             dark: self.extract_tokens(&theme, true),
             overrides: self.overrides.clone(),
-        }
+        };
+
+        info!("Theme generation complete");
+        result
     }
 
     /// Generate theme from hex color string
     ///
     /// **Validates: Requirements 5.1**
+    #[tracing::instrument(skip(self))]
     pub fn from_hex(&self, hex: &str) -> Result<GeneratedTheme, ThemeError> {
-        let color = Self::parse_hex(hex)?;
+        use tracing::{debug, error};
+
+        debug!("Parsing hex color");
+        let color = Self::parse_hex(hex).map_err(|e| {
+            error!(hex, error = %e, "Failed to parse hex color");
+            e
+        })?;
         Ok(self.from_color(color))
     }
 
     /// Parse hex color string to Argb
     fn parse_hex(hex: &str) -> Result<Argb, ThemeError> {
         let hex = hex.trim_start_matches('#');
-        
+
         if hex.len() != 6 && hex.len() != 8 {
-            return Err(ThemeError::InvalidColor(format!(
-                "Invalid hex color length: {}",
-                hex
-            )));
+            return Err(ThemeError::InvalidColor(format!("Invalid hex color length: {}", hex)));
         }
 
         let r = u8::from_str_radix(&hex[0..2], 16)
@@ -188,7 +199,7 @@ impl ThemeGenerator {
     fn extract_dominant_color(&self, image_bytes: &[u8]) -> Result<Argb, ThemeError> {
         // Simple implementation: look for PNG/JPEG header and extract average color
         // This is a simplified version - real implementation would use image crate
-        
+
         if image_bytes.len() < 8 {
             return Err(ThemeError::ImageError("Image too small".to_string()));
         }
@@ -347,7 +358,7 @@ impl ThemeGenerator {
         for (bg_name, fg_name) in &pairs {
             let bg = self.get_token_value(&theme.light, bg_name);
             let fg = self.get_token_value(&theme.light, fg_name);
-            
+
             if let (Some(bg_color), Some(fg_color)) = (bg, fg) {
                 let ratio = Self::calculate_contrast_ratio(&bg_color, &fg_color);
                 if ratio < 4.5 {
@@ -366,7 +377,7 @@ impl ThemeGenerator {
         for (bg_name, fg_name) in &pairs {
             let bg = self.get_token_value(&theme.dark, bg_name);
             let fg = self.get_token_value(&theme.dark, fg_name);
-            
+
             if let (Some(bg_color), Some(fg_color)) = (bg, fg) {
                 let ratio = Self::calculate_contrast_ratio(&bg_color, &fg_color);
                 if ratio < 4.5 {
@@ -535,11 +546,30 @@ impl ThemeGenerator {
     /// Get all token names
     pub fn token_names() -> Vec<&'static str> {
         vec![
-            "background", "foreground", "card", "card_foreground",
-            "popover", "popover_foreground", "primary", "primary_foreground",
-            "secondary", "secondary_foreground", "muted", "muted_foreground",
-            "accent", "accent_foreground", "destructive", "destructive_foreground",
-            "border", "input", "ring", "chart_1", "chart_2", "chart_3", "chart_4", "chart_5",
+            "background",
+            "foreground",
+            "card",
+            "card_foreground",
+            "popover",
+            "popover_foreground",
+            "primary",
+            "primary_foreground",
+            "secondary",
+            "secondary_foreground",
+            "muted",
+            "muted_foreground",
+            "accent",
+            "accent_foreground",
+            "destructive",
+            "destructive_foreground",
+            "border",
+            "input",
+            "ring",
+            "chart_1",
+            "chart_2",
+            "chart_3",
+            "chart_4",
+            "chart_5",
         ]
     }
 }
@@ -549,7 +579,6 @@ impl Default for ThemeGenerator {
         Self::new()
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -643,8 +672,7 @@ mod tests {
 
     #[test]
     fn test_with_override() {
-        let generator = ThemeGenerator::new()
-            .with_override("primary", "oklch(0.5 0.2 280)");
+        let generator = ThemeGenerator::new().with_override("primary", "oklch(0.5 0.2 280)");
         let color = Argb::new(255, 103, 80, 164);
         let theme = generator.from_color(color);
 
@@ -724,8 +752,7 @@ mod prop_tests {
     use proptest::prelude::*;
 
     fn arb_color() -> impl Strategy<Value = Argb> {
-        (0u8..=255u8, 0u8..=255u8, 0u8..=255u8)
-            .prop_map(|(r, g, b)| Argb::new(255, r, g, b))
+        (0u8..=255u8, 0u8..=255u8, 0u8..=255u8).prop_map(|(r, g, b)| Argb::new(255, r, g, b))
     }
 
     fn arb_hex_color() -> impl Strategy<Value = String> {

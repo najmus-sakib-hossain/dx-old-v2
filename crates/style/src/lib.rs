@@ -2,6 +2,9 @@
 //!
 //! This crate is part of the DX ecosystem.
 
+// Enforce zero warnings in production code
+#![deny(warnings)]
+
 use std::path::PathBuf;
 
 // Export all modules
@@ -32,46 +35,36 @@ pub mod prelude {
 }
 
 /// Errors that can occur during style compilation.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum StyleError {
     /// Failed to read the input file
+    #[error("Failed to read input file {path:?}: {source}")]
     InputReadError {
         path: PathBuf,
         source: std::io::Error,
     },
     /// Failed to write the output file
+    #[error("Failed to write output file {path:?}: {source}")]
     OutputWriteError {
         path: PathBuf,
         source: std::io::Error,
     },
     /// Style engine is not initialized
+    #[error("Style engine is not initialized")]
     EngineNotInitialized,
-}
-
-impl std::fmt::Display for StyleError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InputReadError { path, source } => {
-                write!(f, "Failed to read input file {:?}: {}", path, source)
-            }
-            Self::OutputWriteError { path, source } => {
-                write!(f, "Failed to write output file {:?}: {}", path, source)
-            }
-            Self::EngineNotInitialized => {
-                write!(f, "Style engine is not initialized")
-            }
-        }
-    }
-}
-
-impl std::error::Error for StyleError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InputReadError { source, .. } => Some(source),
-            Self::OutputWriteError { source, .. } => Some(source),
-            Self::EngineNotInitialized => None,
-        }
-    }
+    /// Parse error with optional location info
+    #[error("Parse error at {line}:{column}: {message}")]
+    ParseError {
+        message: String,
+        line: usize,
+        column: usize,
+    },
+    /// Binary format error
+    #[error("Binary format error: {0}")]
+    BinaryError(#[from] crate::binary::dawn::BinaryDawnError),
+    /// Theme generation error
+    #[error("Theme error: {0}")]
+    ThemeError(String),
 }
 
 /// Compile CSS from HTML input to Binary Dawn format output.
@@ -103,28 +96,43 @@ impl std::error::Error for StyleError {
 ///     Err(e) => eprintln!("Compilation failed: {}", e),
 /// }
 /// ```
+#[tracing::instrument(skip_all, fields(input = %input.display(), output = %output.display()))]
 pub fn compile(input: PathBuf, output: PathBuf) -> Result<(), StyleError> {
     use crate::binary::dawn::BinaryDawnWriter;
     use crate::parser::extract_classes_fast;
     use std::fs;
+    use tracing::{debug, error, info};
+
+    debug!("Reading input HTML file");
 
     // Read input HTML file
-    let html_bytes = fs::read(&input).map_err(|e| StyleError::InputReadError {
-        path: input.clone(),
-        source: e,
+    let html_bytes = fs::read(&input).map_err(|e| {
+        error!(path = %input.display(), error = %e, "Failed to read input file");
+        StyleError::InputReadError {
+            path: input.clone(),
+            source: e,
+        }
     })?;
+
+    debug!(size_bytes = html_bytes.len(), "Input file read successfully");
 
     // Extract classes from HTML
     let extracted = extract_classes_fast(&html_bytes, 256);
+    debug!(class_count = extracted.classes.len(), "Extracted classes from HTML");
 
     if extracted.classes.is_empty() {
+        debug!("No classes found, writing empty Binary Dawn file");
         // Write empty Binary Dawn file
         let writer = BinaryDawnWriter::new();
         let data = writer.build();
-        fs::write(&output, &data).map_err(|e| StyleError::OutputWriteError {
-            path: output.clone(),
-            source: e,
+        fs::write(&output, &data).map_err(|e| {
+            error!(path = %output.display(), error = %e, "Failed to write output file");
+            StyleError::OutputWriteError {
+                path: output.clone(),
+                source: e,
+            }
         })?;
+        info!(output = %output.display(), "Compilation complete (empty output)");
         return Ok(());
     }
 
@@ -139,6 +147,8 @@ pub fn compile(input: PathBuf, output: PathBuf) -> Result<(), StyleError> {
     let mut sorted_classes: Vec<String> = extracted.classes.into_iter().collect();
     sorted_classes.sort();
 
+    debug!(unique_classes = sorted_classes.len(), "Processing sorted classes");
+
     for class in &sorted_classes {
         if let Some(css) = engine.css_for_class(class) {
             writer.add_style(id_counter, &css);
@@ -146,12 +156,25 @@ pub fn compile(input: PathBuf, output: PathBuf) -> Result<(), StyleError> {
         }
     }
 
+    debug!(styles_generated = id_counter, "CSS generation complete");
+
     // Build and write Binary Dawn output
     let data = writer.build();
-    fs::write(&output, &data).map_err(|e| StyleError::OutputWriteError {
-        path: output.clone(),
-        source: e,
+    fs::write(&output, &data).map_err(|e| {
+        error!(path = %output.display(), error = %e, "Failed to write output file");
+        StyleError::OutputWriteError {
+            path: output.clone(),
+            source: e,
+        }
     })?;
+
+    info!(
+        output = %output.display(),
+        classes = sorted_classes.len(),
+        styles = id_counter,
+        output_bytes = data.len(),
+        "Compilation complete"
+    );
 
     Ok(())
 }
@@ -159,7 +182,6 @@ pub fn compile(input: PathBuf, output: PathBuf) -> Result<(), StyleError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
 
     /// Test that core functionality works without async runtime.
     /// This test verifies that the compile() function and Binary Dawn operations

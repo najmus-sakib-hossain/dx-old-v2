@@ -16,7 +16,11 @@ pub enum CssMatch {
     /// Matched property with keyword value (e.g., "display-flex")
     PropertyValue { property: String, value: String },
     /// Matched property with numeric value (e.g., "width-100px")
-    PropertyNumeric { property: String, value: String, unit: String },
+    PropertyNumeric {
+        property: String,
+        value: String,
+        unit: String,
+    },
     /// CSS custom property (e.g., "--my-var-blue")
     CustomProperty { name: String, value: String },
 }
@@ -62,7 +66,9 @@ impl CssPropertyRegistry {
 
     /// Load registry from machine format bytes
     pub fn from_machine_format(data: &[u8]) -> Result<Self, String> {
-        let machine = MachineFormat { data: data.to_vec() };
+        let machine = MachineFormat {
+            data: data.to_vec(),
+        };
         let doc = machine_to_document(&machine)
             .map_err(|e| format!("Failed to parse machine format: {}", e))?;
 
@@ -72,9 +78,10 @@ impl CssPropertyRegistry {
         for (key, value) in &doc.context {
             if let Some(rest) = key.strip_prefix("p:") {
                 if let Some((name, field)) = rest.split_once('|') {
-                    let prop = registry.properties.entry(name.to_string()).or_insert_with(|| {
-                        CssPropertyDef::new(name, "unknown")
-                    });
+                    let prop = registry
+                        .properties
+                        .entry(name.to_string())
+                        .or_insert_with(|| CssPropertyDef::new(name, "unknown"));
 
                     match field {
                         "cat" => {
@@ -84,9 +91,16 @@ impl CssPropertyRegistry {
                         }
                         "val" => {
                             if let DxLlmValue::Arr(arr) = value {
-                                prop.values = arr.iter().filter_map(|v| {
-                                    if let DxLlmValue::Str(s) = v { Some(s.clone()) } else { None }
-                                }).collect();
+                                prop.values = arr
+                                    .iter()
+                                    .filter_map(|v| {
+                                        if let DxLlmValue::Str(s) = v {
+                                            Some(s.clone())
+                                        } else {
+                                            None
+                                        }
+                                    })
+                                    .collect();
                             }
                         }
                         "num" => {
@@ -96,9 +110,16 @@ impl CssPropertyRegistry {
                         }
                         "units" => {
                             if let DxLlmValue::Arr(arr) = value {
-                                prop.valid_units = arr.iter().filter_map(|v| {
-                                    if let DxLlmValue::Str(s) = v { Some(s.clone()) } else { None }
-                                }).collect();
+                                prop.valid_units = arr
+                                    .iter()
+                                    .filter_map(|v| {
+                                        if let DxLlmValue::Str(s) = v {
+                                            Some(s.clone())
+                                        } else {
+                                            None
+                                        }
+                                    })
+                                    .collect();
                             }
                         }
                         _ => {}
@@ -106,9 +127,16 @@ impl CssPropertyRegistry {
                 }
             } else if let Some(cat) = key.strip_prefix("cat:") {
                 if let DxLlmValue::Arr(arr) = value {
-                    let props: Vec<String> = arr.iter().filter_map(|v| {
-                        if let DxLlmValue::Str(s) = v { Some(s.clone()) } else { None }
-                    }).collect();
+                    let props: Vec<String> = arr
+                        .iter()
+                        .filter_map(|v| {
+                            if let DxLlmValue::Str(s) = v {
+                                Some(s.clone())
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
                     registry.categories.insert(cat.to_string(), props);
                 }
             }
@@ -121,7 +149,11 @@ impl CssPropertyRegistry {
     pub fn from_builtin() -> Self {
         let mut registry = Self::new();
         for prop in super::database::get_all_css_properties() {
-            registry.categories.entry(prop.category.clone()).or_default().push(prop.name.clone());
+            registry
+                .categories
+                .entry(prop.category.clone())
+                .or_default()
+                .push(prop.name.clone());
             registry.properties.insert(prop.name.clone(), prop);
         }
         registry
@@ -153,7 +185,8 @@ impl CssPropertyRegistry {
 
                 // Check numeric values with units
                 if def.accepts_numeric {
-                    if let Some((num, unit)) = self.parse_numeric_value(val_part, &def.valid_units) {
+                    if let Some((num, unit)) = self.parse_numeric_value(val_part, &def.valid_units)
+                    {
                         return Some(CssMatch::PropertyNumeric {
                             property: prop_part.to_string(),
                             value: num,
@@ -181,7 +214,7 @@ impl CssPropertyRegistry {
         // Try to find where the number ends and unit begins
         let mut num_end = 0;
         let chars: Vec<char> = value.chars().collect();
-        
+
         for (i, ch) in chars.iter().enumerate() {
             if ch.is_ascii_digit() || *ch == '.' || *ch == '-' {
                 num_end = i + 1;
@@ -247,7 +280,7 @@ impl CssPropertyRegistry {
     fn emit_unknown_warning(&mut self, class: &str, property: &str) {
         // Find similar properties for suggestion
         let suggestion = self.find_similar_property(property);
-        
+
         self.warnings.push(PropertyWarning {
             class_name: class.to_string(),
             message: format!("Unknown CSS property: '{}'", property),
@@ -258,7 +291,7 @@ impl CssPropertyRegistry {
     /// Find a similar property name for suggestions
     fn find_similar_property(&self, property: &str) -> Option<String> {
         let mut best_match: Option<(&str, usize)> = None;
-        
+
         for name in self.properties.keys() {
             let distance = Self::levenshtein_distance(property, name);
             if distance <= 3 {
@@ -278,19 +311,29 @@ impl CssPropertyRegistry {
         let m = a_chars.len();
         let n = b_chars.len();
 
-        if m == 0 { return n; }
-        if n == 0 { return m; }
+        if m == 0 {
+            return n;
+        }
+        if n == 0 {
+            return m;
+        }
 
         let mut dp = vec![vec![0usize; n + 1]; m + 1];
-        for i in 0..=m { dp[i][0] = i; }
-        for j in 0..=n { dp[0][j] = j; }
+        for i in 0..=m {
+            dp[i][0] = i;
+        }
+        for j in 0..=n {
+            dp[0][j] = j;
+        }
 
         for i in 1..=m {
             for j in 1..=n {
-                let cost = if a_chars[i - 1] == b_chars[j - 1] { 0 } else { 1 };
-                dp[i][j] = (dp[i - 1][j] + 1)
-                    .min(dp[i][j - 1] + 1)
-                    .min(dp[i - 1][j - 1] + cost);
+                let cost = if a_chars[i - 1] == b_chars[j - 1] {
+                    0
+                } else {
+                    1
+                };
+                dp[i][j] = (dp[i - 1][j] + 1).min(dp[i][j - 1] + 1).min(dp[i - 1][j - 1] + cost);
             }
         }
 
@@ -305,7 +348,11 @@ impl CssPropertyRegistry {
             CssMatch::PropertyValue { property, value } => {
                 format!("{}: {}", property, value)
             }
-            CssMatch::PropertyNumeric { property, value, unit } => {
+            CssMatch::PropertyNumeric {
+                property,
+                value,
+                unit,
+            } => {
                 format!("{}: {}{}", property, value, unit)
             }
             CssMatch::CustomProperty { name, value } => {
@@ -353,7 +400,7 @@ mod tests {
     #[test]
     fn test_matches_property_value() {
         let mut registry = CssPropertyRegistry::from_builtin();
-        
+
         let result = registry.matches_property("display-flex");
         assert!(result.is_some());
         if let Some(CssMatch::PropertyValue { property, value }) = result {
@@ -367,10 +414,15 @@ mod tests {
     #[test]
     fn test_matches_property_numeric() {
         let mut registry = CssPropertyRegistry::from_builtin();
-        
+
         let result = registry.matches_property("width-100px");
         assert!(result.is_some());
-        if let Some(CssMatch::PropertyNumeric { property, value, unit }) = result {
+        if let Some(CssMatch::PropertyNumeric {
+            property,
+            value,
+            unit,
+        }) = result
+        {
             assert_eq!(property, "width");
             assert_eq!(value, "100");
             assert_eq!(unit, "px");
@@ -382,7 +434,7 @@ mod tests {
     #[test]
     fn test_matches_custom_property() {
         let mut registry = CssPropertyRegistry::from_builtin();
-        
+
         let result = registry.matches_property("--my-var-blue");
         assert!(result.is_some());
         if let Some(CssMatch::CustomProperty { name, value }) = result {
@@ -396,7 +448,7 @@ mod tests {
     #[test]
     fn test_unknown_property_warning() {
         let mut registry = CssPropertyRegistry::from_builtin();
-        
+
         // Unknown property should still match but emit warning
         let result = registry.matches_property("unknownprop-value");
         assert!(result.is_some());
@@ -406,7 +458,7 @@ mod tests {
     #[test]
     fn test_generate_css() {
         let registry = CssPropertyRegistry::from_builtin();
-        
+
         let css = registry.generate_css(&CssMatch::PropertyValue {
             property: "display".to_string(),
             value: "flex".to_string(),
@@ -429,7 +481,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -438,17 +489,30 @@ mod prop_tests {
     // Arbitrary generators for CSS property testing
     fn arb_property_name() -> impl Strategy<Value = String> {
         prop::sample::select(vec![
-            "display", "position", "width", "height", "margin", "padding",
-            "flex-direction", "justify-content", "align-items", "gap",
-            "font-size", "line-height", "color", "background-color",
-        ]).prop_map(|s| s.to_string())
+            "display",
+            "position",
+            "width",
+            "height",
+            "margin",
+            "padding",
+            "flex-direction",
+            "justify-content",
+            "align-items",
+            "gap",
+            "font-size",
+            "line-height",
+            "color",
+            "background-color",
+        ])
+        .prop_map(|s| s.to_string())
     }
 
     fn arb_keyword_value() -> impl Strategy<Value = String> {
         prop::sample::select(vec![
-            "flex", "block", "grid", "none", "auto", "center", "start", "end",
-            "row", "column", "nowrap", "wrap", "stretch", "baseline",
-        ]).prop_map(|s| s.to_string())
+            "flex", "block", "grid", "none", "auto", "center", "start", "end", "row", "column",
+            "nowrap", "wrap", "stretch", "baseline",
+        ])
+        .prop_map(|s| s.to_string())
     }
 
     fn arb_numeric_value() -> impl Strategy<Value = (String, String)> {
@@ -474,17 +538,17 @@ mod prop_tests {
         ) {
             let mut registry = CssPropertyRegistry::from_builtin();
             let class_name = format!("{}-{}", property, value);
-            
+
             if let Some(match_) = registry.matches_property(&class_name) {
                 let css = registry.generate_css(&match_);
-                
+
                 // CSS should contain the property name
                 prop_assert!(
                     css.contains(&property),
                     "Generated CSS '{}' should contain property '{}'",
                     css, property
                 );
-                
+
                 // CSS should be in valid format "property: value"
                 prop_assert!(
                     css.contains(": "),
@@ -502,17 +566,17 @@ mod prop_tests {
         ) {
             let mut registry = CssPropertyRegistry::from_builtin();
             let class_name = format!("width-{}{}", num, unit);
-            
+
             if let Some(match_) = registry.matches_property(&class_name) {
                 let css = registry.generate_css(&match_);
-                
+
                 // CSS should contain the numeric value
                 prop_assert!(
                     css.contains(&num),
                     "Generated CSS '{}' should contain numeric value '{}'",
                     css, num
                 );
-                
+
                 // CSS should contain the unit
                 prop_assert!(
                     css.contains(&unit),
@@ -530,22 +594,22 @@ mod prop_tests {
         ) {
             let mut registry = CssPropertyRegistry::from_builtin();
             let class_name = format!("--{}-{}", name, value);
-            
-            if let Some(CssMatch::CustomProperty { name: prop_name, value: prop_value }) = 
-                registry.matches_property(&class_name) 
+
+            if let Some(CssMatch::CustomProperty { name: prop_name, value: prop_value }) =
+                registry.matches_property(&class_name)
             {
-                let css = registry.generate_css(&CssMatch::CustomProperty { 
-                    name: prop_name.clone(), 
-                    value: prop_value.clone() 
+                let css = registry.generate_css(&CssMatch::CustomProperty {
+                    name: prop_name.clone(),
+                    value: prop_value.clone()
                 });
-                
+
                 // CSS should start with --
                 prop_assert!(
                     css.starts_with("--"),
                     "Custom property CSS '{}' should start with '--'",
                     css
                 );
-                
+
                 // CSS should contain the value
                 prop_assert!(
                     css.contains(&prop_value),
@@ -565,31 +629,31 @@ mod prop_tests {
             value in "[a-z]{3,10}"
         ) {
             let mut registry = CssPropertyRegistry::from_builtin();
-            
+
             // Create a class with an unknown property (prefix with 'x' to ensure it's unknown)
             let unknown_prop = format!("x{}", prop_name);
             let class_name = format!("{}-{}", unknown_prop, value);
-            
+
             // Clear any previous warnings
             registry.clear_warnings();
-            
+
             // Should still match (fail-open behavior)
             let result = registry.matches_property(&class_name);
-            
+
             // Should produce a match (CSS is generated)
             prop_assert!(
                 result.is_some(),
                 "Unknown property '{}' should still produce a match (fail-open)",
                 class_name
             );
-            
+
             // Should emit a warning
             prop_assert!(
                 !registry.warnings().is_empty(),
                 "Unknown property '{}' should emit a warning",
                 class_name
             );
-            
+
             // Warning should mention the unknown property
             let warning = &registry.warnings()[0];
             prop_assert!(
@@ -597,7 +661,7 @@ mod prop_tests {
                 "Warning message '{}' should mention the unknown property '{}'",
                 warning.message, unknown_prop
             );
-            
+
             // Should still generate valid CSS
             if let Some(match_) = result {
                 let css = registry.generate_css(&match_);

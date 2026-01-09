@@ -77,10 +77,7 @@ impl ManifestTracker {
     /// **Validates: Requirements 9.10, 11.10**
     pub fn track(&mut self, source_path: &str, output_path: &str, content: &[u8], file_type: &str) {
         let hash = Self::compute_hash(content);
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         let entry = ManifestEntry {
             source_path: source_path.to_string(),
@@ -106,19 +103,19 @@ impl ManifestTracker {
     /// Save manifest to file
     pub fn save(&self) -> Result<(), std::io::Error> {
         let content = self.to_json();
-        
+
         // Ensure parent directory exists
         if let Some(parent) = self.manifest_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        
+
         std::fs::write(&self.manifest_path, content)
     }
 
     /// Convert manifest to JSON
     pub fn to_json(&self) -> String {
         let mut json = String::from("{\n  \"entries\": [\n");
-        
+
         let entries: Vec<_> = self.entries.values().collect();
         for (i, entry) in entries.iter().enumerate() {
             json.push_str(&format!(
@@ -134,7 +131,7 @@ impl ManifestTracker {
             }
             json.push('\n');
         }
-        
+
         json.push_str("  ]\n}");
         json
     }
@@ -216,7 +213,7 @@ impl FeatureFlags {
     /// Load from DX Serializer format
     pub fn from_dxs(content: &str) -> Self {
         let mut flags = Self::default();
-        
+
         for line in content.lines() {
             let line = line.trim();
             if let Some((key, value)) = line.split_once('=') {
@@ -232,7 +229,7 @@ impl FeatureFlags {
                 }
             }
         }
-        
+
         flags
     }
 
@@ -260,20 +257,20 @@ impl DxSerializerRoundTrip {
     pub fn llm_to_machine(llm_content: &str) -> Vec<u8> {
         // Simplified conversion - in production would use dx-serializer crate
         let mut machine = Vec::new();
-        
+
         // Magic header
         machine.extend_from_slice(b"DXMF");
-        
+
         // Version
         machine.push(1);
-        
+
         // Content length
         let len = llm_content.len() as u32;
         machine.extend_from_slice(&len.to_le_bytes());
-        
+
         // Content (compressed in production)
         machine.extend_from_slice(llm_content.as_bytes());
-        
+
         machine
     }
 
@@ -286,9 +283,8 @@ impl DxSerializerRoundTrip {
 
         // Skip version (1 byte) and length (4 bytes)
         let content = &machine_content[9..];
-        
-        String::from_utf8(content.to_vec())
-            .map_err(|e| format!("Invalid UTF-8: {}", e))
+
+        String::from_utf8(content.to_vec()).map_err(|e| format!("Invalid UTF-8: {}", e))
     }
 
     /// Verify round-trip preserves semantic equivalence
@@ -345,22 +341,17 @@ impl AutoGroupingIntegration {
     /// Check if a class should be processed by auto-grouping
     pub fn should_auto_group(class: &str) -> bool {
         // Don't auto-group special classes
-        !class.starts_with("animate-") &&
-        !class.starts_with("@") &&
-        !class.contains('[') &&
-        !class.starts_with("--")
+        !class.starts_with("animate-")
+            && !class.starts_with("@")
+            && !class.contains('[')
+            && !class.starts_with("--")
     }
 
     /// Extract groupable classes from a list
     pub fn filter_groupable(classes: &[String]) -> Vec<String> {
-        classes
-            .iter()
-            .filter(|c| Self::should_auto_group(c))
-            .cloned()
-            .collect()
+        classes.iter().filter(|c| Self::should_auto_group(c)).cloned().collect()
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -376,14 +367,14 @@ mod tests {
     #[test]
     fn test_manifest_tracker_track() {
         let mut tracker = ManifestTracker::new(".dx/serializer/manifest.json");
-        
+
         tracker.track(
             "src/styles.dxs",
             ".dx/serializer/styles.machine",
             b"test content",
             "machine",
         );
-        
+
         assert!(tracker.get(".dx/serializer/styles.machine").is_some());
         let entry = tracker.get(".dx/serializer/styles.machine").unwrap();
         assert_eq!(entry.source_path, "src/styles.dxs");
@@ -393,16 +384,16 @@ mod tests {
     #[test]
     fn test_manifest_tracker_has_changed() {
         let mut tracker = ManifestTracker::new(".dx/serializer/manifest.json");
-        
+
         let content = b"original content";
         tracker.track("src/test.dxs", "out/test.machine", content, "machine");
-        
+
         // Same content should not be changed
         assert!(!tracker.has_changed("out/test.machine", content));
-        
+
         // Different content should be changed
         assert!(tracker.has_changed("out/test.machine", b"different content"));
-        
+
         // Unknown path should be changed
         assert!(tracker.has_changed("unknown/path", content));
     }
@@ -410,9 +401,9 @@ mod tests {
     #[test]
     fn test_manifest_tracker_to_json() {
         let mut tracker = ManifestTracker::new(".dx/serializer/manifest.json");
-        
+
         tracker.track("src/a.dxs", "out/a.machine", b"content a", "machine");
-        
+
         let json = tracker.to_json();
         assert!(json.contains("\"entries\""));
         assert!(json.contains("src/a.dxs"));
@@ -423,10 +414,10 @@ mod tests {
     fn test_manifest_tracker_save() {
         let dir = tempdir().unwrap();
         let manifest_path = dir.path().join(".dx/serializer/manifest.json");
-        
+
         let mut tracker = ManifestTracker::new(&manifest_path);
         tracker.track("src/test.dxs", "out/test.machine", b"content", "machine");
-        
+
         assert!(tracker.save().is_ok());
         assert!(manifest_path.exists());
     }
@@ -454,7 +445,7 @@ mod tests {
     fn test_feature_flags_from_dxs() {
         let dxs = "css_property_registry=true\nremote_imports=false\nanimation_engine=1\n";
         let flags = FeatureFlags::from_dxs(dxs);
-        
+
         assert!(flags.css_property_registry);
         assert!(!flags.remote_imports);
         assert!(flags.animation_engine);
@@ -467,7 +458,7 @@ mod tests {
             remote_imports: false,
             ..Default::default()
         };
-        
+
         let dxs = flags.to_dxs();
         assert!(dxs.contains("css_property_registry=true"));
         assert!(dxs.contains("remote_imports=false"));
@@ -476,10 +467,10 @@ mod tests {
     #[test]
     fn test_dx_serializer_round_trip() {
         let original = "key=value\nother=data\n";
-        
+
         let machine = DxSerializerRoundTrip::llm_to_machine(original);
         let recovered = DxSerializerRoundTrip::machine_to_llm(&machine).unwrap();
-        
+
         assert_eq!(original, recovered);
     }
 
@@ -500,7 +491,7 @@ mod tests {
         let mut valid = Vec::new();
         valid.extend_from_slice(b"DXBD");
         valid.extend_from_slice(&[1, 0, 0, 0]); // Version and count
-        
+
         assert!(BinaryDawnIntegration::is_valid_binary_dawn(&valid));
         assert!(!BinaryDawnIntegration::is_valid_binary_dawn(b"invalid"));
         assert!(!BinaryDawnIntegration::is_valid_binary_dawn(b"short"));
@@ -509,7 +500,7 @@ mod tests {
     #[test]
     fn test_binary_dawn_create_header() {
         let header = BinaryDawnIntegration::create_header(5);
-        
+
         assert_eq!(&header[0..4], b"DXBD");
         assert_eq!(header.len(), 8);
     }
@@ -518,7 +509,7 @@ mod tests {
     fn test_binary_dawn_append_entry() {
         let mut buffer = Vec::new();
         BinaryDawnIntegration::append_entry(&mut buffer, 1, ".flex { display: flex; }");
-        
+
         assert!(!buffer.is_empty());
         // ID (2 bytes) + length (4 bytes) + content
         assert!(buffer.len() > 6);
@@ -543,9 +534,9 @@ mod tests {
             "@remote:style".to_string(),
             "p-4".to_string(),
         ];
-        
+
         let groupable = AutoGroupingIntegration::filter_groupable(&classes);
-        
+
         assert_eq!(groupable.len(), 3);
         assert!(groupable.contains(&"flex".to_string()));
         assert!(groupable.contains(&"items-center".to_string()));
@@ -580,27 +571,27 @@ mod prop_tests {
             content in arb_content()
         ) {
             let mut tracker = ManifestTracker::new(".dx/serializer/manifest.json");
-            
+
             tracker.track(&source_path, &output_path, content.as_bytes(), "machine");
-            
+
             // Entry should exist
             let entry = tracker.get(&output_path);
             prop_assert!(entry.is_some(), "Entry should exist for {}", output_path);
-            
+
             let entry = entry.unwrap();
-            
+
             // Source path should match
             prop_assert_eq!(
                 &entry.source_path, &source_path,
                 "Source path should match"
             );
-            
+
             // Hash should be non-empty
             prop_assert!(
                 !entry.hash.is_empty(),
                 "Hash should not be empty"
             );
-            
+
             // Timestamp should be reasonable (after year 2020)
             prop_assert!(
                 entry.timestamp > 1577836800,
@@ -616,7 +607,7 @@ mod prop_tests {
         fn prop_dx_serializer_round_trip(content in arb_content()) {
             // Convert to machine format
             let machine = DxSerializerRoundTrip::llm_to_machine(&content);
-            
+
             // Machine format should have header
             prop_assert!(
                 machine.len() >= 9,
@@ -626,14 +617,14 @@ mod prop_tests {
                 &machine[0..4], b"DXMF",
                 "Machine format should have magic header"
             );
-            
+
             // Convert back to LLM format
             let recovered = DxSerializerRoundTrip::machine_to_llm(&machine);
             prop_assert!(
                 recovered.is_ok(),
                 "Should successfully convert back to LLM format"
             );
-            
+
             // Content should be preserved
             prop_assert_eq!(
                 recovered.unwrap(), content,
@@ -652,19 +643,19 @@ mod prop_tests {
         ) {
             // Create Binary Dawn header
             let header = BinaryDawnIntegration::create_header(entry_count);
-            
+
             // Header should be valid
             prop_assert!(
                 BinaryDawnIntegration::is_valid_binary_dawn(&header),
                 "Header should be valid Binary Dawn format"
             );
-            
+
             // Create full Binary Dawn content
             let mut buffer = header;
             for id in 0..entry_count {
                 BinaryDawnIntegration::append_entry(&mut buffer, id, &css);
             }
-            
+
             // Full content should still be valid
             prop_assert!(
                 BinaryDawnIntegration::is_valid_binary_dawn(&buffer),
@@ -690,10 +681,10 @@ mod prop_tests {
                 grouping_optimizer: grouping,
                 arbitrary_values: arbitrary,
             };
-            
+
             let dxs = original.to_dxs();
             let recovered = FeatureFlags::from_dxs(&dxs);
-            
+
             prop_assert_eq!(
                 original.css_property_registry, recovered.css_property_registry,
                 "css_property_registry should be preserved"
@@ -725,13 +716,13 @@ mod prop_tests {
         fn prop_hash_consistency(content in arb_content()) {
             let mut tracker1 = ManifestTracker::new("test1.json");
             let mut tracker2 = ManifestTracker::new("test2.json");
-            
+
             tracker1.track("src", "out", content.as_bytes(), "machine");
             tracker2.track("src", "out", content.as_bytes(), "machine");
-            
+
             let hash1 = &tracker1.get("out").unwrap().hash;
             let hash2 = &tracker2.get("out").unwrap().hash;
-            
+
             prop_assert_eq!(
                 hash1, hash2,
                 "Same content should produce same hash"

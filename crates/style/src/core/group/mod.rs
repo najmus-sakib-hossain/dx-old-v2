@@ -5,6 +5,7 @@ use crate::parser::GroupEvent;
 use super::engine::StyleEngine;
 
 /// Generate a simple ISO 8601 timestamp without external dependencies.
+#[allow(dead_code)]
 fn chrono_lite_timestamp() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -56,6 +57,7 @@ fn chrono_lite_timestamp() -> String {
     )
 }
 
+#[allow(dead_code)]
 fn is_leap_year(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
 }
@@ -77,9 +79,11 @@ pub struct GroupRegistry {
     dev_selectors: AHashMap<String, String>,
     /// Track original classnames for stability across rebuilds
     /// Maps: hash of utilities -> original classname
+    #[allow(dead_code)]
     stable_classnames: AHashMap<u64, String>,
 }
 
+#[allow(dead_code)]
 impl GroupRegistry {
     pub fn new() -> Self {
         Self::default()

@@ -1,9 +1,124 @@
 /// Binary Styles Performance Benchmarks
 ///
 /// Compares all 5 optimization levels from STYLE.md
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use std::time::Duration;
 use style::binary::*;
+use style::parser::extract_classes_fast;
+
+/// Benchmark: Single class lookup (target: < 50µs)
+/// Validates README claim: "Sub-20µs class additions/removals"
+fn benchmark_class_lookup_single(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Class Lookup: Single");
+    
+    // Test various class types
+    let test_classes = vec![
+        "flex",
+        "items-center",
+        "bg-blue-500",
+        "hover:bg-blue-600",
+        "text-3xl",
+        "p-4",
+        "rounded-lg",
+        "shadow-md",
+    ];
+    
+    for class in test_classes {
+        group.bench_with_input(BenchmarkId::from_parameter(class), &class, |b, &class| {
+            b.iter(|| {
+                let id = style_name_to_id(black_box(class));
+                black_box(id)
+            });
+        });
+    }
+    
+    group.finish();
+}
+
+/// Benchmark: Batch class lookup of 100 classes (target: < 1ms)
+fn benchmark_class_lookup_batch_100(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Class Lookup: Batch 100");
+    
+    // Generate 100 realistic class names
+    let classes: Vec<String> = (0..100)
+        .map(|i| {
+            match i % 10 {
+                0 => format!("flex"),
+                1 => format!("items-center"),
+                2 => format!("p-{}", i % 8 + 1),
+                3 => format!("bg-blue-{}", (i % 9 + 1) * 100),
+                4 => format!("text-{}", ["sm", "base", "lg", "xl", "2xl"][i % 5]),
+                5 => format!("rounded-{}", ["sm", "md", "lg", "xl", "full"][i % 5]),
+                6 => format!("shadow-{}", ["sm", "md", "lg", "xl"][i % 4]),
+                7 => format!("hover:bg-blue-{}", (i % 9 + 1) * 100),
+                8 => format!("m-{}", i % 8 + 1),
+                _ => format!("gap-{}", i % 8 + 1),
+            }
+        })
+        .collect();
+    
+    let class_refs: Vec<&str> = classes.iter().map(|s| s.as_str()).collect();
+    
+    group.throughput(Throughput::Elements(100));
+    
+    group.bench_function("lookup_100_classes", |b| {
+        b.iter(|| {
+            let ids: Vec<StyleId> = class_refs
+                .iter()
+                .filter_map(|name| style_name_to_id(black_box(name)))
+                .collect();
+            black_box(ids)
+        });
+    });
+    
+    group.finish();
+}
+
+/// Benchmark: HTML extraction at various sizes
+/// Validates README claim: "SIMD-accelerated HTML parsing"
+fn benchmark_html_extraction(c: &mut Criterion) {
+    let mut group = c.benchmark_group("HTML Extraction");
+    
+    // Generate HTML of various sizes
+    fn generate_html(num_elements: usize) -> String {
+        let mut html = String::with_capacity(num_elements * 100);
+        html.push_str("<html><body>");
+        for i in 0..num_elements {
+            html.push_str(&format!(
+                r#"<div class="flex items-center p-{} bg-blue-{} text-white rounded-lg shadow-md">Element {}</div>"#,
+                i % 8 + 1,
+                (i % 9 + 1) * 100,
+                i
+            ));
+        }
+        html.push_str("</body></html>");
+        html
+    }
+    
+    let sizes = vec![
+        ("1kb", 10),
+        ("5kb", 50),
+        ("10kb", 100),
+        ("50kb", 500),
+        ("100kb", 1000),
+    ];
+    
+    for (name, num_elements) in sizes {
+        let html = generate_html(num_elements);
+        let html_bytes = html.as_bytes();
+        
+        group.throughput(Throughput::Bytes(html_bytes.len() as u64));
+        
+        group.bench_with_input(BenchmarkId::from_parameter(name), &html_bytes, |b, &data| {
+            b.iter(|| {
+                let result = extract_classes_fast(black_box(data), 256);
+                black_box(result)
+            });
+        });
+    }
+    
+    group.finish();
+}
 
 fn benchmark_level1_binary_ids(c: &mut Criterion) {
     let mut group = c.benchmark_group("Level 1: Binary IDs");
@@ -283,6 +398,9 @@ fn benchmark_scalability(c: &mut Criterion) {
 
 criterion_group!(
     benches,
+    benchmark_class_lookup_single,
+    benchmark_class_lookup_batch_100,
+    benchmark_html_extraction,
     benchmark_level1_binary_ids,
     benchmark_level2_csstext,
     benchmark_level3_combos,

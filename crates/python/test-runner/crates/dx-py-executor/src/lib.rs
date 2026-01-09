@@ -297,7 +297,7 @@ fn worker_loop(
     }
 }
 
-/// Execute a single test using the daemon pool
+/// Execute a single test using the daemon pool with crash recovery
 fn execute_test_with_daemon(
     daemon_pool: &DaemonPool,
     test: &TestCase,
@@ -310,17 +310,23 @@ fn execute_test_with_daemon(
     let daemon_worker_id = match daemon_pool.acquire_worker() {
         Ok(id) => id,
         Err(DaemonError::NoWorkerAvailable) => {
-            // Wait and retry
-            for _ in 0..10 {
-                thread::sleep(Duration::from_millis(100));
-                if let Ok(_id) = daemon_pool.acquire_worker() {
+            // Wait and retry with exponential backoff
+            let mut acquired = None;
+            for attempt in 0..10 {
+                let delay = Duration::from_millis(50 * (1 << attempt.min(4)));
+                thread::sleep(delay);
+                if let Ok(id) = daemon_pool.acquire_worker() {
+                    acquired = Some(id);
                     break;
                 }
             }
-            match daemon_pool.acquire_worker() {
-                Ok(id) => id,
-                Err(e) => {
-                    return TestResult::error(test.id, format!("Failed to acquire worker: {}", e));
+            match acquired {
+                Some(id) => id,
+                None => {
+                    return TestResult::error(
+                        test.id,
+                        "Failed to acquire worker: no workers available after retries",
+                    );
                 }
             }
         }
@@ -329,8 +335,8 @@ fn execute_test_with_daemon(
         }
     };
 
-    // Execute the test
-    let result = match daemon_pool.execute_test(daemon_worker_id, test) {
+    // Execute the test with automatic crash recovery
+    let result = match daemon_pool.execute_test_with_recovery(daemon_worker_id, test) {
         Ok(result) => result,
         Err(DaemonError::Timeout(duration)) => {
             // Handle timeout - restart the worker
@@ -343,7 +349,11 @@ fn execute_test_with_daemon(
                 duration: start.elapsed(),
                 stdout: String::new(),
                 stderr: String::new(),
-                traceback: None,
+                traceback: Some(format!(
+                    "Test '{}' exceeded timeout of {:?}",
+                    test.full_name(),
+                    duration
+                )),
                 assertions: AssertionStats::default(),
                 assertion_failure: None,
             }
@@ -359,7 +369,11 @@ fn execute_test_with_daemon(
                 duration: start.elapsed(),
                 stdout: String::new(),
                 stderr: String::new(),
-                traceback: None,
+                traceback: Some(format!(
+                    "Worker crashed while executing test '{}': {}",
+                    test.full_name(),
+                    msg
+                )),
                 assertions: AssertionStats::default(),
                 assertion_failure: None,
             }

@@ -33,6 +33,8 @@
         "runtime\\target\\release\\dx-py.exe *",
         "./runtime/target/release/dx-py.exe *",
         "type *",
-        "wc *"
+        "wc *",
+        "where.exe *",
+        "C:\\Users\\Computer\\AppData\\Local\\Microsoft\\WindowsApps\\python.exe *"
     ]
 }

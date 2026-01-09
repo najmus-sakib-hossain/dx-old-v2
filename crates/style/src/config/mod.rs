@@ -64,7 +64,7 @@ impl Config {
             let content = fs::read_to_string(dxs_path)?;
             return Self::from_dxs_content(&content);
         }
-        
+
         // Fall back to .toml format (legacy) using dx-serializer's converter
         let toml_path = ".dx/config.toml";
         if std::path::Path::new(toml_path).exists() {
@@ -74,10 +74,10 @@ impl Config {
                 .map_err(|e| format!("Failed to convert TOML to DX: {}", e))?;
             return Self::from_dxs_content(&dxs_content);
         }
-        
+
         Err("No configuration file found (.dx/config.dxs or .dx/config.toml)".into())
     }
-    
+
     /// Parse configuration from DX Serializer format content
     fn from_dxs_content(content: &str) -> Result<Self, Box<dyn std::error::Error>> {
         // Parse DX format into a structured config
@@ -96,55 +96,60 @@ impl Config {
             force_write: false,
             debounce_ms: FormatConfig::default_debounce(),
         };
-        
+
         let mut current_section = String::new();
-        
+
         for line in content.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            
+
             // Handle section headers
             if line.starts_with('[') && line.ends_with(']') {
-                current_section = line[1..line.len()-1].trim().trim_matches('"').to_string();
+                current_section = line[1..line.len() - 1].trim().trim_matches('"').to_string();
                 continue;
             }
-            
+
             // Handle key=value pairs
             if let Some(eq_pos) = line.find('=') {
                 let key = line[..eq_pos].trim().trim_matches('"');
                 let value = line[eq_pos + 1..].trim().trim_matches('"');
-                
+
                 match current_section.as_str() {
-                    "paths" => {
-                        match key {
-                            "html_dir" => paths.html_dir = value.to_string(),
-                            "index_file" => paths.index_file = value.to_string(),
-                            "css_file" => paths.css_file = value.to_string(),
-                            "style_dir" => paths.style_dir = Some(value.to_string()),
-                            "cache_dir" => paths.cache_dir = Some(value.to_string()),
-                            _ => {}
-                        }
-                    }
+                    "paths" => match key {
+                        "html_dir" => paths.html_dir = value.to_string(),
+                        "index_file" => paths.index_file = value.to_string(),
+                        "css_file" => paths.css_file = value.to_string(),
+                        "style_dir" => paths.style_dir = Some(value.to_string()),
+                        "cache_dir" => paths.cache_dir = Some(value.to_string()),
+                        _ => {}
+                    },
                     "watch" => {
                         if key == "debounce_ms" {
                             watch.debounce_ms = value.parse().ok();
                         }
                     }
-                    "format" => {
-                        match key {
-                            "delay_ms" => format.delay_ms = value.parse().unwrap_or(FormatConfig::default_delay()),
-                            "interval_ms" => format.interval_ms = value.parse().unwrap_or(FormatConfig::default_interval()),
-                            "force_write" => format.force_write = value == "true",
-                            "debounce_ms" => format.debounce_ms = value.parse().unwrap_or(FormatConfig::default_debounce()),
-                            _ => {}
+                    "format" => match key {
+                        "delay_ms" => {
+                            format.delay_ms = value.parse().unwrap_or(FormatConfig::default_delay())
                         }
-                    }
+                        "interval_ms" => {
+                            format.interval_ms =
+                                value.parse().unwrap_or(FormatConfig::default_interval())
+                        }
+                        "force_write" => format.force_write = value == "true",
+                        "debounce_ms" => {
+                            format.debounce_ms =
+                                value.parse().unwrap_or(FormatConfig::default_debounce())
+                        }
+                        _ => {}
+                    },
                     _ => {
                         // Handle top-level keys or keys with section prefix
                         if key.starts_with("paths.") || key.contains("|paths|") {
-                            let subkey = key.trim_start_matches("paths.").split('|').last().unwrap_or(key);
+                            let subkey =
+                                key.trim_start_matches("paths.").split('|').last().unwrap_or(key);
                             match subkey {
                                 "html_dir" => paths.html_dir = value.to_string(),
                                 "index_file" => paths.index_file = value.to_string(),
@@ -158,7 +163,7 @@ impl Config {
                 }
             }
         }
-        
+
         Ok(Config {
             paths,
             watch: Some(watch),

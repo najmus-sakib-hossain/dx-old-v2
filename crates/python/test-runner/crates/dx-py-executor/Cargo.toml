@@ -13,3 +13,4 @@ num_cpus = "1.16"
 
 [dev-dependencies]
 proptest = { workspace = true }
+tempfile = "3.24"

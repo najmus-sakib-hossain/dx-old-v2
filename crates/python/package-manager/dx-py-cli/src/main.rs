@@ -22,10 +22,6 @@ pub struct Cli {
     #[arg(short = 'm', global = true)]
     module: Option<String>,
 
-    /// Script file to execute
-    #[arg(global = true, value_name = "SCRIPT")]
-    script: Option<String>,
-
     #[command(subcommand)]
     command: Option<Commands>,
 }

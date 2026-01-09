@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 /// Error type for serialization operations
 #[derive(Debug)]
+#[allow(dead_code)]
 pub enum SerializerError {
     /// Failed to serialize to binary format
     SerializationFailed(String),
@@ -86,6 +87,7 @@ impl StyleConfig {
     }
 
     /// Serialize to DX Machine format (binary)
+    #[allow(dead_code)]
     pub fn to_binary(&self) -> Result<Vec<u8>, SerializerError> {
         let doc = self.to_dx_document();
         let machine = document_to_machine(&doc);
@@ -103,6 +105,7 @@ impl StyleConfig {
     }
 
     /// Convert to DxDocument for serialization
+    #[allow(dead_code)]
     pub fn to_dx_document(&self) -> DxDocument {
         let mut doc = DxDocument::new();
 

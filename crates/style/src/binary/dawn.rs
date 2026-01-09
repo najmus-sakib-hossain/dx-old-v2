@@ -198,7 +198,10 @@ impl BinaryDawnWriter {
     ///
     /// Note: Entries are automatically sorted by ID to enable binary search
     /// in the reader. This ensures O(log n) lookup performance.
+    #[tracing::instrument(skip(self), fields(entry_count = self.entries.len()))]
     pub fn build(&self) -> Vec<u8> {
+        use tracing::debug;
+
         let mut buffer = Vec::new();
 
         // Sort entries by ID for binary search compatibility
@@ -239,6 +242,12 @@ impl BinaryDawnWriter {
         // Write string table
         buffer.extend_from_slice(&string_table);
 
+        debug!(
+            output_bytes = buffer.len(),
+            string_table_bytes = string_table.len(),
+            "Binary Dawn build complete"
+        );
+
         buffer
     }
 }
@@ -263,12 +272,17 @@ impl<'a> BinaryDawnReader<'a> {
     /// Create a new reader from raw bytes.
     ///
     /// Validates the header and checksum.
+    #[tracing::instrument(skip(data), fields(data_len = data.len()))]
     pub fn new(data: &'a [u8]) -> Result<Self, BinaryDawnError> {
+        use tracing::{debug, error};
+
         if data.len() < BinaryDawnHeader::SIZE {
+            error!(data_len = data.len(), "Binary Dawn data too short for header");
             return Err(BinaryDawnError::HeaderTooShort);
         }
 
         let header = BinaryDawnHeader::from_bytes(data)?;
+        debug!(entry_count = header.entry_count, "Parsed Binary Dawn header");
 
         // Parse entries
         let mut pos = BinaryDawnHeader::SIZE;
@@ -276,6 +290,7 @@ impl<'a> BinaryDawnReader<'a> {
 
         for _ in 0..header.entry_count {
             if pos >= data.len() {
+                error!(pos, data_len = data.len(), "Incomplete Binary Dawn data");
                 return Err(BinaryDawnError::IncompleteData);
             }
 
@@ -305,8 +320,19 @@ impl<'a> BinaryDawnReader<'a> {
         let string_table = &data[string_table_start..];
         let computed_checksum = seahash::hash(string_table) as u32;
         if computed_checksum != header.checksum {
+            error!(
+                expected = header.checksum,
+                computed = computed_checksum,
+                "Binary Dawn checksum mismatch"
+            );
             return Err(BinaryDawnError::ChecksumMismatch);
         }
+
+        debug!(
+            entries = entries.len(),
+            string_table_bytes = string_table.len(),
+            "Binary Dawn reader initialized"
+        );
 
         Ok(Self {
             data,

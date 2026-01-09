@@ -5,6 +5,8 @@
 //!
 //! **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5, 7.6**
 
+#![allow(dead_code)]
+
 /// Parsed arbitrary value from bracket syntax
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArbitraryValue {
@@ -37,7 +39,9 @@ pub struct ArbitraryValueParser {
 impl ArbitraryValueParser {
     /// Create a new parser
     pub fn new() -> Self {
-        Self { warnings: Vec::new() }
+        Self {
+            warnings: Vec::new(),
+        }
     }
 
     /// Parse a class with arbitrary value (e.g., "w-[calc(100%-20px)]")
@@ -82,7 +86,7 @@ impl ArbitraryValueParser {
     fn prefix_to_property(prefix: &str) -> Option<String> {
         // Remove trailing dash if present
         let prefix = prefix.trim_end_matches('-');
-        
+
         match prefix {
             // Sizing
             "w" => Some("width".into()),
@@ -92,7 +96,7 @@ impl ArbitraryValueParser {
             "max-w" => Some("max-width".into()),
             "max-h" => Some("max-height".into()),
             "size" => Some("width".into()), // Also sets height via aspect-ratio
-            
+
             // Spacing
             "p" => Some("padding".into()),
             "px" => Some("padding-inline".into()),
@@ -108,7 +112,7 @@ impl ArbitraryValueParser {
             "mr" => Some("margin-right".into()),
             "mb" => Some("margin-bottom".into()),
             "ml" => Some("margin-left".into()),
-            
+
             // Position
             "top" => Some("top".into()),
             "right" => Some("right".into()),
@@ -117,7 +121,7 @@ impl ArbitraryValueParser {
             "inset" => Some("inset".into()),
             "inset-x" => Some("inset-inline".into()),
             "inset-y" => Some("inset-block".into()),
-            
+
             // Colors
             "bg" => Some("background".into()),
             "text" => Some("color".into()),
@@ -129,12 +133,12 @@ impl ArbitraryValueParser {
             "caret" => Some("caret-color".into()),
             "fill" => Some("fill".into()),
             "stroke" => Some("stroke".into()),
-            
+
             // Typography
             "font" => Some("font-family".into()),
             "text-size" | "leading" => Some("line-height".into()),
             "tracking" => Some("letter-spacing".into()),
-            
+
             // Layout
             "gap" => Some("gap".into()),
             "gap-x" => Some("column-gap".into()),
@@ -144,11 +148,11 @@ impl ArbitraryValueParser {
             "shrink" => Some("flex-shrink".into()),
             "order" => Some("order".into()),
             "z" => Some("z-index".into()),
-            
+
             // Border
             "rounded" => Some("border-radius".into()),
             "border-w" => Some("border-width".into()),
-            
+
             // Effects
             "opacity" => Some("opacity".into()),
             "blur" => Some("filter".into()),
@@ -157,7 +161,7 @@ impl ArbitraryValueParser {
             "grayscale" => Some("filter".into()),
             "saturate" => Some("filter".into()),
             "sepia" => Some("filter".into()),
-            
+
             // Transform
             "rotate" => Some("rotate".into()),
             "scale" => Some("scale".into()),
@@ -165,12 +169,12 @@ impl ArbitraryValueParser {
             "translate-y" => Some("--tw-translate-y".into()),
             "skew-x" => Some("--tw-skew-x".into()),
             "skew-y" => Some("--tw-skew-y".into()),
-            
+
             // Transition
             "duration" => Some("transition-duration".into()),
             "delay" => Some("transition-delay".into()),
             "ease" => Some("transition-timing-function".into()),
-            
+
             // Grid
             "cols" => Some("grid-template-columns".into()),
             "rows" => Some("grid-template-rows".into()),
@@ -180,7 +184,7 @@ impl ArbitraryValueParser {
             "col-end" => Some("grid-column-end".into()),
             "row-start" => Some("grid-row-start".into()),
             "row-end" => Some("grid-row-end".into()),
-            
+
             _ => None,
         }
     }
@@ -364,11 +368,11 @@ mod tests {
     #[test]
     fn test_spacing_prefixes() {
         let mut parser = ArbitraryValueParser::new();
-        
+
         let result = parser.parse("pt-[10px]");
         assert!(result.is_some());
         assert_eq!(result.unwrap().property, "padding-top");
-        
+
         let result = parser.parse("mx-[auto]");
         assert!(result.is_some());
         assert_eq!(result.unwrap().property, "margin-inline");
@@ -377,7 +381,7 @@ mod tests {
     #[test]
     fn test_grid_prefixes() {
         let mut parser = ArbitraryValueParser::new();
-        
+
         let result = parser.parse("cols-[repeat(3,1fr)]");
         assert!(result.is_some());
         let arb = result.unwrap();
@@ -394,8 +398,8 @@ mod prop_tests {
     // Arbitrary generators for testing
     fn arb_prefix() -> impl Strategy<Value = &'static str> {
         prop::sample::select(vec![
-            "w", "h", "p", "m", "bg", "text", "border", "top", "right", "bottom", "left",
-            "gap", "z", "opacity", "rounded", "pt", "pr", "pb", "pl", "mt", "mr", "mb", "ml",
+            "w", "h", "p", "m", "bg", "text", "border", "top", "right", "bottom", "left", "gap",
+            "z", "opacity", "rounded", "pt", "pr", "pb", "pl", "mt", "mr", "mb", "ml",
         ])
     }
 
@@ -437,25 +441,25 @@ mod prop_tests {
         ) {
             let mut parser = ArbitraryValueParser::new();
             let class_name = format!("{}-[{}]", prefix, value);
-            
+
             let result = parser.parse(&class_name);
-            
+
             // Should successfully parse
             prop_assert!(
                 result.is_some(),
                 "Class '{}' should parse successfully",
                 class_name
             );
-            
+
             let arb = result.unwrap();
-            
+
             // Property should be non-empty
             prop_assert!(
                 !arb.property.is_empty(),
                 "Property should not be empty for class '{}'",
                 class_name
             );
-            
+
             // Value should match (with underscore conversion)
             let expected_value = value.replace('_', " ");
             prop_assert!(
@@ -463,14 +467,14 @@ mod prop_tests {
                 "Value '{}' should match expected '{}' for class '{}'",
                 arb.value, expected_value, class_name
             );
-            
+
             // Original should be preserved
             prop_assert!(
                 arb.original == class_name,
                 "Original '{}' should match class name '{}'",
                 arb.original, class_name
             );
-            
+
             // Generated CSS should be valid format
             let css = ArbitraryValueParser::generate_css(&arb);
             prop_assert!(
@@ -489,24 +493,24 @@ mod prop_tests {
         ) {
             let mut parser = ArbitraryValueParser::new();
             let class_name = format!("{}-[{}]", prefix, value);
-            
+
             let result = parser.parse(&class_name);
-            
+
             prop_assert!(
                 result.is_some(),
                 "Calc expression '{}' should parse successfully",
                 class_name
             );
-            
+
             let arb = result.unwrap();
-            
+
             // Value should contain calc
             prop_assert!(
                 arb.value.starts_with("calc("),
                 "Value '{}' should start with 'calc('",
                 arb.value
             );
-            
+
             // Parentheses should be balanced
             let open_count = arb.value.chars().filter(|&c| c == '(').count();
             let close_count = arb.value.chars().filter(|&c| c == ')').count();
@@ -528,24 +532,24 @@ mod prop_tests {
             let mut parser = ArbitraryValueParser::new();
             let value_with_underscore = format!("{}_{}", word1, word2);
             let class_name = format!("{}-[{}]", prefix, value_with_underscore);
-            
+
             let result = parser.parse(&class_name);
-            
+
             prop_assert!(
                 result.is_some(),
                 "Class '{}' should parse successfully",
                 class_name
             );
-            
+
             let arb = result.unwrap();
-            
+
             // Underscores should be converted to spaces
             prop_assert!(
                 arb.value.contains(' '),
                 "Value '{}' should contain space (converted from underscore)",
                 arb.value
             );
-            
+
             prop_assert!(
                 !arb.value.contains('_'),
                 "Value '{}' should not contain underscore after conversion",
@@ -564,7 +568,7 @@ mod prop_tests {
         ) {
             let class_name = format!("{}-[{}]", prefix, value);
             let escaped = ArbitraryValueParser::escape_selector(&class_name);
-            
+
             // Brackets should be escaped
             prop_assert!(
                 !escaped.contains("[") || escaped.contains("\\["),
@@ -576,7 +580,7 @@ mod prop_tests {
                 "Close bracket should be escaped in '{}'",
                 escaped
             );
-            
+
             // The escaped selector should be longer or equal (escaping adds backslashes)
             prop_assert!(
                 escaped.len() >= class_name.len(),
@@ -593,7 +597,7 @@ mod prop_tests {
         ) {
             let class_name = format!("test{}class", ch);
             let escaped = ArbitraryValueParser::escape_selector(&class_name);
-            
+
             // Special character should be escaped with backslash
             let escaped_char = format!("\\{}", ch);
             prop_assert!(
@@ -611,13 +615,13 @@ mod prop_tests {
             num in 1i32..10i32
         ) {
             let mut parser = ArbitraryValueParser::new();
-            
+
             // Create unbalanced parentheses
             let open_parens: String = (0..num).map(|_| '(').collect();
             let class_name = format!("{}-[calc{}100%]", prefix, open_parens);
-            
+
             let result = parser.parse(&class_name);
-            
+
             // Should fail to parse or emit warning
             if result.is_some() {
                 // If it parsed, there should be a warning

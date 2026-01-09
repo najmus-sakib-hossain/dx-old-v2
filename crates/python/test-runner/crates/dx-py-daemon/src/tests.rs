@@ -27,21 +27,18 @@ fn test_daemon_config_builder() {
 
 #[test]
 fn test_worker_state() {
-    let mut worker = PythonWorker::new(0);
+    let mut worker = TestWorker::new(0);
     assert_eq!(worker.state, WorkerState::Idle);
-    assert!(worker.is_available());
+    assert!(!worker.is_available()); // No process yet
 
     worker.mark_busy();
     assert_eq!(worker.state, WorkerState::Busy);
-    assert!(!worker.is_available());
 
     worker.mark_idle();
     assert_eq!(worker.state, WorkerState::Idle);
-    assert!(worker.is_available());
 
     worker.mark_crashed();
     assert_eq!(worker.state, WorkerState::Crashed);
-    assert!(!worker.is_available());
 }
 
 #[test]
@@ -95,4 +92,59 @@ fn test_test_result_error() {
     let result = TestResult::error(test_id, "import error");
     assert!(matches!(&result.status, TestStatus::Error { message } if message == "import error"));
     assert!(result.status.is_failure());
+}
+
+#[test]
+fn test_worker_crash_stats() {
+    let mut worker = TestWorker::new(0);
+    assert_eq!(worker.get_restart_count(), 0);
+    assert!(worker.get_last_crash_reason().is_none());
+
+    worker.record_crash("Test crash".to_string());
+    assert_eq!(worker.get_restart_count(), 1);
+    assert_eq!(worker.get_last_crash_reason(), Some("Test crash"));
+
+    worker.record_crash("Another crash".to_string());
+    assert_eq!(worker.get_restart_count(), 2);
+    assert_eq!(worker.get_last_crash_reason(), Some("Another crash"));
+}
+
+#[test]
+fn test_worker_request_serialization() {
+    let request = WorkerRequest::Run {
+        module_path: "test.py".to_string(),
+        function_name: "test_example".to_string(),
+        class_name: None,
+    };
+    let json = serde_json::to_string(&request).unwrap();
+    assert!(json.contains("\"type\":\"run\""));
+    assert!(json.contains("\"module_path\":\"test.py\""));
+}
+
+#[test]
+fn test_worker_response_deserialization() {
+    let json = r#"{"status": "pass", "duration_ns": 1000000, "stdout": "", "stderr": ""}"#;
+    let response: WorkerResponse = serde_json::from_str(json).unwrap();
+    assert_eq!(response.status, "pass");
+    assert_eq!(response.duration_ns, Some(1000000));
+}
+
+#[test]
+fn test_worker_response_with_error() {
+    let json = r#"{"status": "error", "message": "Import failed", "traceback": "Traceback..."}"#;
+    let response: WorkerResponse = serde_json::from_str(json).unwrap();
+    assert_eq!(response.status, "error");
+    assert_eq!(response.message, Some("Import failed".to_string()));
+    assert!(response.traceback.is_some());
+}
+
+#[test]
+fn test_worker_response_with_assertion_failure() {
+    let json = r#"{"status": "fail", "message": "Assertion failed", "duration_ns": 500000, "stdout": "output", "stderr": "", "traceback": "AssertionError: ..."}"#;
+    let response: WorkerResponse = serde_json::from_str(json).unwrap();
+    assert_eq!(response.status, "fail");
+    assert_eq!(response.message, Some("Assertion failed".to_string()));
+    assert_eq!(response.duration_ns, Some(500000));
+    assert_eq!(response.stdout, Some("output".to_string()));
+    assert!(response.traceback.is_some());
 }

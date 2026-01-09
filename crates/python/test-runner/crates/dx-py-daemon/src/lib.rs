@@ -3,121 +3,17 @@
 //! This crate manages a pool of pre-warmed Python interpreters
 //! for fast test execution with real Python code execution.
 
+pub mod worker;
+
 pub use dx_py_core::{
     AssertionFailure, AssertionStats, DaemonError, TestCase, TestId, TestResult, TestStatus,
 };
+pub use worker::{TestWorker, WorkerRequest, WorkerResponse, WORKER_SCRIPT};
 
 use crossbeam::channel::{bounded, Receiver, Sender};
-use std::collections::HashSet;
-use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-/// Python worker script that runs in each daemon process
-const WORKER_SCRIPT: &str = r#"
-import sys
-import json
-import traceback
-import time
-import importlib.util
-
-def run_test(module_path, function_name, class_name=None):
-    """Execute a single test function and return the result."""
-    start_time = time.perf_counter_ns()
-    stdout_capture = []
-    stderr_capture = []
-    
-    try:
-        # Load the module
-        spec = importlib.util.spec_from_file_location("test_module", module_path)
-        if spec is None or spec.loader is None:
-            return {
-                "status": "error",
-                "message": f"Could not load module: {module_path}",
-                "duration_ns": time.perf_counter_ns() - start_time,
-                "stdout": "",
-                "stderr": "",
-                "traceback": None
-            }
-        
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["test_module"] = module
-        spec.loader.exec_module(module)
-        
-        # Get the test function
-        if class_name:
-            test_class = getattr(module, class_name)
-            instance = test_class()
-            test_func = getattr(instance, function_name)
-        else:
-            test_func = getattr(module, function_name)
-        
-        # Execute the test
-        test_func()
-        
-        duration_ns = time.perf_counter_ns() - start_time
-        return {
-            "status": "pass",
-            "duration_ns": duration_ns,
-            "stdout": "".join(stdout_capture),
-            "stderr": "".join(stderr_capture),
-            "traceback": None
-        }
-        
-    except AssertionError as e:
-        duration_ns = time.perf_counter_ns() - start_time
-        return {
-            "status": "fail",
-            "duration_ns": duration_ns,
-            "stdout": "".join(stdout_capture),
-            "stderr": "".join(stderr_capture),
-            "traceback": traceback.format_exc()
-        }
-    except Exception as e:
-        duration_ns = time.perf_counter_ns() - start_time
-        return {
-            "status": "error",
-            "message": str(e),
-            "duration_ns": duration_ns,
-            "stdout": "".join(stdout_capture),
-            "stderr": "".join(stderr_capture),
-            "traceback": traceback.format_exc()
-        }
-
-def main():
-    """Main worker loop - reads JSON commands from stdin, writes results to stdout."""
-    while True:
-        try:
-            line = sys.stdin.readline()
-            if not line:
-                break
-            
-            command = json.loads(line.strip())
-            
-            if command.get("type") == "run":
-                result = run_test(
-                    command["module_path"],
-                    command["function_name"],
-                    command.get("class_name")
-                )
-                print(json.dumps(result), flush=True)
-            elif command.get("type") == "ping":
-                print(json.dumps({"status": "pong"}), flush=True)
-            elif command.get("type") == "shutdown":
-                break
-            else:
-                print(json.dumps({"status": "error", "message": "Unknown command"}), flush=True)
-                
-        except json.JSONDecodeError as e:
-            print(json.dumps({"status": "error", "message": f"Invalid JSON: {e}"}), flush=True)
-        except Exception as e:
-            print(json.dumps({"status": "error", "message": str(e)}), flush=True)
-
-if __name__ == "__main__":
-    main()
-"#;
+use std::time::Duration;
 
 /// Configuration for the daemon pool
 #[derive(Debug, Clone)]
@@ -202,208 +98,10 @@ pub struct WorkerCrashStats {
     pub state: WorkerState,
 }
 
-/// A Python worker process that can execute tests
-pub struct PythonWorker {
-    #[allow(dead_code)]
-    id: usize,
-    process: Option<Child>,
-    state: WorkerState,
-    preloaded_modules: HashSet<String>,
-    /// Number of times this worker has been restarted
-    restart_count: u32,
-    /// Last crash reason (if any)
-    last_crash_reason: Option<String>,
-}
-
-impl PythonWorker {
-    fn new(id: usize) -> Self {
-        Self {
-            id,
-            process: None,
-            state: WorkerState::Idle,
-            preloaded_modules: HashSet::new(),
-            restart_count: 0,
-            last_crash_reason: None,
-        }
-    }
-
-    /// Spawn the Python worker process
-    fn spawn(&mut self, config: &DaemonConfig) -> Result<(), DaemonError> {
-        let child = Command::new(&config.python_path)
-            .arg("-c")
-            .arg(WORKER_SCRIPT)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| DaemonError::StartupFailure(e.to_string()))?;
-
-        self.process = Some(child);
-        self.state = WorkerState::Idle;
-        self.preloaded_modules = config.preload_modules.iter().cloned().collect();
-        // Clear crash reason on successful spawn
-        self.last_crash_reason = None;
-        Ok(())
-    }
-
-    fn is_available(&self) -> bool {
-        self.state == WorkerState::Idle
-    }
-
-    fn mark_busy(&mut self) {
-        self.state = WorkerState::Busy;
-    }
-
-    fn mark_idle(&mut self) {
-        self.state = WorkerState::Idle;
-    }
-
-    fn mark_crashed(&mut self) {
-        self.state = WorkerState::Crashed;
-    }
-
-    fn record_crash(&mut self, reason: String) {
-        self.state = WorkerState::Crashed;
-        self.last_crash_reason = Some(reason);
-        self.restart_count += 1;
-    }
-
-    fn get_restart_count(&self) -> u32 {
-        self.restart_count
-    }
-
-    fn get_last_crash_reason(&self) -> Option<&str> {
-        self.last_crash_reason.as_deref()
-    }
-
-    fn terminate(&mut self) -> Result<(), DaemonError> {
-        if let Some(ref mut process) = self.process {
-            // Try to send shutdown command first
-            if let Some(ref mut stdin) = process.stdin {
-                let _ = writeln!(stdin, r#"{{"type": "shutdown"}}"#);
-            }
-            // Give it a moment to shut down gracefully
-            std::thread::sleep(Duration::from_millis(100));
-            process.kill().ok();
-            process.wait().ok();
-        }
-        self.process = None;
-        self.state = WorkerState::Crashed;
-        Ok(())
-    }
-
-    /// Execute a test in this worker
-    pub fn execute_test(
-        &mut self,
-        test: &TestCase,
-        timeout: Duration,
-    ) -> Result<TestResult, DaemonError> {
-        let process = self
-            .process
-            .as_mut()
-            .ok_or_else(|| DaemonError::WorkerCrash("Worker process not running".to_string()))?;
-
-        let stdin = process
-            .stdin
-            .as_mut()
-            .ok_or_else(|| DaemonError::WorkerCrash("Worker stdin not available".to_string()))?;
-
-        let stdout = process
-            .stdout
-            .as_mut()
-            .ok_or_else(|| DaemonError::WorkerCrash("Worker stdout not available".to_string()))?;
-
-        // Send the test execution command
-        let command = serde_json::json!({
-            "type": "run",
-            "module_path": test.file_path.to_string_lossy(),
-            "function_name": test.name,
-            "class_name": test.class_name
-        });
-
-        writeln!(stdin, "{}", command)
-            .map_err(|e| DaemonError::WorkerCrash(format!("Failed to write to worker: {}", e)))?;
-
-        // Read the response with timeout
-        let start = Instant::now();
-        let mut reader = BufReader::new(stdout);
-        let mut response_line = String::new();
-
-        // Simple timeout implementation
-        loop {
-            if start.elapsed() > timeout {
-                return Err(DaemonError::Timeout(timeout));
-            }
-
-            match reader.read_line(&mut response_line) {
-                Ok(0) => {
-                    return Err(DaemonError::WorkerCrash("Worker closed stdout".to_string()));
-                }
-                Ok(_) => break,
-                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(10));
-                    continue;
-                }
-                Err(e) => {
-                    return Err(DaemonError::WorkerCrash(format!(
-                        "Failed to read from worker: {}",
-                        e
-                    )));
-                }
-            }
-        }
-
-        // Parse the response
-        let response: serde_json::Value = serde_json::from_str(&response_line)
-            .map_err(|e| DaemonError::WorkerCrash(format!("Invalid JSON response: {}", e)))?;
-
-        let status = match response["status"].as_str() {
-            Some("pass") => TestStatus::Pass,
-            Some("fail") => TestStatus::Fail,
-            Some("skip") => TestStatus::Skip {
-                reason: response["reason"].as_str().unwrap_or("").to_string(),
-            },
-            Some("error") => TestStatus::Error {
-                message: response["message"].as_str().unwrap_or("Unknown error").to_string(),
-            },
-            _ => TestStatus::Error {
-                message: "Unknown status from worker".to_string(),
-            },
-        };
-
-        let duration_ns = response["duration_ns"].as_u64().unwrap_or(0);
-        let duration = Duration::from_nanos(duration_ns);
-
-        Ok(TestResult {
-            test_id: test.id,
-            status,
-            duration,
-            stdout: response["stdout"].as_str().unwrap_or("").to_string(),
-            stderr: response["stderr"].as_str().unwrap_or("").to_string(),
-            traceback: response["traceback"].as_str().map(|s| s.to_string()),
-            assertions: AssertionStats::default(),
-            assertion_failure: None,
-        })
-    }
-
-    /// Check if the worker is alive by sending a ping
-    pub fn ping(&mut self) -> bool {
-        if let Some(ref mut process) = self.process {
-            if let Some(ref mut stdin) = process.stdin {
-                if writeln!(stdin, r#"{{"type": "ping"}}"#).is_ok() {
-                    // For simplicity, assume it's alive if we can write
-                    return true;
-                }
-            }
-        }
-        false
-    }
-}
-
 /// Pool of pre-warmed Python workers
 pub struct DaemonPool {
     config: DaemonConfig,
-    workers: Arc<Mutex<Vec<PythonWorker>>>,
+    workers: Arc<Mutex<Vec<TestWorker>>>,
     available_count: AtomicUsize,
     shutdown: AtomicBool,
     test_queue: Sender<TestCase>,
@@ -417,7 +115,7 @@ impl DaemonPool {
         let mut workers = Vec::with_capacity(config.pool_size);
 
         for i in 0..config.pool_size {
-            let mut worker = PythonWorker::new(i);
+            let mut worker = TestWorker::new(i);
             worker.spawn(&config)?;
             workers.push(worker);
         }
@@ -474,7 +172,10 @@ impl DaemonPool {
     pub fn release_worker(&self, worker_id: usize) -> Result<(), DaemonError> {
         let mut workers = self.workers.lock().unwrap();
         if worker_id >= workers.len() {
-            return Err(DaemonError::WorkerCrash(format!("Invalid worker id: {}", worker_id)));
+            return Err(DaemonError::WorkerCrash(format!(
+                "Invalid worker id: {}",
+                worker_id
+            )));
         }
 
         workers[worker_id].mark_idle();
@@ -490,7 +191,10 @@ impl DaemonPool {
     ) -> Result<TestResult, DaemonError> {
         let mut workers = self.workers.lock().unwrap();
         if worker_id >= workers.len() {
-            return Err(DaemonError::WorkerCrash(format!("Invalid worker id: {}", worker_id)));
+            return Err(DaemonError::WorkerCrash(format!(
+                "Invalid worker id: {}",
+                worker_id
+            )));
         }
 
         workers[worker_id].execute_test(test, self.config.timeout)
@@ -500,11 +204,14 @@ impl DaemonPool {
     pub fn handle_worker_crash(&self, worker_id: usize) -> Result<(), DaemonError> {
         let mut workers = self.workers.lock().unwrap();
         if worker_id >= workers.len() {
-            return Err(DaemonError::WorkerCrash(format!("Invalid worker id: {}", worker_id)));
+            return Err(DaemonError::WorkerCrash(format!(
+                "Invalid worker id: {}",
+                worker_id
+            )));
         }
 
         workers[worker_id].mark_crashed();
-        workers[worker_id].terminate()?;
+        let _ = workers[worker_id].terminate();
         workers[worker_id].spawn(&self.config)?;
         self.available_count.fetch_add(1, Ordering::Release);
         Ok(())
@@ -519,7 +226,10 @@ impl DaemonPool {
     ) -> Result<(), DaemonError> {
         let mut workers = self.workers.lock().unwrap();
         if worker_id >= workers.len() {
-            return Err(DaemonError::WorkerCrash(format!("Invalid worker id: {}", worker_id)));
+            return Err(DaemonError::WorkerCrash(format!(
+                "Invalid worker id: {}",
+                worker_id
+            )));
         }
 
         // Record the crash
@@ -536,9 +246,11 @@ impl DaemonPool {
 
         // Terminate the crashed worker
         if let Err(e) = workers[worker_id].terminate() {
-            // Log but continue - we still want to try restarting
             #[cfg(debug_assertions)]
-            eprintln!("[DAEMON WARN] Failed to terminate crashed worker {}: {}", worker_id, e);
+            eprintln!(
+                "[DAEMON WARN] Failed to terminate crashed worker {}: {}",
+                worker_id, e
+            );
         }
 
         // Wait before restarting (helps avoid rapid restart loops)
@@ -637,6 +349,50 @@ impl DaemonPool {
         }
     }
 
+    /// Check if a worker is alive
+    pub fn is_worker_alive(&self, worker_id: usize) -> bool {
+        let mut workers = self.workers.lock().unwrap();
+        if worker_id >= workers.len() {
+            return false;
+        }
+        workers[worker_id].is_process_alive()
+    }
+
+    /// Check worker health and restart if needed
+    /// Returns Ok(()) if worker is healthy or was successfully restarted
+    pub fn ensure_worker_healthy(&self, worker_id: usize) -> Result<(), DaemonError> {
+        let mut workers = self.workers.lock().unwrap();
+        if worker_id >= workers.len() {
+            return Err(DaemonError::WorkerCrash(format!(
+                "Invalid worker id: {}",
+                worker_id
+            )));
+        }
+
+        // Check if worker is alive
+        if !workers[worker_id].is_process_alive() {
+            let crash_reason = workers[worker_id]
+                .get_last_crash_reason()
+                .unwrap_or("Worker process died unexpectedly")
+                .to_string();
+
+            // Try to restart
+            drop(workers); // Release lock
+            return self.handle_worker_crash_with_retry(worker_id, &crash_reason);
+        }
+
+        Ok(())
+    }
+
+    /// Ping a worker to check if it's responsive
+    pub fn ping_worker(&self, worker_id: usize) -> bool {
+        let mut workers = self.workers.lock().unwrap();
+        if worker_id >= workers.len() {
+            return false;
+        }
+        workers[worker_id].ping(Duration::from_secs(5))
+    }
+
     /// Get crash statistics for all workers
     pub fn get_crash_stats(&self) -> Vec<WorkerCrashStats> {
         let workers = self.workers.lock().unwrap();
@@ -658,7 +414,9 @@ impl DaemonPool {
             return Err(DaemonError::ShutdownError("Pool is shutting down".into()));
         }
 
-        self.test_queue.send(test).map_err(|e| DaemonError::WorkerCrash(e.to_string()))
+        self.test_queue
+            .send(test)
+            .map_err(|e| DaemonError::WorkerCrash(e.to_string()))
     }
 
     /// Get the next queued test

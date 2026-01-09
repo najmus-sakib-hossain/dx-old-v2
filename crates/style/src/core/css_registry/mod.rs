@@ -23,10 +23,16 @@
 //! - 1.8: .human file for debugging
 //! - 6.1-6.5: CSS property database generation
 
+#![allow(dead_code)]
+
 mod database;
 mod generator;
 mod registry;
 
+// Re-exports are intentionally not used externally yet - this is infrastructure code
+#[allow(unused_imports)]
 pub use database::*;
+#[allow(unused_imports)]
 pub use generator::*;
+#[allow(unused_imports)]
 pub use registry::*;

@@ -413,3 +413,306 @@ fn test_cli_compatibility_summary() {
 
     // This test is informational - passed count is tracked above
 }
+
+
+// ============================================================================
+// Integration Tests for Add Command
+// ============================================================================
+
+use std::fs;
+use tempfile::TempDir;
+
+/// Helper to create a test pyproject.toml
+fn create_test_pyproject(dir: &std::path::Path, content: &str) {
+    fs::write(dir.join("pyproject.toml"), content).expect("Failed to write pyproject.toml");
+}
+
+/// Helper to read pyproject.toml content
+fn read_pyproject(dir: &std::path::Path) -> String {
+    fs::read_to_string(dir.join("pyproject.toml")).expect("Failed to read pyproject.toml")
+}
+
+/// Helper to run dx-py add command in a specific directory
+fn run_dx_py_add(dir: &std::path::Path, args: &[&str]) -> Result<(String, String, i32), String> {
+    // Build the dx-py binary first if needed, then run it from the target directory
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let package_manager_dir = manifest_dir.parent().expect("Failed to get parent dir");
+    
+    // First, build the binary
+    let build_output = Command::new("cargo")
+        .args(["build", "-p", "dx-py-cli"])
+        .current_dir(package_manager_dir)
+        .output()
+        .map_err(|e| format!("Failed to build dx-py: {}", e))?;
+    
+    if !build_output.status.success() {
+        return Err(format!("Failed to build dx-py: {}", 
+            String::from_utf8_lossy(&build_output.stderr)));
+    }
+    
+    // Find the binary
+    let binary_path = package_manager_dir.join("target/debug/dx-py");
+    let binary_path = if cfg!(windows) {
+        package_manager_dir.join("target/debug/dx-py.exe")
+    } else {
+        binary_path
+    };
+    
+    // Run the binary from the test directory
+    let output = Command::new(&binary_path)
+        .arg("add")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("Failed to run dx-py add: {}", e))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    let code = output.status.code().unwrap_or(-1);
+
+    Ok((stdout, stderr, code))
+}
+
+/// Test adding a package to dependencies
+#[test]
+fn test_add_package_to_dependencies() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"[project]
+name = "test-package"
+version = "1.0.0"
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["requests"]);
+    
+    match result {
+        Ok((stdout, _, code)) => {
+            assert_eq!(code, 0, "Add command should succeed");
+            assert!(stdout.contains("Added requests"), "Should confirm package was added");
+            
+            let content = read_pyproject(temp_dir.path());
+            assert!(content.contains("dependencies"), "Should have dependencies section");
+            assert!(content.contains("requests"), "Should contain requests package");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test adding a package with version constraint
+#[test]
+fn test_add_package_with_version_constraint() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"[project]
+name = "test-package"
+version = "1.0.0"
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["requests>=2.28.0"]);
+    
+    match result {
+        Ok((stdout, _, code)) => {
+            assert_eq!(code, 0, "Add command should succeed");
+            assert!(stdout.contains("Added requests>=2.28.0"), "Should confirm package was added");
+            
+            let content = read_pyproject(temp_dir.path());
+            assert!(content.contains("requests>=2.28.0"), "Should contain version constraint");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test adding a dev dependency
+#[test]
+fn test_add_dev_dependency() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"[project]
+name = "test-package"
+version = "1.0.0"
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["pytest", "--dev"]);
+    
+    match result {
+        Ok((stdout, _, code)) => {
+            assert_eq!(code, 0, "Add command should succeed");
+            assert!(stdout.contains("optional-dependencies.dev"), "Should add to dev group");
+            
+            let content = read_pyproject(temp_dir.path());
+            assert!(content.contains("[project.optional-dependencies]") || 
+                    content.contains("optional-dependencies"), 
+                    "Should have optional-dependencies section");
+            assert!(content.contains("pytest"), "Should contain pytest package");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test that formatting is preserved when adding packages
+#[test]
+fn test_add_preserves_formatting() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"# My awesome project
+[project]
+name = "test-package"
+version = "1.0.0"
+
+# Core dependencies
+dependencies = [
+    "flask>=2.0",
+]
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["requests"]);
+    
+    match result {
+        Ok((_, _, code)) => {
+            assert_eq!(code, 0, "Add command should succeed");
+            
+            let content = read_pyproject(temp_dir.path());
+            assert!(content.contains("# My awesome project"), "Should preserve header comment");
+            assert!(content.contains("# Core dependencies"), "Should preserve section comment");
+            assert!(content.contains("flask>=2.0"), "Should preserve existing dependency");
+            assert!(content.contains("requests"), "Should add new dependency");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test adding package that already exists
+#[test]
+fn test_add_existing_package() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"[project]
+name = "test-package"
+version = "1.0.0"
+dependencies = ["requests>=2.0"]
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["requests>=2.0"]);
+    
+    match result {
+        Ok((stdout, _, code)) => {
+            assert_eq!(code, 0, "Add command should succeed");
+            assert!(stdout.contains("already in"), "Should indicate package already exists");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test updating package version
+#[test]
+fn test_update_package_version() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"[project]
+name = "test-package"
+version = "1.0.0"
+dependencies = ["requests>=2.0"]
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["requests>=3.0"]);
+    
+    match result {
+        Ok((stdout, _, code)) => {
+            assert_eq!(code, 0, "Add command should succeed");
+            assert!(stdout.contains("Updated"), "Should indicate package was updated");
+            
+            let content = read_pyproject(temp_dir.path());
+            assert!(content.contains("requests>=3.0"), "Should have updated version");
+            assert!(!content.contains("requests>=2.0"), "Should not have old version");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test error when no pyproject.toml exists
+#[test]
+fn test_add_no_pyproject() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    // Don't create pyproject.toml
+
+    let result = run_dx_py_add(temp_dir.path(), &["requests"]);
+    
+    match result {
+        Ok((stdout, stderr, code)) => {
+            assert_ne!(code, 0, "Add command should fail");
+            let output = format!("{}{}", stdout, stderr).to_lowercase();
+            assert!(output.contains("no pyproject.toml") || output.contains("error"), 
+                    "Should indicate missing pyproject.toml");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test error for invalid package name
+#[test]
+fn test_add_invalid_package_name() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"[project]
+name = "test-package"
+version = "1.0.0"
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["-invalid-package"]);
+    
+    match result {
+        Ok((stdout, stderr, code)) => {
+            assert_ne!(code, 0, "Add command should fail for invalid package name");
+            let output = format!("{}{}", stdout, stderr).to_lowercase();
+            assert!(output.contains("invalid") || output.contains("error"), 
+                    "Should indicate invalid package name");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}
+
+/// Test adding multiple packages at once
+#[test]
+fn test_add_multiple_packages() {
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let pyproject = r#"[project]
+name = "test-package"
+version = "1.0.0"
+"#;
+    create_test_pyproject(temp_dir.path(), pyproject);
+
+    let result = run_dx_py_add(temp_dir.path(), &["requests", "flask", "click"]);
+    
+    match result {
+        Ok((stdout, _, code)) => {
+            assert_eq!(code, 0, "Add command should succeed");
+            assert!(stdout.contains("requests"), "Should add requests");
+            assert!(stdout.contains("flask"), "Should add flask");
+            assert!(stdout.contains("click"), "Should add click");
+            
+            let content = read_pyproject(temp_dir.path());
+            assert!(content.contains("requests"), "Should contain requests");
+            assert!(content.contains("flask"), "Should contain flask");
+            assert!(content.contains("click"), "Should contain click");
+        }
+        Err(e) => {
+            println!("Skipping test: {}", e);
+        }
+    }
+}

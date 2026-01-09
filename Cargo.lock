@@ -2728,7 +2728,9 @@ dependencies = [
  "serde_json",
  "smallvec",
  "tempfile",
+ "thiserror 2.0.17",
  "tokio",
+ "tracing",
  "twoway",
  "winapi",
 ]

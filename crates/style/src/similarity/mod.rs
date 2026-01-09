@@ -452,7 +452,7 @@ mod prop_tests {
             if count >= min_occurrences {
                 // Pattern should be included
                 prop_assert!(
-                    patterns.iter().any(|(p, c)| *c == count),
+                    patterns.iter().any(|(_p, c)| *c == count),
                     "Pattern with count {} should be included when min_occurrences is {}",
                     count, min_occurrences
                 );

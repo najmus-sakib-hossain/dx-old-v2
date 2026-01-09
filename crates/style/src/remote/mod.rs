@@ -5,9 +5,9 @@
 //!
 //! **Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.6, 2.7, 2.8**
 
+use ahash::AHashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
-use ahash::AHashMap;
 
 /// Remote style reference parsed from class name
 #[derive(Debug, Clone, PartialEq)]
@@ -207,7 +207,7 @@ impl RemoteImporter {
 
         // Split by : for username:stylename
         let (username, stylename) = main_part.split_once(':')?;
-        
+
         if username.is_empty() || stylename.is_empty() {
             return None;
         }
@@ -231,7 +231,7 @@ impl RemoteImporter {
 
         // Split by : for path
         let (repo_part, path) = main_part.split_once(':')?;
-        
+
         // Split by / for owner/repo
         let (owner, repo) = repo_part.split_once('/')?;
 
@@ -252,13 +252,20 @@ impl RemoteImporter {
     /// **Validates: Requirements 2.6** (version-specific caching)
     pub fn cache_key(ref_: &RemoteRef) -> String {
         match ref_ {
-            RemoteRef::DxRegistry { username, stylename, version } => {
-                match version {
-                    Some(v) => format!("dx_{}_{}_v{}", username, stylename, v),
-                    None => format!("dx_{}_{}_latest", username, stylename),
-                }
-            }
-            RemoteRef::GitHub { owner, repo, path, git_ref } => {
+            RemoteRef::DxRegistry {
+                username,
+                stylename,
+                version,
+            } => match version {
+                Some(v) => format!("dx_{}_{}_v{}", username, stylename, v),
+                None => format!("dx_{}_{}_latest", username, stylename),
+            },
+            RemoteRef::GitHub {
+                owner,
+                repo,
+                path,
+                git_ref,
+            } => {
                 let safe_path = path.replace('/', "_");
                 match git_ref {
                     Some(r) => format!("gh_{}_{}_{}_ref{}", owner, repo, safe_path, r),
@@ -310,20 +317,22 @@ impl RemoteImporter {
         }
 
         let path = self.cache_path(ref_);
-        std::fs::write(&path, content)
-            .map_err(|e| ImportError::CacheError(e.to_string()))?;
-        
+        std::fs::write(&path, content).map_err(|e| ImportError::CacheError(e.to_string()))?;
+
         Ok(())
     }
 
     /// Save to memory cache
     fn save_to_memory_cache(&mut self, ref_: &RemoteRef, style: StyleDefinition) {
         let key = Self::cache_key(ref_);
-        self.memory_cache.insert(key, CacheEntry {
-            style,
-            cached_at: SystemTime::now(),
-            ttl: self.default_ttl,
-        });
+        self.memory_cache.insert(
+            key,
+            CacheEntry {
+                style,
+                cached_at: SystemTime::now(),
+                ttl: self.default_ttl,
+            },
+        );
     }
 
     /// Parse a style definition from content
@@ -339,7 +348,7 @@ impl RemoteImporter {
 
         for line in content.lines() {
             let line = line.trim();
-            
+
             if in_css_block {
                 if line == "]" {
                     in_css_block = false;
@@ -388,18 +397,22 @@ impl RemoteImporter {
     /// Build URL for fetching a remote style (mock implementation)
     pub fn build_url(ref_: &RemoteRef) -> String {
         match ref_ {
-            RemoteRef::DxRegistry { username, stylename, version } => {
-                match version {
-                    Some(v) => format!("https://dx.style/api/v1/{}/{}/v{}", username, stylename, v),
-                    None => format!("https://dx.style/api/v1/{}/{}/latest", username, stylename),
-                }
-            }
-            RemoteRef::GitHub { owner, repo, path, git_ref } => {
+            RemoteRef::DxRegistry {
+                username,
+                stylename,
+                version,
+            } => match version {
+                Some(v) => format!("https://dx.style/api/v1/{}/{}/v{}", username, stylename, v),
+                None => format!("https://dx.style/api/v1/{}/{}/latest", username, stylename),
+            },
+            RemoteRef::GitHub {
+                owner,
+                repo,
+                path,
+                git_ref,
+            } => {
                 let ref_str = git_ref.as_deref().unwrap_or("main");
-                format!(
-                    "https://raw.githubusercontent.com/{}/{}/{}/{}",
-                    owner, repo, ref_str, path
-                )
+                format!("https://raw.githubusercontent.com/{}/{}/{}/{}", owner, repo, ref_str, path)
             }
         }
     }
@@ -432,14 +445,18 @@ impl RemoteImporter {
     }
 
     /// Import a style from content (for testing/manual import)
-    pub fn import_from_content(&mut self, ref_: &RemoteRef, content: &str) -> Result<StyleDefinition, ImportError> {
+    pub fn import_from_content(
+        &mut self,
+        ref_: &RemoteRef,
+        content: &str,
+    ) -> Result<StyleDefinition, ImportError> {
         // Parse and validate
         let style = Self::parse_style_definition(content)?;
-        
+
         // Save to caches
         self.save_to_disk_cache(ref_, content)?;
         self.save_to_memory_cache(ref_, style.clone());
-        
+
         Ok(style)
     }
 
@@ -463,7 +480,6 @@ impl Default for RemoteImporter {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -484,7 +500,12 @@ mod tests {
     fn test_parse_dx_registry_ref() {
         let result = RemoteImporter::parse_ref("@alice:card-hover");
         assert!(result.is_some());
-        if let Some(RemoteRef::DxRegistry { username, stylename, version }) = result {
+        if let Some(RemoteRef::DxRegistry {
+            username,
+            stylename,
+            version,
+        }) = result
+        {
             assert_eq!(username, "alice");
             assert_eq!(stylename, "card-hover");
             assert!(version.is_none());
@@ -497,7 +518,12 @@ mod tests {
     fn test_parse_dx_registry_ref_with_version() {
         let result = RemoteImporter::parse_ref("@alice:card-hover@1.0.0");
         assert!(result.is_some());
-        if let Some(RemoteRef::DxRegistry { username, stylename, version }) = result {
+        if let Some(RemoteRef::DxRegistry {
+            username,
+            stylename,
+            version,
+        }) = result
+        {
             assert_eq!(username, "alice");
             assert_eq!(stylename, "card-hover");
             assert_eq!(version, Some("1.0.0".to_string()));
@@ -510,7 +536,13 @@ mod tests {
     fn test_parse_github_ref() {
         let result = RemoteImporter::parse_ref("@github:owner/repo:styles/button.dxs");
         assert!(result.is_some());
-        if let Some(RemoteRef::GitHub { owner, repo, path, git_ref }) = result {
+        if let Some(RemoteRef::GitHub {
+            owner,
+            repo,
+            path,
+            git_ref,
+        }) = result
+        {
             assert_eq!(owner, "owner");
             assert_eq!(repo, "repo");
             assert_eq!(path, "styles/button.dxs");
@@ -524,7 +556,13 @@ mod tests {
     fn test_parse_github_ref_with_ref() {
         let result = RemoteImporter::parse_ref("@github:owner/repo:styles/button.dxs@v2.0");
         assert!(result.is_some());
-        if let Some(RemoteRef::GitHub { owner, repo, path, git_ref }) = result {
+        if let Some(RemoteRef::GitHub {
+            owner,
+            repo,
+            path,
+            git_ref,
+        }) = result
+        {
             assert_eq!(owner, "owner");
             assert_eq!(repo, "repo");
             assert_eq!(path, "styles/button.dxs");
@@ -605,7 +643,7 @@ css[
     #[test]
     fn test_import_and_cache() {
         cleanup_test_cache();
-        
+
         let mut importer = RemoteImporter::new(test_cache_dir());
         let ref_ = RemoteRef::DxRegistry {
             username: "test".to_string(),
@@ -640,10 +678,10 @@ css[
     fn test_rate_limiter() {
         let limiter = RateLimiter::new(Duration::from_millis(100));
         assert!(limiter.can_request());
-        
+
         let mut limiter = limiter;
         limiter.record_request();
-        
+
         // Immediately after, should not be able to request
         // (unless 100ms has passed during test execution)
         let wait_time = limiter.time_to_wait();
@@ -717,7 +755,7 @@ mod prop_tests {
         ) {
             let cache_dir = PathBuf::from(format!(".dx/test-cache-prop-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&cache_dir);
-            
+
             let mut importer = RemoteImporter::new(&cache_dir);
             let ref_ = RemoteRef::DxRegistry {
                 username: username.clone(),
@@ -727,7 +765,7 @@ mod prop_tests {
 
             // Import content
             let result = importer.import_from_content(&ref_, &content);
-            
+
             if result.is_ok() {
                 // Cache file should exist
                 let cache_path = importer.cache_path(&ref_);
@@ -769,7 +807,7 @@ mod prop_tests {
             let _ = std::fs::remove_dir_all(&cache_dir);
 
             let mut importer = RemoteImporter::new(&cache_dir);
-            
+
             // Create versioned reference
             let ref_versioned = RemoteRef::DxRegistry {
                 username: username.clone(),
@@ -787,7 +825,7 @@ mod prop_tests {
             // Cache keys should be different
             let key_versioned = RemoteImporter::cache_key(&ref_versioned);
             let key_latest = RemoteImporter::cache_key(&ref_latest);
-            
+
             prop_assert!(
                 key_versioned != key_latest,
                 "Versioned and latest cache keys should differ: {} vs {}",
@@ -806,9 +844,9 @@ mod prop_tests {
                 "name={}\nversion={}\nauthor={}\nclasses=test\ncss[\n.test {{}}\n]",
                 stylename, version, username
             );
-            
+
             let result = importer.import_from_content(&ref_versioned, &content);
-            
+
             if result.is_ok() {
                 // Versioned cache should exist
                 let versioned_path = importer.cache_path(&ref_versioned);
@@ -836,7 +874,7 @@ mod prop_tests {
         ) {
             let class_name = format!("@{}:{}", username, stylename);
             let result = RemoteImporter::parse_ref(&class_name);
-            
+
             prop_assert!(
                 result.is_some(),
                 "Should parse valid DX registry ref: {}",
@@ -859,7 +897,7 @@ mod prop_tests {
         ) {
             let class_name = format!("@{}:{}@{}", username, stylename, version);
             let result = RemoteImporter::parse_ref(&class_name);
-            
+
             prop_assert!(
                 result.is_some(),
                 "Should parse valid versioned DX registry ref: {}",
@@ -879,7 +917,7 @@ mod prop_tests {
             content in arb_style_content()
         ) {
             let result = RemoteImporter::parse_style_definition(&content);
-            
+
             prop_assert!(
                 result.is_ok(),
                 "Valid style content should parse successfully"

@@ -22,8 +22,8 @@
 //! - 10.9: Update manifest.json
 
 use serializer::{
-    toml_to_dx, llm_to_document, document_to_machine, document_to_human,
-    SerializerManifest, ManifestEntry,
+    document_to_human, document_to_machine, llm_to_document, toml_to_dx, ManifestEntry,
+    SerializerManifest,
 };
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
@@ -35,17 +35,29 @@ use std::time::SystemTime;
 #[derive(Debug)]
 pub enum MigrationError {
     /// Failed to read TOML file
-    ReadError { path: PathBuf, source: std::io::Error },
+    ReadError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     /// Failed to parse TOML content
     ParseError { path: PathBuf, message: String },
     /// Failed to convert to DX format
     ConversionError { path: PathBuf, message: String },
     /// Failed to write output file
-    WriteError { path: PathBuf, source: std::io::Error },
+    WriteError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     /// Failed to create directory
-    DirectoryError { path: PathBuf, source: std::io::Error },
+    DirectoryError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     /// Failed to backup original file
-    BackupError { path: PathBuf, source: std::io::Error },
+    BackupError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     /// Failed to update manifest
     ManifestError { message: String },
 }
@@ -161,10 +173,11 @@ impl TomlMigrator {
     /// **Validates: Requirements 10.3, 10.4, 10.5**
     pub fn migrate_file(&self, toml_path: &Path) -> Result<MigrationResult, MigrationError> {
         // Read TOML content
-        let toml_content = fs::read_to_string(toml_path).map_err(|e| MigrationError::ReadError {
-            path: toml_path.to_path_buf(),
-            source: e,
-        })?;
+        let toml_content =
+            fs::read_to_string(toml_path).map_err(|e| MigrationError::ReadError {
+                path: toml_path.to_path_buf(),
+                source: e,
+            })?;
 
         // Convert TOML to DX format using dx-serializer
         let dxs_content =
@@ -215,9 +228,11 @@ impl TomlMigrator {
 
         // Generate and write .machine file
         let machine_content = document_to_machine(&doc);
-        fs::write(&machine_path, &machine_content.data).map_err(|e| MigrationError::WriteError {
-            path: machine_path.clone(),
-            source: e,
+        fs::write(&machine_path, &machine_content.data).map_err(|e| {
+            MigrationError::WriteError {
+                path: machine_path.clone(),
+                source: e,
+            }
         })?;
 
         // Backup original TOML file
@@ -269,11 +284,10 @@ impl TomlMigrator {
 
         // Load existing manifest or create new
         let mut manifest = if manifest_path.exists() {
-            let content = fs::read_to_string(&manifest_path).map_err(|e| {
-                MigrationError::ManifestError {
+            let content =
+                fs::read_to_string(&manifest_path).map_err(|e| MigrationError::ManifestError {
                     message: format!("Failed to read manifest: {}", e),
-                }
-            })?;
+                })?;
             serde_json::from_str(&content).unwrap_or_else(|_| SerializerManifest::new())
         } else {
             SerializerManifest::new()
@@ -289,11 +303,7 @@ impl TomlMigrator {
         // Get modification time
         let modified = fs::metadata(dxs_path)
             .and_then(|m| m.modified())
-            .map(|t| {
-                t.duration_since(SystemTime::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs()
-            })
+            .map(|t| t.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs())
             .unwrap_or(0);
 
         // Add entry
@@ -335,7 +345,6 @@ impl Default for TomlMigrator {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,10 +353,8 @@ mod tests {
     #[test]
     fn test_detect_toml_files_empty_dir() {
         let temp = tempdir().unwrap();
-        let migrator = TomlMigrator::with_paths(
-            temp.path().join("style"),
-            temp.path().join("serializer"),
-        );
+        let migrator =
+            TomlMigrator::with_paths(temp.path().join("style"), temp.path().join("serializer"));
 
         let files = migrator.detect_toml_files();
         assert!(files.is_empty());
@@ -376,8 +383,7 @@ mod tests {
         let style_dir = temp.path().join("style");
         fs::create_dir_all(&style_dir).unwrap();
 
-        let migrator =
-            TomlMigrator::with_paths(style_dir.clone(), temp.path().join("serializer"));
+        let migrator = TomlMigrator::with_paths(style_dir.clone(), temp.path().join("serializer"));
 
         // No TOML files initially
         assert!(!migrator.needs_migration());
@@ -450,7 +456,6 @@ count = 42
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -474,7 +479,7 @@ mod prop_tests {
                 TomlTestValue::Boolean(b) => b.to_string(),
             }
         }
-        
+
         /// Get the expected value in DX format
         fn expected_in_dx(&self) -> String {
             match self {
@@ -644,7 +649,7 @@ mod prop_tests {
             // Verify original TOML values are represented in the DX format
             for (key, value) in &expected_pairs {
                 let expected_value = value.expected_in_dx();
-                
+
                 // Check that the value appears in the DX output
                 prop_assert!(
                     dxs_content.contains(&expected_value),
@@ -668,7 +673,7 @@ mod prop_tests {
 
             let manifest_content = fs::read_to_string(&manifest_path)
                 .expect("Failed to read manifest");
-            
+
             // Check that manifest contains an entry (the path format may vary)
             prop_assert!(
                 manifest_content.contains("config") || manifest_content.contains("test"),
