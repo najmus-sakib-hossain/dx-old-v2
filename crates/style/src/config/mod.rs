@@ -1,3 +1,8 @@
+//! Configuration module for dx-style
+//!
+//! This module provides configuration loading from DX Serializer format files.
+//! It supports both the new .dxs format and legacy .toml files (via dx-serializer's converter).
+
 use serde::Deserialize;
 use std::fs;
 
@@ -50,10 +55,115 @@ impl FormatConfig {
 }
 
 impl Config {
+    /// Load configuration from DX Serializer format file
+    /// Tries .dxs first, then falls back to .toml (via dx-serializer's converter)
     pub fn load() -> Result<Self, Box<dyn std::error::Error>> {
-        let content = fs::read_to_string(".dx/config.toml")?;
-        let cfg: Config = toml::from_str(&content)?;
-        Ok(cfg)
+        // Try .dxs format first (new DX Serializer format)
+        let dxs_path = ".dx/config.dxs";
+        if std::path::Path::new(dxs_path).exists() {
+            let content = fs::read_to_string(dxs_path)?;
+            return Self::from_dxs_content(&content);
+        }
+        
+        // Fall back to .toml format (legacy) using dx-serializer's converter
+        let toml_path = ".dx/config.toml";
+        if std::path::Path::new(toml_path).exists() {
+            let content = fs::read_to_string(toml_path)?;
+            // Use dx-serializer's toml_to_dx converter
+            let dxs_content = serializer::toml_to_dx(&content)
+                .map_err(|e| format!("Failed to convert TOML to DX: {}", e))?;
+            return Self::from_dxs_content(&dxs_content);
+        }
+        
+        Err("No configuration file found (.dx/config.dxs or .dx/config.toml)".into())
+    }
+    
+    /// Parse configuration from DX Serializer format content
+    fn from_dxs_content(content: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        // Parse DX format into a structured config
+        // DX format uses key=value syntax with sections
+        let mut paths = PathsConfig {
+            html_dir: String::new(),
+            index_file: String::new(),
+            css_file: String::new(),
+            style_dir: None,
+            cache_dir: None,
+        };
+        let mut watch = WatchConfig { debounce_ms: None };
+        let mut format = FormatConfig {
+            delay_ms: FormatConfig::default_delay(),
+            interval_ms: FormatConfig::default_interval(),
+            force_write: false,
+            debounce_ms: FormatConfig::default_debounce(),
+        };
+        
+        let mut current_section = String::new();
+        
+        for line in content.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            
+            // Handle section headers
+            if line.starts_with('[') && line.ends_with(']') {
+                current_section = line[1..line.len()-1].trim().trim_matches('"').to_string();
+                continue;
+            }
+            
+            // Handle key=value pairs
+            if let Some(eq_pos) = line.find('=') {
+                let key = line[..eq_pos].trim().trim_matches('"');
+                let value = line[eq_pos + 1..].trim().trim_matches('"');
+                
+                match current_section.as_str() {
+                    "paths" => {
+                        match key {
+                            "html_dir" => paths.html_dir = value.to_string(),
+                            "index_file" => paths.index_file = value.to_string(),
+                            "css_file" => paths.css_file = value.to_string(),
+                            "style_dir" => paths.style_dir = Some(value.to_string()),
+                            "cache_dir" => paths.cache_dir = Some(value.to_string()),
+                            _ => {}
+                        }
+                    }
+                    "watch" => {
+                        if key == "debounce_ms" {
+                            watch.debounce_ms = value.parse().ok();
+                        }
+                    }
+                    "format" => {
+                        match key {
+                            "delay_ms" => format.delay_ms = value.parse().unwrap_or(FormatConfig::default_delay()),
+                            "interval_ms" => format.interval_ms = value.parse().unwrap_or(FormatConfig::default_interval()),
+                            "force_write" => format.force_write = value == "true",
+                            "debounce_ms" => format.debounce_ms = value.parse().unwrap_or(FormatConfig::default_debounce()),
+                            _ => {}
+                        }
+                    }
+                    _ => {
+                        // Handle top-level keys or keys with section prefix
+                        if key.starts_with("paths.") || key.contains("|paths|") {
+                            let subkey = key.trim_start_matches("paths.").split('|').last().unwrap_or(key);
+                            match subkey {
+                                "html_dir" => paths.html_dir = value.to_string(),
+                                "index_file" => paths.index_file = value.to_string(),
+                                "css_file" => paths.css_file = value.to_string(),
+                                "style_dir" => paths.style_dir = Some(value.to_string()),
+                                "cache_dir" => paths.cache_dir = Some(value.to_string()),
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        Ok(Config {
+            paths,
+            watch: Some(watch),
+            format: Some(format),
+        })
     }
 }
 

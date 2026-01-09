@@ -9,6 +9,7 @@
 //! - Bidirectional text support
 
 #![forbid(unsafe_code)]
+#![allow(clippy::collapsible_if)] // Nested if statements improve readability for CSS parsing
 
 use unic_langid::LanguageIdentifier;
 

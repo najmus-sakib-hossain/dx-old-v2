@@ -1522,74 +1522,98 @@ impl SourceCompiler {
         orelse: &[Statement],
         finalbody: &[Statement],
     ) -> CompileResult<()> {
+        let has_finally = !finalbody.is_empty();
+        let has_except = !handlers.is_empty();
+
         let except_label = self.emitter().new_label();
         let else_label = self.emitter().new_label();
         let end_label = self.emitter().new_label();
+        let finally_label = if has_finally {
+            Some(self.emitter().new_label())
+        } else {
+            None
+        };
+        let finally_end_label = if has_finally {
+            Some(self.emitter().new_label())
+        } else {
+            None
+        };
 
-        // Setup try block
-        self.emitter().emit_jump(DpbOpcode::SetupTry, except_label);
+        // If we have a finally block, set it up first so it catches everything
+        if let Some(finally_lbl) = finally_label {
+            self.emitter().emit_jump(DpbOpcode::SetupFinally, finally_lbl);
+        }
+
+        // Setup try block for except handlers
+        if has_except {
+            self.emitter().emit_jump(DpbOpcode::SetupTry, except_label);
+        }
 
         // Compile try body
         for stmt in body {
             self.compile_statement(stmt)?;
         }
 
-        // Pop exception handler
-        self.emitter().emit_arg(DpbOpcode::PopExcept, 0);
+        // Pop exception handler (if we have except handlers)
+        if has_except {
+            self.emitter().emit_arg(DpbOpcode::PopExcept, 0);
+        }
 
         // Jump to else clause
         self.emitter().emit_jump(DpbOpcode::Jump, else_label);
 
         // Exception handlers
-        self.emitter().define_label(except_label);
-        for handler in handlers {
-            let next_handler = self.emitter().new_label();
+        if has_except {
+            self.emitter().define_label(except_label);
+            for handler in handlers {
+                let next_handler = self.emitter().new_label();
 
-            if let Some(typ) = &handler.typ {
-                // Check exception type
-                // Stack: [exc] -> [exc, exc] (dup for type check)
-                self.emitter().emit(DpbOpcode::DupTop);
-                // Stack: [exc, exc] -> [exc, exc, type]
-                self.compile_expression(typ)?;
-                // Stack: [exc, exc, type] -> [exc, bool]
-                self.emitter().emit_arg(DpbOpcode::CheckExcMatch, 0);
-                // Stack: [exc, bool] -> [exc] (if false, jump to next handler)
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, next_handler);
+                if let Some(typ) = &handler.typ {
+                    // Check exception type
+                    // Stack: [exc] -> [exc, exc] (dup for type check)
+                    self.emitter().emit(DpbOpcode::DupTop);
+                    // Stack: [exc, exc] -> [exc, exc, type]
+                    self.compile_expression(typ)?;
+                    // Stack: [exc, exc, type] -> [exc, bool]
+                    self.emitter().emit_arg(DpbOpcode::CheckExcMatch, 0);
+                    // Stack: [exc, bool] -> [exc] (if false, jump to next handler)
+                    self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, next_handler);
+                }
+
+                // Bind exception to name if specified
+                // Stack: [exc]
+                if let Some(name) = &handler.name {
+                    // Store exception to the binding name
+                    // Stack: [exc] -> [exc] (dup to keep on stack for store)
+                    self.emitter().emit(DpbOpcode::DupTop);
+                    // Stack: [exc, exc] -> [exc] (store pops one)
+                    self.compile_store_name(name)?;
+                }
+
+                // Pop exception from stack (we're done with it)
+                // Stack: [exc] -> []
+                self.emitter().emit(DpbOpcode::PopTop);
+
+                // Compile handler body
+                for stmt in &handler.body {
+                    self.compile_statement(stmt)?;
+                }
+
+                // Clean up the exception binding at the end of the handler
+                // In Python, the exception variable is deleted after the except block
+                if let Some(name) = &handler.name {
+                    // Delete the exception binding to match Python semantics
+                    // This prevents the exception from keeping references alive
+                    self.compile_delete_name(name)?;
+                }
+
+                self.emitter().emit_jump(DpbOpcode::Jump, end_label);
+                self.emitter().define_label(next_handler);
             }
 
-            // Bind exception to name if specified
-            // Stack: [exc]
-            if let Some(name) = &handler.name {
-                // Store exception to the binding name
-                // Stack: [exc] -> [exc] (dup to keep on stack for store)
-                self.emitter().emit(DpbOpcode::DupTop);
-                // Stack: [exc, exc] -> [exc] (store pops one)
-                self.compile_store_name(name)?;
-            }
-
-            // Pop exception from stack (we're done with it)
-            // Stack: [exc] -> []
-            self.emitter().emit(DpbOpcode::PopTop);
-
-            // Compile handler body
-            for stmt in &handler.body {
-                self.compile_statement(stmt)?;
-            }
-
-            // Clean up the exception binding at the end of the handler
-            // In Python, the exception variable is deleted after the except block
-            if let Some(name) = &handler.name {
-                // Delete the exception binding to match Python semantics
-                // This prevents the exception from keeping references alive
-                self.compile_delete_name(name)?;
-            }
-
-            self.emitter().emit_jump(DpbOpcode::Jump, end_label);
-            self.emitter().define_label(next_handler);
+            // Re-raise if no handler matched
+            self.emitter().emit(DpbOpcode::Reraise);
         }
-
-        // Re-raise if no handler matched
-        self.emitter().emit(DpbOpcode::Reraise);
 
         // Else clause
         self.emitter().define_label(else_label);
@@ -1599,9 +1623,33 @@ impl SourceCompiler {
 
         self.emitter().define_label(end_label);
 
-        // Finally clause
-        for stmt in finalbody {
-            self.compile_statement(stmt)?;
+        // Handle finally block
+        if let (Some(finally_lbl), Some(finally_end_lbl)) = (finally_label, finally_end_label) {
+            // Pop the finally block (normal exit path)
+            self.emitter().emit_arg(DpbOpcode::PopExcept, 0);
+            
+            // Push marker for normal exit (Int(0))
+            let zero_idx = self.emitter().add_constant(Constant::Int(0));
+            self.emitter().emit_arg(DpbOpcode::LoadConst, zero_idx);
+            
+            // Jump to finally code
+            self.emitter().emit_jump(DpbOpcode::Jump, finally_lbl);
+
+            // Finally block entry point (for exceptions/returns)
+            self.emitter().define_label(finally_lbl);
+
+            // Compile finally body
+            for stmt in finalbody {
+                self.compile_statement(stmt)?;
+            }
+
+            // End finally - this will check the marker and either:
+            // - Continue execution (normal exit)
+            // - Re-raise exception
+            // - Return the pending return value
+            self.emitter().emit(DpbOpcode::EndFinally);
+
+            self.emitter().define_label(finally_end_lbl);
         }
 
         Ok(())

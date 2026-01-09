@@ -38,6 +38,11 @@
 //!
 //! ## Architecture
 //!
+
+// Allow certain clippy lints for this compiler crate
+#![allow(clippy::collapsible_if)] // Nested if statements improve readability for parsing logic
+#![allow(clippy::should_implement_trait)] // Custom add/next methods are intentional
+#![allow(clippy::regex_creation_in_loops)] // Regex creation in loops is acceptable for parsing
 //! ```text
 //! ┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
 //! │   TSX/JSX   │────▶│   Parser    │────▶│  Splitter   │────▶│   Codegen   │

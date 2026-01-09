@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 // Export all modules
+pub mod animation;
 pub mod binary;
 pub mod cache;
 pub mod config;
@@ -13,12 +14,15 @@ pub mod datasource;
 pub mod generator;
 pub mod grouping;
 pub mod header;
+pub mod integration;
 pub mod migration;
 pub mod parser;
 pub mod platform;
+pub mod remote;
 pub mod serializer;
 pub mod similarity;
 pub mod telemetry;
+pub mod theme;
 pub mod watcher;
 
 /// Re-export commonly used items

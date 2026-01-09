@@ -32,6 +32,7 @@
         "./target/debug/dx-py.exe *",
         "runtime\\target\\release\\dx-py.exe *",
         "./runtime/target/release/dx-py.exe *",
-        "type *"
+        "type *",
+        "wc *"
     ]
 }

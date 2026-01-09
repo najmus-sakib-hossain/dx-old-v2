@@ -144,10 +144,11 @@ impl Dispatcher {
                         // Pop the finally block so we don't re-enter it
                         frame.pop_block();
                         frame.unwind_to(level);
-                        // Push None to indicate normal exit (not exception)
-                        frame.push(PyValue::None);
-                        // Store the return value for later
+                        // Push the return value first, then a marker (Int(2)) to indicate "return pending"
+                        // Stack layout: [return_value, marker]
+                        // Marker values: 0 = normal exit, 1 = exception, 2 = return, 3 = break, 4 = continue
                         frame.push(value);
+                        frame.push(PyValue::Int(2)); // 2 = return pending
                         frame.ip = handler;
                         continue;
                     }
@@ -1629,22 +1630,39 @@ impl Dispatcher {
             }
             Opcode::EndFinally => {
                 // END_FINALLY: End of a finally block
-                // The stack contains either:
-                // - None (normal exit)
-                // - An exception (exceptional exit - re-raise it)
-                // - A return value with a marker (return from within try/finally)
-                let value = frame.pop();
-                match &value {
+                // The stack contains a marker indicating why we entered the finally block:
+                // - Int(0) or None = normal exit (continue execution)
+                // - Exception = exceptional exit (re-raise it)
+                // - Int(2) = return pending (return value is below marker on stack)
+                // - Int(3) = break pending
+                // - Int(4) = continue pending
+                let marker = frame.pop();
+                match &marker {
                     PyValue::Exception(_) => {
                         // Re-raise the exception after finally block completes
-                        return Ok(DispatchResult::Exception(value));
+                        return Ok(DispatchResult::Exception(marker));
                     }
-                    PyValue::None => {
+                    PyValue::Int(2) => {
+                        // Return pending - pop the return value and return it
+                        let return_value = frame.pop();
+                        return Ok(DispatchResult::Return(return_value));
+                    }
+                    PyValue::Int(3) => {
+                        // Break pending - find the loop block and break out
+                        // For now, we'll handle this by continuing execution
+                        // The break should have been handled before entering finally
+                    }
+                    PyValue::Int(4) => {
+                        // Continue pending - find the loop block and continue
+                        // For now, we'll handle this by continuing execution
+                        // The continue should have been handled before entering finally
+                    }
+                    PyValue::None | PyValue::Int(0) => {
                         // Normal exit from finally block - continue execution
                     }
                     _ => {
-                        // Could be a return value - for now, treat as normal exit
-                        // In a full implementation, we'd check for a special marker
+                        // Unknown marker - treat as normal exit
+                        // This handles legacy code that might push other values
                     }
                 }
             }

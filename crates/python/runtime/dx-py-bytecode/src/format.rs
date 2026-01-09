@@ -393,6 +393,8 @@ pub enum DpbOpcode {
     BeforeWith = 0x99,
     /// End send
     EndSend = 0x9A,
+    /// End finally block
+    EndFinally = 0x9B,
 
     // Async (0xA0-0xAF)
     /// Get awaitable
@@ -449,7 +451,7 @@ impl DpbOpcode {
             0x50..=0x63 |  // Control flow
             0x70..=0x78 |  // Function calls
             0x80..=0x8F |  // Object creation
-            0x90..=0x9A |  // Exception handling
+            0x90..=0x9B |  // Exception handling (including EndFinally)
             0xA0..=0xA7 |  // Async
             0xF0..=0xF5 |  // Special
             0xFF           // Extended
@@ -513,6 +515,7 @@ impl DpbOpcode {
             | Self::Nop
             | Self::PushNull
             | Self::EndSend
+            | Self::EndFinally
             | Self::LoadSubscr
             | Self::StoreSubscr
             | Self::DeleteSubscr => 0,

@@ -26,9 +26,8 @@ notify = "8.2.0"
 notify-debouncer-full = "0.6.0"
 rayon = "1.11.0"
 serde = { version = "1.0.219", features = ["derive"] }
-toml = "0.9.5"
 serde_json = "1.0"
-dx-serializer = { path = "../serializer" }
+dx-serializer = { path = "../serializer", features = ["converters"] }
 smallvec = "1.13.2"
 seahash = "4.1.0"
 twoway = "0.2"
@@ -78,9 +77,9 @@ name = "hybrid_standalone"
 path = "examples/hybrid_standalone.rs"
 
 [build-dependencies]
-toml = "0.9.5"
 serde = { version = "1.0.219", features = ["derive"] }
-dx-serializer = { path = "../serializer" }
+serde_json = "1.0"
+dx-serializer = { path = "../serializer", features = ["converters"] }
 
 [features]
 eager-flush = []

@@ -239,7 +239,7 @@ pub fn generate_delta_with_block_size(
 
     // Build hash table: hash -> list of block indices
     let mut hash_table: HashMap<u64, Vec<u32>> = HashMap::new();
-    let num_blocks = (base.len() + block_size - 1) / block_size;
+    let num_blocks = base.len().div_ceil(block_size);
 
     for i in 0..num_blocks {
         let start = i * block_size;
@@ -346,7 +346,7 @@ pub fn apply_delta(base: &[u8], patch: &DeltaPatch) -> Result<Vec<u8>> {
                     return Err(DxBinaryError::IoError(format!(
                         "Block index {} out of bounds (base has {} blocks)",
                         block_idx,
-                        (base.len() + block_size - 1) / block_size
+                        base.len().div_ceil(block_size)
                     )));
                 }
 

@@ -15,6 +15,7 @@
 //! - Event queue uses ring buffer (from dx-core)
 
 #![forbid(unsafe_code)]
+#![allow(clippy::len_without_is_empty)] // TaskQueue len is sufficient for our use case
 
 use std::cell::RefCell;
 use std::rc::Rc;

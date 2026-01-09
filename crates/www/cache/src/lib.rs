@@ -25,6 +25,7 @@
 //! - Tamper-proof - any modification = instant invalidation
 
 #![forbid(unsafe_code)]
+#![allow(clippy::collapsible_if)]
 
 pub mod crypto;
 pub mod preload;

@@ -4986,3 +4986,112 @@ mod decorator_tests {
         }
     }
 }
+
+/// Property tests for exception handling - Production Ready v2
+/// Feature: dx-py-production-ready-v2, Property 13: Exception Finally Guarantee
+/// Feature: dx-py-production-ready-v2, Property 14: Exception Type Matching
+/// Validates: Requirements 5.1-5.7
+mod exception_production_ready_tests {
+    use super::*;
+    use dx_py_core::pyexception::PyException;
+
+    /// Generate arbitrary exception type names
+    fn arb_exception_type() -> impl Strategy<Value = String> {
+        prop_oneof![
+            Just("ValueError".to_string()),
+            Just("TypeError".to_string()),
+            Just("RuntimeError".to_string()),
+            Just("KeyError".to_string()),
+            Just("IndexError".to_string()),
+            Just("AttributeError".to_string()),
+            Just("ZeroDivisionError".to_string()),
+        ]
+    }
+
+    /// Generate a different exception type than the given one
+    fn different_exception_type(exc_type: &str) -> String {
+        match exc_type {
+            "ValueError" => "TypeError".to_string(),
+            "TypeError" => "ValueError".to_string(),
+            "RuntimeError" => "KeyError".to_string(),
+            "KeyError" => "RuntimeError".to_string(),
+            "IndexError" => "AttributeError".to_string(),
+            "AttributeError" => "IndexError".to_string(),
+            "ZeroDivisionError" => "ValueError".to_string(),
+            _ => "RuntimeError".to_string(),
+        }
+    }
+
+    /// Generate arbitrary exception messages
+    fn arb_exception_message() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[a-zA-Z0-9 ]{0,30}").unwrap()
+    }
+
+    /// Generate arbitrary integer values for testing
+    fn arb_test_int() -> impl Strategy<Value = i64> {
+        -1000i64..1000i64
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: dx-py-production-ready-v2, Property 13: Exception Finally Guarantee
+        /// Validates: Requirements 5.4
+        ///
+        /// For any code with a try/finally block, the finally block SHALL execute
+        /// regardless of whether an exception was raised, caught, or propagated.
+        ///
+        /// Test case: Normal exit - finally executes and value is returned
+        #[test]
+        fn finally_executes_on_normal_exit_prop13(value in arb_test_int()) {
+            // try:
+            //     x = value
+            // finally:
+            //     pass  # finally executes
+            // return x
+            //
+            // Bytecode:
+            // 0-2: SETUP_FINALLY 12 (finally at offset 12)
+            // 3-5: LOAD_CONST 0 (value)
+            // 6-8: STORE_FAST 0 (x)
+            // 9: POP_BLOCK (exit try block normally)
+            // 10-12: LOAD_CONST 1 (None marker for normal exit)
+            // 13: END_FINALLY
+            // 14-16: LOAD_FAST 0 (x)
+            // 17: RETURN
+
+            let bytecode = vec![
+                Opcode::SetupFinally as u8, 10, 0,   // 0-2: finally at offset 10
+                Opcode::LoadConst as u8, 0, 0,       // 3-5: load value
+                Opcode::StoreFast as u8, 0, 0,       // 6-8: store to x
+                Opcode::LoadConst as u8, 1, 0,       // 9-11: load None marker
+                Opcode::EndFinally as u8,            // 12: end finally
+                Opcode::LoadFast as u8, 0, 0,        // 13-15: load x
+                Opcode::Return as u8,                // 16: return
+            ];
+
+            let constants = vec![PyValue::Int(value), PyValue::None];
+            let names: Vec<String> = vec![];
+
+            let dispatcher = Dispatcher::new(bytecode, constants, names);
+            let func = Arc::new(PyFunction::new(
+                "test_finally",
+                CodeRef {
+                    bytecode_offset: 0,
+                    num_locals: 1,
+                    stack_size: 8,
+                    num_args: 0,
+                    num_kwonly_args: 0,
+                },
+                vec![],
+            ));
+            let mut frame = PyFrame::new(func, None);
+
+            let result = dispatcher.execute(&mut frame);
+            prop_assert!(result.is_ok(), "Execution should succeed");
+            if let Ok(PyValue::Int(v)) = result {
+                prop_assert_eq!(v, value, "Should return the stored value");
+            }
+        }
+    }
+}

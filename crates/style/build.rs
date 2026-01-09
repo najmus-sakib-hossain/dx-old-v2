@@ -1,7 +1,8 @@
 //! Build script for dx-style
 //!
-//! This script compiles style configuration from TOML files into DX Machine format
-//! for fast runtime loading.
+//! This script compiles style configuration from DX Serializer files into DX Machine format
+//! for fast runtime loading. It also supports legacy TOML files by using dx-serializer's
+//! toml_to_dx converter (which is part of dx-serializer, not a direct toml dependency).
 
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -69,6 +70,7 @@ struct PropertiesConfig {
     properties: HashMap<String, PropertyMetaConfig>,
 }
 
+/// Read theme tokens from a DX Serializer format file
 fn read_theme_tokens(path: &Path) -> Vec<(String, Vec<(String, String)>)> {
     if !path.exists() {
         return Vec::new();
@@ -123,69 +125,236 @@ fn read_theme_tokens(path: &Path) -> Vec<(String, Vec<(String, String)>)> {
     themes
 }
 
-fn read_toml_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
-    if path.exists() {
-        let content = fs::read_to_string(path).ok()?;
-        toml::from_str(&content).ok()
-    } else {
-        None
+/// Read a DX Serializer format file and parse it using serde_json
+/// DX Serializer files can be converted to JSON for parsing
+fn read_dxs_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
+    if !path.exists() {
+        return None;
     }
+    
+    let content = fs::read_to_string(path).ok()?;
+    
+    // Try to parse as DX format first by converting to JSON
+    // DX format uses key=value syntax, we need to convert to JSON
+    let json_content = dxs_to_json(&content);
+    serde_json::from_str(&json_content).ok()
 }
 
-fn main() {
-    let style_dir_str = (|| {
-        let content = match std::fs::read_to_string(".dx/config.toml") {
-            Ok(c) => c,
-            Err(_) => return ".dx/style".to_string(),
-        };
-        let value = match content.parse::<toml::Value>() {
-            Ok(v) => v,
-            Err(_) => return ".dx/style".to_string(),
-        };
-        if let Some(path_val) = value.get("paths").and_then(|p| p.get("style_dir")) {
-            if let Some(s) = path_val.as_str() {
-                if !s.trim().is_empty() {
-                    return s.replace('\\', "/");
+/// Convert DX Serializer format to JSON for parsing
+/// This is a simple converter for build-time use
+fn dxs_to_json(dxs: &str) -> String {
+    let mut result = String::from("{");
+    let mut first = true;
+    let mut in_section = false;
+    let mut section_name = String::new();
+    let mut section_content = String::new();
+    
+    for line in dxs.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        
+        // Handle section headers like [section]
+        if line.starts_with('[') && line.ends_with(']') {
+            // Close previous section if any
+            if in_section && !section_name.is_empty() {
+                if !first {
+                    result.push(',');
+                }
+                result.push_str(&format!("\"{}\":{{{}}}", section_name, section_content));
+                first = false;
+                section_content.clear();
+            }
+            
+            section_name = line[1..line.len()-1].trim().trim_matches('"').to_string();
+            in_section = true;
+            continue;
+        }
+        
+        // Handle key=value pairs
+        if let Some(eq_pos) = line.find('=') {
+            let key = line[..eq_pos].trim().trim_matches('"');
+            let value = line[eq_pos + 1..].trim();
+            
+            let json_value = if value.starts_with('"') && value.ends_with('"') {
+                value.to_string()
+            } else if value == "true" || value == "false" {
+                value.to_string()
+            } else if value.parse::<f64>().is_ok() {
+                value.to_string()
+            } else if value.starts_with('[') && value.ends_with(']') {
+                value.to_string()
+            } else {
+                format!("\"{}\"", value)
+            };
+            
+            if in_section {
+                if !section_content.is_empty() {
+                    section_content.push(',');
+                }
+                section_content.push_str(&format!("\"{}\":{}", key, json_value));
+            } else {
+                if !first {
+                    result.push(',');
+                }
+                result.push_str(&format!("\"{}\":{}", key, json_value));
+                first = false;
+            }
+        }
+    }
+    
+    // Close last section if any
+    if in_section && !section_name.is_empty() {
+        if !first {
+            result.push(',');
+        }
+        result.push_str(&format!("\"{}\":{{{}}}", section_name, section_content));
+    }
+    
+    result.push('}');
+    result
+}
+
+/// Read configuration from either .dxs or legacy .toml file
+/// Prefers .dxs if it exists, falls back to .toml
+fn read_config_file<T: for<'de> Deserialize<'de>>(style_dir: &Path, base_name: &str) -> Option<T> {
+    // Try .dxs first (new DX Serializer format)
+    let dxs_path = style_dir.join(format!("{}.dxs", base_name));
+    if dxs_path.exists() {
+        if let Some(config) = read_dxs_file(&dxs_path) {
+            return Some(config);
+        }
+    }
+    
+    // Fall back to .toml (legacy format) - use dx-serializer's converter
+    let toml_path = style_dir.join(format!("{}.toml", base_name));
+    if toml_path.exists() {
+        if let Ok(content) = fs::read_to_string(&toml_path) {
+            // Use dx-serializer's toml_to_dx converter
+            if let Ok(dxs_content) = serializer::toml_to_dx(&content) {
+                let json_content = dxs_to_json(&dxs_content);
+                if let Ok(config) = serde_json::from_str(&json_content) {
+                    return Some(config);
+                }
+            }
+            // If conversion fails, try direct JSON parsing of TOML-like content
+            // This handles simple key=value TOML files
+            let json_content = dxs_to_json(&content);
+            if let Ok(config) = serde_json::from_str(&json_content) {
+                return Some(config);
+            }
+        }
+    }
+    
+    None
+}
+
+/// Get the style directory from config
+fn get_style_dir() -> String {
+    // Try .dxs config first
+    let dxs_config_path = Path::new(".dx/config.dxs");
+    if dxs_config_path.exists() {
+        if let Ok(content) = fs::read_to_string(dxs_config_path) {
+            // Parse DX format to find paths.style_dir
+            for line in content.lines() {
+                let line = line.trim();
+                if line.starts_with("style_dir") || line.contains("style_dir") {
+                    if let Some(eq_pos) = line.find('=') {
+                        let value = line[eq_pos + 1..].trim().trim_matches('"');
+                        if !value.is_empty() {
+                            return value.replace('\\', "/");
+                        }
+                    }
                 }
             }
         }
-        ".dx/style".to_string()
-    })();
+    }
+    
+    // Fall back to .toml config using dx-serializer's converter
+    let toml_config_path = Path::new(".dx/config.toml");
+    if toml_config_path.exists() {
+        if let Ok(content) = fs::read_to_string(toml_config_path) {
+            // Use dx-serializer's toml_to_dx converter
+            if let Ok(dxs_content) = serializer::toml_to_dx(&content) {
+                for line in dxs_content.lines() {
+                    let line = line.trim();
+                    if line.starts_with("style_dir") || line.contains("style_dir") {
+                        if let Some(eq_pos) = line.find('=') {
+                            let value = line[eq_pos + 1..].trim().trim_matches('"');
+                            if !value.is_empty() {
+                                return value.replace('\\', "/");
+                            }
+                        }
+                    }
+                }
+            }
+            // Try simple parsing for legacy TOML
+            for line in content.lines() {
+                let line = line.trim();
+                if line.starts_with("style_dir") {
+                    if let Some(eq_pos) = line.find('=') {
+                        let value = line[eq_pos + 1..].trim().trim_matches('"');
+                        if !value.is_empty() {
+                            return value.replace('\\', "/");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    ".dx/style".to_string()
+}
+
+fn main() {
+    let style_dir_str = get_style_dir();
     let style_dir = Path::new(&style_dir_str);
 
     println!("cargo:rerun-if-changed={}", style_dir.display());
 
-    // Read all configuration files
-    let static_styles = read_toml_file::<StaticConfig>(&style_dir.join("static.toml"))
+    // Read all configuration files (supports both .dxs and legacy .toml)
+    let static_styles = read_config_file::<StaticConfig>(style_dir, "static")
         .map(|c| c.static_styles)
         .unwrap_or_default();
-    let dynamic = read_toml_file::<DynamicConfig>(&style_dir.join("dynamic.toml"))
+    let dynamic = read_config_file::<DynamicConfig>(style_dir, "dynamic")
         .map(|c| c.dynamic)
         .unwrap_or_default();
-    let generators = read_toml_file::<GeneratorsConfig>(&style_dir.join("generators.toml"))
+    let generators = read_config_file::<GeneratorsConfig>(style_dir, "generators")
         .map(|c| c.generators)
         .unwrap_or_default();
-    let screens = read_toml_file::<ScreensConfig>(&style_dir.join("screens.toml"))
+    let screens = read_config_file::<ScreensConfig>(style_dir, "screens")
         .map(|c| c.screens)
         .unwrap_or_default();
-    let states = read_toml_file::<StatesConfig>(&style_dir.join("states.toml"))
+    let states = read_config_file::<StatesConfig>(style_dir, "states")
         .map(|c| c.states)
         .unwrap_or_default();
     let container_queries =
-        read_toml_file::<ContainerQueriesConfig>(&style_dir.join("container_queries.toml"))
+        read_config_file::<ContainerQueriesConfig>(style_dir, "container_queries")
             .map(|c| c.container_queries)
             .unwrap_or_default();
-    let colors = read_toml_file::<ColorsConfig>(&style_dir.join("colors.toml"))
+    let colors = read_config_file::<ColorsConfig>(style_dir, "colors")
         .map(|c| c.colors)
         .unwrap_or_default();
     let animation_generators =
-        read_toml_file::<AnimationGeneratorsConfig>(&style_dir.join("animation_generators.toml"))
+        read_config_file::<AnimationGeneratorsConfig>(style_dir, "animation_generators")
             .map(|c| c.animation_generators)
             .unwrap_or_default();
-    let properties = read_toml_file::<PropertiesConfig>(&style_dir.join("property.toml"))
+    let properties = read_config_file::<PropertiesConfig>(style_dir, "property")
         .map(|c| c.properties)
         .unwrap_or_default();
-    let themes = read_theme_tokens(&style_dir.join("themes.toml"));
+    
+    // Read theme tokens (supports both .dxs and legacy .toml)
+    let themes = {
+        let dxs_path = style_dir.join("themes.dxs");
+        let toml_path = style_dir.join("themes.toml");
+        if dxs_path.exists() {
+            read_theme_tokens(&dxs_path)
+        } else {
+            read_theme_tokens(&toml_path)
+        }
+    };
+    
     let base_css = fs::read_to_string(style_dir.join("base.css")).unwrap_or_default();
     let property_css = fs::read_to_string(style_dir.join("property.css")).unwrap_or_default();
 
@@ -204,7 +373,7 @@ fn main() {
         let parts: Vec<&str> = key.split('|').collect();
         if parts.len() != 2 {
             println!(
-                "cargo:warning=Invalid dynamic key format in dynamic.toml: '{}'. Skipping.",
+                "cargo:warning=Invalid dynamic key format in dynamic config: '{}'. Skipping.",
                 key
             );
             continue;
@@ -225,7 +394,7 @@ fn main() {
         let parts: Vec<&str> = key.split('|').collect();
         if parts.len() != 2 {
             println!(
-                "cargo:warning=Invalid generator key format in generators.toml: '{}'. Skipping.",
+                "cargo:warning=Invalid generator key format in generators config: '{}'. Skipping.",
                 key
             );
             continue;

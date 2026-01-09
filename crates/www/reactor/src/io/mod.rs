@@ -65,6 +65,14 @@ pub trait Reactor: Send + Sync + 'static {
         interest: Interest,
     ) -> io::Result<Self::Handle>;
 
+    /// Register a Windows handle for events.
+    ///
+    /// # Arguments
+    /// * `handle` - The raw Windows handle
+    /// * `interest` - The events to monitor (read, write, or both)
+    ///
+    /// # Returns
+    /// A handle that can be used to reference this registration.
     #[cfg(windows)]
     fn register(
         &self,
@@ -102,7 +110,11 @@ pub trait Reactor: Send + Sync + 'static {
 /// Platform-specific reactor type alias.
 ///
 /// This is automatically selected at compile time based on the target platform
-/// and enabled features.
+/// and enabled features:
+/// - Linux with io_uring feature: `UringReactor`
+/// - Linux without io_uring: `EpollReactor`
+/// - macOS/BSD: `KqueueReactor`
+/// - Windows: `IocpReactor`
 #[cfg(all(target_os = "linux", feature = "io_uring"))]
 pub type PlatformReactor = uring::UringReactor;
 
@@ -112,6 +124,9 @@ pub type PlatformReactor = epoll::EpollReactor;
 #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd"))]
 pub type PlatformReactor = kqueue::KqueueReactor;
 
+/// Platform-specific reactor type alias for Windows.
+///
+/// Uses IOCP (I/O Completion Ports) for efficient async I/O on Windows.
 #[cfg(target_os = "windows")]
 pub type PlatformReactor = iocp::IocpReactor;
 

@@ -4,6 +4,7 @@ use crate::{
     telemetry::format_duration,
 };
 mod animation;
+pub mod css_registry;
 mod engine;
 mod formatter;
 pub mod group;

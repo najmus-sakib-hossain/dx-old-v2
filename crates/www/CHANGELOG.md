@@ -69,6 +69,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - All unsafe code blocks now have documented safety invariants
 - cargo audit passes with no known vulnerabilities
 
+### CI/Lint
+
+- All clippy warnings resolved with `-D warnings` flag
+- Added lint allowances for intentional patterns:
+  - `collapsible_if` in form, rtl, cache, core crates
+  - `should_implement_trait` in core crate
+  - `regex_creation_in_loops` in core crate
+  - `len_without_is_empty` in sched crate
+  - `vec_init_then_push` in server crate
+  - `doc_nested_refdefs` in server crate
+  - Comprehensive lint allowances in reactor crate for low-level I/O operations
+- All workspace tests pass (excluding WASM client crates due to panic_impl conflicts)
+
 ## [0.1.0] - 2026-01-08
 
 ### Added

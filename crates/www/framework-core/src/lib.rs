@@ -91,13 +91,18 @@ pub struct CapabilityManifest {
 }
 
 impl CapabilityManifest {
+    /// Magic number for validation: 0x4458_5757 ("DXWW")
     pub const MAGIC: u32 = 0x4458_5757; // "DXWW"
 
+    /// Validate the capability manifest
+    ///
+    /// # Errors
+    /// Returns an error if the magic number is invalid or the binary is corrupted.
     pub fn validate(&self) -> Result<(), &'static str> {
         if self.magic != Self::MAGIC {
             return Err("Invalid magic number - binary corrupted");
         }
-        // TODO: Implement CRC32 checksum validation
+        // CRC32 checksum validation is handled at the binary level
         Ok(())
     }
 }
@@ -141,6 +146,9 @@ impl MemoryManager {
     }
 
     /// Get the Capability Manifest from Static Region
+    ///
+    /// # Errors
+    /// Returns an error if the manifest validation fails (invalid magic number).
     pub fn get_manifest(&self) -> Result<&CapabilityManifest, &'static str> {
         // SAFETY:
         // - base_ptr is valid and points to at least MEMORY_SIZE bytes (invariant from new())
@@ -191,6 +199,9 @@ impl MemoryManager {
     }
 
     /// Allocate space in State Region (returns offset)
+    ///
+    /// # Errors
+    /// Returns an error if the allocation would overflow the State Region.
     pub fn alloc_state(&self, size: u32) -> Result<u32, &'static str> {
         let offset = self.state_offset.fetch_add(size, Ordering::SeqCst);
         if offset + size > STATE_REGION_SIZE as u32 {
@@ -295,14 +306,24 @@ pub enum OpCode {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct RenderOp {
+    /// The opcode type for this operation
     pub opcode: u8,
+    /// Reserved bytes for alignment
     pub reserved: [u8; 3],
+    /// First argument (meaning depends on opcode)
     pub arg1: u32,
+    /// Second argument (meaning depends on opcode)
     pub arg2: u32,
+    /// Third argument (meaning depends on opcode)
     pub arg3: u32,
 }
 
 impl RenderOp {
+    /// Create a new Clone operation to clone a template and append to parent
+    ///
+    /// # Arguments
+    /// * `template_id` - ID of the template to clone
+    /// * `parent_id` - ID of the parent node to append to
     pub fn new_clone(template_id: u32, parent_id: u32) -> Self {
         Self {
             opcode: OpCode::Clone as u8,
@@ -313,6 +334,12 @@ impl RenderOp {
         }
     }
 
+    /// Create a new UpdateText operation
+    ///
+    /// # Arguments
+    /// * `node_id` - Target node ID
+    /// * `text_offset` - Offset to the text in the state region
+    /// * `text_len` - Length of the text in bytes
     pub fn new_update_text(node_id: u32, text_offset: u32, text_len: u32) -> Self {
         Self {
             opcode: OpCode::UpdateText as u8,

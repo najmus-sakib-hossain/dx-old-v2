@@ -130,7 +130,7 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - **Property 12: List Comprehension Filter**
     - **Validates: Requirements 4.1-4.5**
 
-- [-] 6. Fix Exception Handling
+- [x] 6. Fix Exception Handling
   - [x] 6.1 Implement exception handler stack in interpreter
     - Create `ExceptionHandler` struct with try block tracking
     - Implement `push_try()` and `pop_try()` for block management
@@ -143,54 +143,54 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - Implement exception hierarchy for subclass matching
     - _Requirements: 5.2, 5.3_
 
-  - [-] 6.3 Implement finally block execution
+  - [x] 6.3 Implement finally block execution
     - Ensure finally runs on normal completion
     - Ensure finally runs on exception
     - Ensure finally runs on return/break/continue
     - _Requirements: 5.4_
 
-  - [ ] 6.4 Implement raise statement
+  - [x] 6.4 Implement raise statement
     - Support `raise ExceptionType(message)`
     - Support bare `raise` for re-raising
     - Implement exception chaining
     - _Requirements: 5.6, 5.7_
 
-  - [ ] 6.5 Write property tests for exception handling
+  - [x] 6.5 Write property tests for exception handling
     - **Property 13: Exception Finally Guarantee**
     - **Property 14: Exception Type Matching**
     - **Validates: Requirements 5.1-5.7**
 
-- [ ] 7. Fix Class System
-  - [ ] 7.1 Fix class definition and type creation
+- [x] 7. Fix Class System
+  - [x] 7.1 Fix class definition and type creation
     - Review CLASS_DEF opcode handler
     - Ensure PyType is created with proper dict
     - Store methods as PyFunction in class dict
     - _Requirements: 6.1_
 
-  - [ ] 7.2 Fix class instantiation and __init__ calling
+  - [x] 7.2 Fix class instantiation and __init__ calling
     - Implement CALL opcode for type objects
     - Create PyInstance with class reference
     - Call __init__ with instance as first argument
     - _Requirements: 6.2, 6.3_
 
-  - [ ] 7.3 Fix attribute access and method binding
+  - [x] 7.3 Fix attribute access and method binding
     - Implement proper MRO lookup in getattr
     - Create BoundMethod for instance method access
     - Pass self correctly when calling bound methods
     - _Requirements: 6.4, 6.5_
 
-  - [ ] 7.4 Implement inheritance and super()
+  - [x] 7.4 Implement inheritance and super()
     - Implement MRO calculation (C3 linearization)
     - Implement super() builtin
     - Support method override and parent method access
     - _Requirements: 6.6, 6.7, 6.8_
 
-  - [ ] 7.5 Write property tests for class system
+  - [x] 7.5 Write property tests for class system
     - **Property 15: Class Instance Attribute Access**
     - **Property 16: Class Inheritance**
     - **Validates: Requirements 6.1-6.8**
 
-- [ ] 8. Checkpoint - Language Features
+- [-] 8. Checkpoint - Language Features
   - Ensure all tests pass, ask the user if questions arise.
   - Verify comprehensions, exceptions, classes work via manual testing
 

@@ -457,6 +457,34 @@ mod prop_tests {
     use proptest::prelude::*;
     use tempfile::tempdir;
 
+    /// Represents a TOML value type for testing (without using the toml crate)
+    #[derive(Debug, Clone)]
+    enum TomlTestValue {
+        String(String),
+        Integer(i64),
+        Boolean(bool),
+    }
+
+    impl TomlTestValue {
+        /// Format as TOML value string
+        fn to_toml_string(&self) -> String {
+            match self {
+                TomlTestValue::String(s) => format!("\"{}\"", s),
+                TomlTestValue::Integer(i) => i.to_string(),
+                TomlTestValue::Boolean(b) => b.to_string(),
+            }
+        }
+        
+        /// Get the expected value in DX format
+        fn expected_in_dx(&self) -> String {
+            match self {
+                TomlTestValue::String(s) => s.clone(),
+                TomlTestValue::Integer(i) => i.to_string(),
+                TomlTestValue::Boolean(b) => if *b { "true" } else { "false" }.to_string(),
+            }
+        }
+    }
+
     // Arbitrary generators for TOML values
     fn arb_toml_key() -> impl Strategy<Value = String> {
         "[a-zA-Z][a-zA-Z0-9_]{0,15}".prop_map(|s| s)
@@ -470,40 +498,31 @@ mod prop_tests {
         -1000i64..1000i64
     }
 
-    fn arb_toml_float_value() -> impl Strategy<Value = f64> {
-        -100.0f64..100.0f64
-    }
-
     fn arb_toml_bool_value() -> impl Strategy<Value = bool> {
         any::<bool>()
     }
 
     // Generate a simple TOML document with key-value pairs
-    fn arb_simple_toml() -> impl Strategy<Value = (String, Vec<(String, toml::Value)>)> {
+    fn arb_simple_toml() -> impl Strategy<Value = (String, Vec<(String, TomlTestValue)>)> {
         prop::collection::vec(
             (
                 arb_toml_key(),
                 prop_oneof![
-                    arb_toml_string_value().prop_map(toml::Value::String),
-                    arb_toml_int_value().prop_map(|i| toml::Value::Integer(i)),
-                    arb_toml_bool_value().prop_map(toml::Value::Boolean),
+                    arb_toml_string_value().prop_map(TomlTestValue::String),
+                    arb_toml_int_value().prop_map(TomlTestValue::Integer),
+                    arb_toml_bool_value().prop_map(TomlTestValue::Boolean),
                 ],
             ),
             1..5,
         )
         .prop_map(|pairs| {
             let mut toml_str = String::new();
-            let mut unique_pairs: Vec<(String, toml::Value)> = Vec::new();
+            let mut unique_pairs: Vec<(String, TomlTestValue)> = Vec::new();
             let mut seen_keys = std::collections::HashSet::new();
 
             for (key, value) in pairs {
                 if seen_keys.insert(key.clone()) {
-                    let value_str = match &value {
-                        toml::Value::String(s) => format!("\"{}\"", s),
-                        toml::Value::Integer(i) => i.to_string(),
-                        toml::Value::Boolean(b) => b.to_string(),
-                        _ => continue,
-                    };
+                    let value_str = value.to_toml_string();
                     toml_str.push_str(&format!("{} = {}\n", key, value_str));
                     unique_pairs.push((key, value));
                 }
@@ -552,12 +571,7 @@ mod prop_tests {
             // Verify all values are preserved in the DX format
             // The DX format uses abbreviated keys, so we check for value presence
             for (key, value) in &expected_pairs {
-                let value_str = match value {
-                    toml::Value::String(s) => s.clone(),
-                    toml::Value::Integer(i) => i.to_string(),
-                    toml::Value::Boolean(b) => if *b { "+" } else { "-" }.to_string(),
-                    _ => continue,
-                };
+                let value_str = value.expected_in_dx();
 
                 // Check that either the key or value appears in the output
                 // (DX format may abbreviate keys but should preserve values)
@@ -599,10 +613,6 @@ mod prop_tests {
             let toml_path = style_dir.join("config.toml");
             fs::write(&toml_path, &toml_content).expect("Failed to write TOML");
 
-            // Parse original TOML to get values
-            let original_toml: toml::Value = toml::from_str(&toml_content)
-                .expect("Failed to parse original TOML");
-
             // Migrate
             let migrator = TomlMigrator::with_paths(style_dir, serializer_dir.clone());
             let result = migrator.migrate_file(&toml_path);
@@ -632,39 +642,15 @@ mod prop_tests {
             );
 
             // Verify original TOML values are represented in the DX format
-            // The DX format uses abbreviated keys and special syntax
-            if let toml::Value::Table(table) = &original_toml {
-                for (key, value) in table {
-                    match value {
-                        toml::Value::String(s) => {
-                            // Check that the string value appears in the DX output
-                            prop_assert!(
-                                dxs_content.contains(s),
-                                "String value '{}' for key '{}' should be preserved in DX format.\nDX content:\n{}",
-                                s, key, dxs_content
-                            );
-                        }
-                        toml::Value::Integer(i) => {
-                            // Check that the integer value appears in the DX output
-                            let i_str = i.to_string();
-                            prop_assert!(
-                                dxs_content.contains(&i_str),
-                                "Integer value '{}' for key '{}' should be preserved in DX format.\nDX content:\n{}",
-                                i, key, dxs_content
-                            );
-                        }
-                        toml::Value::Boolean(b) => {
-                            // DX format uses "true"/"false" for booleans
-                            let b_str = if *b { "true" } else { "false" };
-                            prop_assert!(
-                                dxs_content.contains(b_str),
-                                "Boolean value '{}' for key '{}' should be preserved in DX format.\nDX content:\n{}",
-                                b, key, dxs_content
-                            );
-                        }
-                        _ => {}
-                    }
-                }
+            for (key, value) in &expected_pairs {
+                let expected_value = value.expected_in_dx();
+                
+                // Check that the value appears in the DX output
+                prop_assert!(
+                    dxs_content.contains(&expected_value),
+                    "Value '{}' for key '{}' should be preserved in DX format.\nDX content:\n{}",
+                    expected_value, key, dxs_content
+                );
             }
 
             // Verify backup was created with original content

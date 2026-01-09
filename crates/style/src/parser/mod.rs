@@ -4,6 +4,7 @@ use smallvec::SmallVec;
 use std::hash::Hasher;
 use std::ops::Range;
 
+pub mod arbitrary;
 pub mod incremental;
 pub mod optimized;
 

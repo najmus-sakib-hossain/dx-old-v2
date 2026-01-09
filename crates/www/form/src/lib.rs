@@ -18,6 +18,7 @@
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
+#![allow(clippy::collapsible_if)] // Nested if statements improve readability for validation logic
 
 use bitflags::bitflags;
 use once_cell::sync::Lazy;

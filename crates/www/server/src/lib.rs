@@ -8,6 +8,8 @@
 // Allow dead_code for API completeness
 #![allow(dead_code)]
 #![allow(unused_variables)]
+#![allow(clippy::vec_init_then_push)]
+#![allow(clippy::doc_nested_refdefs)]
 
 //! ## Architecture
 //!

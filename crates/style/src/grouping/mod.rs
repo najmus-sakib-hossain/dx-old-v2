@@ -5,6 +5,11 @@
 
 pub mod auto;
 pub mod classname;
+pub mod optimizer;
 
 pub use auto::{AutoGroupConfig, AutoGroupInfo, AutoGroupRewrite, AutoGrouper};
 pub use classname::ClassnameGenerator;
+pub use optimizer::{
+    ApplyResult, FileScanner, GroupingCandidate, GroupingConfig, GroupingOptimizer,
+    GroupingReport, SizeCalculator,
+};
