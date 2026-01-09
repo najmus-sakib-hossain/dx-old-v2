@@ -4,7 +4,7 @@
 //! Uses Binary Templates + SharedArrayBuffer for optimal performance.
 //!
 //! ## Architecture
-//! ```
+//! ```text
 //! TSX: <div class="box">{count}</div>
 //!       ↓
 //! 1. layout.bin: Static HTML with <!--SLOT_N--> placeholders

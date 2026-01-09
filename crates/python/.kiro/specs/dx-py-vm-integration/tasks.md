@@ -166,45 +166,45 @@ This implementation plan wires together the existing DX-Py components into a ful
     - **Property 6: Exception Handler Unwinding**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
 
-- [-] 14. Implement context manager support
-  - [-] 14.1 Implement BEFORE_WITH to call __enter__
+- [x] 14. Implement context manager support
+  - [x] 14.1 Implement BEFORE_WITH to call __enter__
     - _Requirements: 7.1_
-  - [ ] 14.2 Implement with block exit handling
+  - [x] 14.2 Implement with block exit handling
     - Call __exit__ with None on normal exit
     - Call __exit__ with exception info on exceptional exit
     - _Requirements: 7.2, 7.3_
-  - [ ] 14.3 Handle exception suppression
+  - [x] 14.3 Handle exception suppression
     - If __exit__ returns True, suppress exception
     - _Requirements: 7.4_
-  - [ ] 14.4 Write property test for context managers
+  - [x] 14.4 Write property test for context managers
     - **Property 7: Context Manager Protocol**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5**
 
-- [ ] 15. Checkpoint - Verify advanced features work
+- [x] 15. Checkpoint - Verify advanced features work
   - Test: `with open('test.txt') as f: data = f.read()`
   - Test: `try: x = 1/0 except: print("caught")`
   - Test: `[x*2 for x in range(5)]`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Implement decorator support
-  - [ ] 16.1 Verify compiler generates decorator calls
+- [x] 16. Implement decorator support
+  - [x] 16.1 Verify compiler generates decorator calls
     - Decorator should wrap function after MAKE_FUNCTION
     - _Requirements: 8.1_
-  - [ ] 16.2 Test stacked decorators
+  - [x] 16.2 Test stacked decorators
     - Verify bottom-to-top application order
     - _Requirements: 8.2_
-  - [ ] 16.3 Write property test for decorator ordering
+  - [x] 16.3 Write property test for decorator ordering
     - **Property 8: Decorator Application Order**
     - **Validates: Requirements 8.1, 8.2, 8.3, 8.4**
 
-- [ ] 17. Add missing builtin functions
-  - [ ] 17.1 Implement isinstance() and issubclass()
+- [-] 17. Add missing builtin functions
+  - [x] 17.1 Implement isinstance() and issubclass()
     - _Requirements: 9.1_
-  - [ ] 17.2 Implement getattr(), setattr(), hasattr(), delattr()
+  - [x] 17.2 Implement getattr(), setattr(), hasattr(), delattr()
     - _Requirements: 9.2_
-  - [ ] 17.3 Implement super()
+  - [x] 17.3 Implement super()
     - _Requirements: 9.3_
-  - [ ] 17.4 Implement property(), staticmethod(), classmethod()
+  - [-] 17.4 Implement property(), staticmethod(), classmethod()
     - _Requirements: 9.4, 9.5_
   - [ ] 17.5 Verify enumerate(), zip(), map(), filter() work
     - _Requirements: 9.6_

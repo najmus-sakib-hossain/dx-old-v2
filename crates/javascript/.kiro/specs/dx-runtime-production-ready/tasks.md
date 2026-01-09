@@ -198,7 +198,7 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
     - **Property 20: Class Instantiation**
     - **Validates: Requirements 6.1, 6.2, 6.3**
     - ✓ PBT PASSED (14 tests)
-  - [-] 11.4 Implement super() constructor call
+  - [x] 11.4 Implement super() constructor call
     - Call parent constructor with correct this
     - Handle TDZ for this before super()
     - _Requirements: 6.4_
@@ -230,21 +230,21 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
     - **Property 24: Private Field Encapsulation**
     - **Validates: Requirements 6.8**
 
-- [ ] 12. Checkpoint - Classes
+- [x] 12. Checkpoint - Classes
   - Ensure all class tests pass
   - Test inheritance chains
   - Ask the user if questions arise
 
-- [ ] 13. Destructuring Implementation
-  - [ ] 13.1 Implement array destructuring
+- [-] 13. Destructuring Implementation
+  - [x] 13.1 Implement array destructuring
     - Extract elements by index
     - Handle default values for undefined
     - _Requirements: 7.1, 7.3_
-  - [ ] 13.2 Implement object destructuring
+  - [x] 13.2 Implement object destructuring
     - Extract properties by name
     - Handle default values for undefined
     - _Requirements: 7.2, 7.3_
-  - [ ] 13.3 Write property test for destructuring extraction
+  - [-] 13.3 Write property test for destructuring extraction
     - **Property 25: Destructuring Extraction**
     - **Validates: Requirements 7.1, 7.2, 7.3**
   - [ ] 13.4 Implement rest elements in array destructuring
@@ -266,7 +266,7 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
     - **Property 27: Destructuring Null/Undefined Error**
     - **Validates: Requirements 7.7**
 
-- [ ] 14. Checkpoint - Destructuring
+- [-] 14. Checkpoint - Destructuring
   - Ensure all destructuring tests pass
   - Test deeply nested patterns
   - Ask the user if questions arise

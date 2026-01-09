@@ -103,7 +103,7 @@ impl StatementLowerer {
     }
 
     /// Create an ExprContext with the current class context
-    fn make_expr_context(&mut self) -> ExprContext {
+    fn make_expr_context(&mut self) -> ExprContext<'_> {
         ExprContext {
             builder: &mut self.builder,
             variables: &mut self.variables,
@@ -209,6 +209,13 @@ impl StatementLowerer {
                 let mut ctx = self.make_expr_context();
                 let value = lower_expr(&mut ctx, init)?;
 
+                // Check for null/undefined before destructuring (Requirements: 7.7)
+                // Only check for object/array patterns, not simple identifiers
+                if matches!(declarator.id.kind, 
+                    BindingPatternKind::ObjectPattern(_) | BindingPatternKind::ArrayPattern(_)) {
+                    self.emit_destructuring_null_check(value)?;
+                }
+
                 // Bind the variable(s) based on the binding pattern
                 last = Some(self.lower_binding_pattern(&declarator.id, value)?);
             } else {
@@ -225,7 +232,42 @@ impl StatementLowerer {
         Ok(last)
     }
 
+    /// Emit a null/undefined check for destructuring
+    /// Requirements: 7.7 - destructuring null/undefined error
+    fn emit_destructuring_null_check(&mut self, source: LocalId) -> DxResult<()> {
+        // Check if source is nullish
+        let is_nullish = self.builder.add_local("_is_nullish".to_string(), Type::Primitive(PrimitiveType::Bool));
+        self.builder.emit(TypedInstruction::IsNullish {
+            dest: is_nullish,
+            src: source,
+        });
+
+        // Create blocks for the check
+        let throw_block = self.builder.new_block();
+        let continue_block = self.builder.new_block();
+
+        // Branch: if nullish, throw; otherwise continue
+        self.builder.set_terminator(Terminator::Branch {
+            condition: is_nullish,
+            then_block: throw_block,
+            else_block: continue_block,
+        });
+
+        // Throw block - emit TypeError
+        self.builder.switch_to_block(throw_block);
+        self.builder.emit(TypedInstruction::ThrowDestructuringError {
+            source,
+        });
+        self.builder.set_terminator(Terminator::Unreachable);
+
+        // Continue block
+        self.builder.switch_to_block(continue_block);
+
+        Ok(())
+    }
+
     /// Lower a binding pattern, binding variables to values extracted from the source
+    /// Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6
     fn lower_binding_pattern(
         &mut self,
         pattern: &BindingPattern,
@@ -240,6 +282,11 @@ impl StatementLowerer {
             }
             BindingPatternKind::ObjectPattern(obj_pattern) => {
                 // Object destructuring: const { a, b } = obj
+                // Requirements: 7.2 - extract properties by name
+                
+                // Collect extracted keys for rest pattern
+                let mut extracted_keys: Vec<String> = Vec::new();
+                
                 for prop in &obj_pattern.properties {
                     let key_name = match &prop.key {
                         PropertyKey::StaticIdentifier(ident) => ident.name.to_string(),
@@ -247,6 +294,8 @@ impl StatementLowerer {
                         PropertyKey::NumericLiteral(lit) => lit.value.to_string(),
                         _ => continue,
                     };
+                    
+                    extracted_keys.push(key_name.clone());
 
                     // Get property from source object
                     let prop_value = self.builder.add_local(format!("_{}", key_name), Type::Any);
@@ -257,31 +306,39 @@ impl StatementLowerer {
                     });
 
                     // Handle default value if present
+                    // Requirements: 7.3 - use default when value is undefined
                     let final_value = match &prop.value.kind {
                         BindingPatternKind::AssignmentPattern(assign) => {
-                            // Has default value - for simplicity, just use the property value
-                            // A full implementation would check if undefined and use default
-                            let mut ctx = self.make_expr_context();
-                            let _default_val = lower_expr(&mut ctx, &assign.right)?;
-                            prop_value
+                            self.emit_default_value_check(prop_value, &assign.right)?
                         }
                         _ => prop_value,
                     };
 
-                    // Recursively bind the value pattern
+                    // Recursively bind the value pattern (supports nested destructuring)
+                    // Requirements: 7.6 - nested destructuring
                     self.lower_binding_pattern(&prop.value, final_value)?;
                 }
 
                 // Handle rest element: const { a, ...rest } = obj
+                // Requirements: 7.5 - rest properties in object destructuring
                 if let Some(rest) = &obj_pattern.rest {
-                    // For now, just bind rest to the source (proper implementation would exclude extracted keys)
-                    self.lower_binding_pattern(&rest.argument, source)?;
+                    let rest_obj = self.builder.add_local("_rest_obj".to_string(), Type::Any);
+                    self.builder.emit(TypedInstruction::ObjectRest {
+                        dest: rest_obj,
+                        source,
+                        excluded_keys: extracted_keys,
+                    });
+                    self.lower_binding_pattern(&rest.argument, rest_obj)?;
                 }
 
                 Ok(source)
             }
             BindingPatternKind::ArrayPattern(arr_pattern) => {
                 // Array destructuring: const [a, b] = arr
+                // Requirements: 7.1 - extract elements by index
+                
+                let num_elements = arr_pattern.elements.len();
+                
                 for (i, elem) in arr_pattern.elements.iter().enumerate() {
                     if let Some(binding) = elem {
                         // Get element at index
@@ -292,32 +349,99 @@ impl StatementLowerer {
                             property: i.to_string(),
                         });
 
-                        // Recursively bind the element pattern
-                        self.lower_binding_pattern(binding, elem_value)?;
+                        // Handle default value if present
+                        // Requirements: 7.3 - use default when value is undefined
+                        let final_value = match &binding.kind {
+                            BindingPatternKind::AssignmentPattern(assign) => {
+                                self.emit_default_value_check(elem_value, &assign.right)?
+                            }
+                            _ => elem_value,
+                        };
+
+                        // Recursively bind the element pattern (supports nested destructuring)
+                        // Requirements: 7.6 - nested destructuring
+                        self.lower_binding_pattern(binding, final_value)?;
                     }
                 }
 
                 // Handle rest element: const [a, ...rest] = arr
+                // Requirements: 7.4 - rest elements in array destructuring
                 if let Some(rest) = &arr_pattern.rest {
-                    // For now, just bind rest to the source (proper implementation would slice from index)
-                    self.lower_binding_pattern(&rest.argument, source)?;
+                    let rest_arr = self.builder.add_local("_rest_arr".to_string(), Type::Any);
+                    self.builder.emit(TypedInstruction::ArraySliceFrom {
+                        dest: rest_arr,
+                        source,
+                        start_index: num_elements as u32,
+                    });
+                    self.lower_binding_pattern(&rest.argument, rest_arr)?;
                 }
 
                 Ok(source)
             }
             BindingPatternKind::AssignmentPattern(assign_pattern) => {
-                // Default value pattern: const { a = 5 } = obj
-                // The left side is the actual binding, right side is the default
+                // Default value pattern: const { a = 5 } = obj or const [x = 1] = arr
+                // Requirements: 7.3 - use default when value is undefined
+                
+                // Check if source is undefined and use default if so
+                let final_value = self.emit_default_value_check(source, &assign_pattern.right)?;
 
-                // For simplicity, just use source value (proper implementation would check undefined)
-                // In a full implementation, we'd branch and use default if undefined
-                let mut ctx = self.make_expr_context();
-                let _default_val = lower_expr(&mut ctx, &assign_pattern.right)?;
-
-                // Bind the left pattern to source (or default if undefined)
-                self.lower_binding_pattern(&assign_pattern.left, source)
+                // Bind the left pattern to the final value
+                self.lower_binding_pattern(&assign_pattern.left, final_value)
             }
         }
+    }
+
+    /// Emit code to check if a value is undefined and use a default value if so
+    /// Requirements: 7.3 - default values in destructuring
+    fn emit_default_value_check(
+        &mut self,
+        source: LocalId,
+        default_expr: &Expression,
+    ) -> DxResult<LocalId> {
+        // Check if source is undefined
+        let is_undef = self.builder.add_local("_is_undef".to_string(), Type::Primitive(PrimitiveType::Bool));
+        self.builder.emit(TypedInstruction::IsUndefined {
+            dest: is_undef,
+            src: source,
+        });
+
+        // Create result local
+        let result = self.builder.add_local("_default_result".to_string(), Type::Any);
+
+        // Create blocks for branching
+        let use_default_block = self.builder.new_block();
+        let use_source_block = self.builder.new_block();
+        let merge_block = self.builder.new_block();
+
+        // Branch: if undefined, use default; otherwise use source
+        self.builder.set_terminator(Terminator::Branch {
+            condition: is_undef,
+            then_block: use_default_block,
+            else_block: use_source_block,
+        });
+
+        // Use default block - evaluate default expression
+        self.builder.switch_to_block(use_default_block);
+        let mut ctx = self.make_expr_context();
+        let default_val = lower_expr(&mut ctx, default_expr)?;
+        self.builder.emit(TypedInstruction::Copy {
+            dest: result,
+            src: default_val,
+        });
+        self.builder.set_terminator(Terminator::Goto(merge_block));
+
+        // Use source block - use the original value
+        self.builder.switch_to_block(use_source_block);
+        self.builder.emit(TypedInstruction::Copy {
+            dest: result,
+            src: source,
+        });
+        self.builder.set_terminator(Terminator::Goto(merge_block));
+
+        // Continue from merge block
+        self.builder.switch_to_block(merge_block);
+
+        Ok(result)
     }
 
     fn lower_function_declaration(&mut self, func_decl: &Function) -> DxResult<Option<LocalId>> {
@@ -1112,10 +1236,7 @@ impl StatementLowerer {
 
         // Lower test and generate conditional branch
         self.builder.switch_to_block(test_block);
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let test = lower_expr(&mut ctx, &do_while.test)?;
 
         // Branch: if true, go back to body; if false, exit
@@ -1219,10 +1340,7 @@ impl StatementLowerer {
 
     fn lower_throw_statement(&mut self, throw: &ThrowStatement) -> DxResult<Option<LocalId>> {
         // throw expr
-        let mut ctx = ExprContext {
-            builder: &mut self.builder,
-            variables: &mut self.variables,
-        };
+        let mut ctx = self.make_expr_context();
         let value = lower_expr(&mut ctx, &throw.argument)?;
 
         // Emit throw instruction

@@ -258,6 +258,14 @@ pub enum PyValue {
     Code(Arc<PyCode>),
     /// A cell for closure variables
     Cell(Arc<PyCell>),
+    /// A super object for super() calls
+    Super(Arc<crate::types::PySuper>),
+    /// A property descriptor
+    Property(Arc<crate::types::PropertyDescriptor>),
+    /// A static method descriptor
+    StaticMethod(Box<PyValue>),
+    /// A class method descriptor
+    ClassMethod(Box<PyValue>),
 }
 
 /// Python iterator wrapper
@@ -308,6 +316,10 @@ impl PyValue {
             PyValue::Module(_) => "module",
             PyValue::Code(_) => "code",
             PyValue::Cell(_) => "cell",
+            PyValue::Super(_) => "super",
+            PyValue::Property(_) => "property",
+            PyValue::StaticMethod(_) => "staticmethod",
+            PyValue::ClassMethod(_) => "classmethod",
         }
     }
 
@@ -334,6 +346,10 @@ impl PyValue {
             PyValue::Module(_) => true,
             PyValue::Code(_) => true,
             PyValue::Cell(cell) => !cell.is_empty(),
+            PyValue::Super(_) => true,
+            PyValue::Property(_) => true,
+            PyValue::StaticMethod(_) => true,
+            PyValue::ClassMethod(_) => true,
         }
     }
 
@@ -537,6 +553,10 @@ impl PyValue {
             }
             // Cells don't have headers, they use Arc internally
             PyValue::Cell(_) => {}
+            // Super objects don't have headers, they use Arc internally
+            PyValue::Super(_) => {}
+            // Property, StaticMethod, ClassMethod don't have headers
+            PyValue::Property(_) | PyValue::StaticMethod(_) | PyValue::ClassMethod(_) => {}
         }
     }
 
@@ -605,6 +625,7 @@ impl std::fmt::Debug for PyValue {
             PyValue::Module(m) => write!(f, "<module '{}'>", m.name),
             PyValue::Code(c) => write!(f, "<code object {} at {:p}>", c.name, Arc::as_ptr(c)),
             PyValue::Cell(cell) => write!(f, "<cell: {:?}>", cell.get()),
+            PyValue::Super(s) => write!(f, "<super: <class '{}'>>", s.type_.name),
         }
     }
 }

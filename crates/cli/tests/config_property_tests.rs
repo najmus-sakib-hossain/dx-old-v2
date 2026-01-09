@@ -377,8 +377,9 @@ debounce_ms = {}
 fn test_empty_config() {
     let config: TestDxConfig = toml::from_str("").unwrap();
 
-    // All defaults should be applied
-    assert_eq!(config.project.name, "dx-project");
+    // When entire section is missing, Default::default() is used for the struct
+    // which uses String::default() (empty string) for name, not the serde default
+    assert_eq!(config.project.name, "");
     assert_eq!(config.driven.editors.cursor, true);
     assert_eq!(config.dcp.server.port, 9000);
 }

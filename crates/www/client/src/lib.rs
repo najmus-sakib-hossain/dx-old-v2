@@ -29,9 +29,7 @@ static ALLOC: allocator::BumpAlloc = allocator::BumpAlloc;
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     #[cfg(target_arch = "wasm32")]
-    unsafe {
-        core::arch::wasm32::unreachable()
-    }
+    core::arch::wasm32::unreachable();
     #[cfg(not(target_arch = "wasm32"))]
     loop {}
 }
@@ -59,6 +57,13 @@ unsafe extern "C" {
     #[allow(dead_code)]
     fn host_notify_state_change(slot_id: u32);
 
+    // Delta patch operations
+    /// Get cached base data for delta patching. Returns length of data written to buffer.
+    /// If buffer is too small, returns required size without writing.
+    fn host_get_cached_base(cache_id: u32, buf_ptr: *mut u8, buf_len: u32) -> u32;
+    /// Store patched result back to cache
+    fn host_store_patched(cache_id: u32, data_ptr: *const u8, data_len: u32);
+
     // Debug
     fn host_log(val: u32);
 }
@@ -76,7 +81,25 @@ const OP_EVENT: u8 = 6;
 #[allow(dead_code)]
 const OP_STATE_UPDATE: u8 = 7;
 const OP_TEMPLATE_DEF: u8 = 8;
+/// Delta patch opcode - applies a binary diff to cached base data
+const OP_DELTA_PATCH: u8 = 9;
 const OP_EOF: u8 = 255;
+
+// ============================================================================
+// Delta Patch Constants (matching binary/src/delta.rs)
+// ============================================================================
+
+/// Magic bytes for delta format
+const DELTA_MAGIC: [u8; 4] = *b"DXDL";
+
+/// Delta instruction: Copy block from base
+const DELTA_OP_COPY: u8 = 0x01;
+
+/// Delta instruction: Insert literal bytes
+const DELTA_OP_LITERAL: u8 = 0x02;
+
+/// Delta header size (magic + version + block_size + base_hash + reserved)
+const DELTA_HEADER_SIZE: usize = 16;
 
 // ============================================================================
 // State
@@ -256,6 +279,32 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     host_listen(node_id, event_type, handler_id);
                 }
 
+                OP_DELTA_PATCH => {
+                    // Delta patch format:
+                    // - cache_id: u32 (4 bytes) - identifies the cached base data
+                    // - patch_len: u32 (4 bytes) - length of patch data
+                    // - patch_data: [u8; patch_len] - the delta patch
+                    if offset + 8 > data.len() {
+                        break;
+                    }
+                    let cache_id = read_u32(data, offset);
+                    offset += 4;
+                    let patch_len = read_u32(data, offset) as usize;
+                    offset += 4;
+
+                    if offset + patch_len > data.len() {
+                        break;
+                    }
+                    let patch_data = &data[offset..offset + patch_len];
+                    offset += patch_len;
+
+                    // Apply the delta patch
+                    if apply_delta_patch(cache_id, patch_data) != 0 {
+                        // Delta patch failed, log error
+                        host_log(0xDEAD);
+                    }
+                }
+
                 OP_EOF => break,
 
                 _ => {
@@ -309,4 +358,161 @@ fn read_u16(data: &[u8], offset: usize) -> u16 {
         return 0;
     }
     (data[offset] as u16) | ((data[offset + 1] as u16) << 8)
+}
+
+#[inline]
+fn read_u32(data: &[u8], offset: usize) -> u32 {
+    if offset + 3 >= data.len() {
+        return 0;
+    }
+    (data[offset] as u32)
+        | ((data[offset + 1] as u32) << 8)
+        | ((data[offset + 2] as u32) << 16)
+        | ((data[offset + 3] as u32) << 24)
+}
+
+// ============================================================================
+// Delta Patch Application
+// ============================================================================
+
+/// Maximum base data size we can handle (64KB)
+const MAX_BASE_SIZE: usize = 65536;
+
+/// Maximum result size we can handle (128KB)
+const MAX_RESULT_SIZE: usize = 131072;
+
+/// Apply a delta patch to cached base data
+///
+/// # Returns
+/// - 0 on success
+/// - 1 on error (invalid patch, base not found, etc.)
+unsafe fn apply_delta_patch(cache_id: u32, patch_data: &[u8]) -> u32 {
+    // Validate patch header
+    if patch_data.len() < DELTA_HEADER_SIZE {
+        return 1;
+    }
+
+    // Check magic bytes
+    if patch_data[0..4] != DELTA_MAGIC {
+        return 1;
+    }
+
+    // Check version (must be 1)
+    if patch_data[4] != 1 {
+        return 1;
+    }
+
+    // Parse header
+    let block_size = read_u16(patch_data, 5) as usize;
+    if block_size == 0 {
+        return 1;
+    }
+
+    // Get base data from cache
+    // First, query the size needed
+    let base_size = unsafe { host_get_cached_base(cache_id, core::ptr::null_mut(), 0) } as usize;
+    if base_size == 0 || base_size > MAX_BASE_SIZE {
+        return 1;
+    }
+
+    // Allocate buffer for base data using our bump allocator
+    let base_buf = allocator::alloc_bytes(base_size);
+    if base_buf.is_null() {
+        return 1;
+    }
+
+    // Read base data into buffer
+    let actual_size =
+        unsafe { host_get_cached_base(cache_id, base_buf, base_size as u32) } as usize;
+    if actual_size != base_size {
+        return 1;
+    }
+
+    let base_data = unsafe { slice::from_raw_parts(base_buf, base_size) };
+
+    // Allocate result buffer
+    let result_buf = allocator::alloc_bytes(MAX_RESULT_SIZE);
+    if result_buf.is_null() {
+        return 1;
+    }
+
+    // Apply delta operations
+    let mut result_len: usize = 0;
+    let mut offset = DELTA_HEADER_SIZE;
+
+    while offset < patch_data.len() {
+        let opcode = patch_data[offset];
+        offset += 1;
+
+        match opcode {
+            DELTA_OP_COPY => {
+                // Copy block from base
+                if offset + 4 > patch_data.len() {
+                    return 1;
+                }
+                let block_idx = read_u32(patch_data, offset) as usize;
+                offset += 4;
+
+                let start = block_idx * block_size;
+                let end = (start + block_size).min(base_size);
+
+                if start >= base_size {
+                    return 1;
+                }
+
+                let copy_len = end - start;
+                if result_len + copy_len > MAX_RESULT_SIZE {
+                    return 1;
+                }
+
+                // Copy block to result
+                unsafe {
+                    core::ptr::copy_nonoverlapping(
+                        base_data.as_ptr().add(start),
+                        result_buf.add(result_len),
+                        copy_len,
+                    );
+                }
+                result_len += copy_len;
+            }
+            DELTA_OP_LITERAL => {
+                // Insert literal bytes
+                if offset + 2 > patch_data.len() {
+                    return 1;
+                }
+                let literal_len = read_u16(patch_data, offset) as usize;
+                offset += 2;
+
+                if offset + literal_len > patch_data.len() {
+                    return 1;
+                }
+
+                if result_len + literal_len > MAX_RESULT_SIZE {
+                    return 1;
+                }
+
+                // Copy literal data to result
+                unsafe {
+                    core::ptr::copy_nonoverlapping(
+                        patch_data.as_ptr().add(offset),
+                        result_buf.add(result_len),
+                        literal_len,
+                    );
+                }
+                offset += literal_len;
+                result_len += literal_len;
+            }
+            _ => {
+                // Unknown opcode
+                return 1;
+            }
+        }
+    }
+
+    // Store patched result back to cache
+    unsafe {
+        host_store_patched(cache_id, result_buf, result_len as u32);
+    }
+
+    0
 }

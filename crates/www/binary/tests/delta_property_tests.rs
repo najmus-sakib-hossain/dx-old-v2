@@ -1,11 +1,16 @@
 //! Property-based tests for the delta patching module
 //!
-//! Feature: production-readiness, Property 5: Delta Patch Round-Trip
+//! Feature: production-readiness, Property 4: Delta Patch Round-Trip
+//! Feature: production-readiness, Property 5: Delta Patch Size Bound
 //! Feature: production-readiness, Property 6: Delta Patch Efficiency
 //! Feature: production-readiness, Property 7: Delta Corruption Detection
 
 use proptest::prelude::*;
-use dx_www_binary::delta::{generate_delta, apply_delta, generate_delta_with_block_size, DeltaPatch};
+use dx_www_binary::delta::{
+    generate_delta, apply_delta, generate_delta_with_block_size, 
+    generate_delta_optimized, apply_delta_result, DeltaPatch, DeltaResult,
+    DELTA_HEADER_OVERHEAD,
+};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
@@ -29,7 +34,7 @@ proptest! {
         );
     }
 
-    /// Property 5 variant: Round-trip with custom block sizes
+    /// Property 4 variant: Round-trip with custom block sizes
     #[test]
     fn delta_roundtrip_custom_block_size(
         base in prop::collection::vec(any::<u8>(), 0..500),
@@ -46,6 +51,86 @@ proptest! {
             "Applying delta to base should produce target with block_size={}",
             block_size
         );
+    }
+
+    /// Property 5: Delta Patch Size Bound
+    /// For any base and target byte sequences, the generated delta patch size
+    /// SHALL be less than or equal to the target size plus a fixed header overhead.
+    /// When using generate_delta_optimized, if the patch would be larger, the full
+    /// target is returned instead.
+    /// **Validates: Requirements 3.1, 3.4**
+    #[test]
+    fn delta_size_bound(
+        base in prop::collection::vec(any::<u8>(), 0..1000),
+        target in prop::collection::vec(any::<u8>(), 0..1000),
+    ) {
+        let result = generate_delta_optimized(&base, &target)
+            .expect("Delta generation should succeed");
+        
+        match &result {
+            DeltaResult::Patch(patch) => {
+                let patch_size = patch.to_bytes().len();
+                let threshold = target.len().saturating_add(DELTA_HEADER_OVERHEAD);
+                
+                prop_assert!(
+                    patch_size <= threshold,
+                    "Patch size {} should be <= target size {} + header overhead {}",
+                    patch_size, target.len(), DELTA_HEADER_OVERHEAD
+                );
+            }
+            DeltaResult::FullTarget(data) => {
+                // When full target is returned, it means patch would have been larger
+                // Verify the full target matches
+                prop_assert_eq!(
+                    data.as_slice(), target.as_slice(),
+                    "FullTarget should contain exact target data"
+                );
+            }
+        }
+        
+        // Verify the result can be applied correctly regardless of variant
+        let output = apply_delta_result(&base, &result)
+            .expect("Delta result application should succeed");
+        prop_assert_eq!(
+            output, target,
+            "Applying delta result should produce target"
+        );
+    }
+
+    /// Property 5 variant: Size bound with custom block sizes
+    #[test]
+    fn delta_size_bound_custom_block_size(
+        base in prop::collection::vec(any::<u8>(), 0..500),
+        target in prop::collection::vec(any::<u8>(), 0..500),
+        block_size in 16usize..128,
+    ) {
+        use dx_www_binary::delta::generate_delta_optimized_with_block_size;
+        
+        let result = generate_delta_optimized_with_block_size(&base, &target, block_size)
+            .expect("Delta generation should succeed");
+        
+        match &result {
+            DeltaResult::Patch(patch) => {
+                let patch_size = patch.to_bytes().len();
+                let threshold = target.len().saturating_add(DELTA_HEADER_OVERHEAD);
+                
+                prop_assert!(
+                    patch_size <= threshold,
+                    "Patch size {} should be <= target size {} + header overhead {} (block_size={})",
+                    patch_size, target.len(), DELTA_HEADER_OVERHEAD, block_size
+                );
+            }
+            DeltaResult::FullTarget(data) => {
+                prop_assert_eq!(
+                    data.as_slice(), target.as_slice(),
+                    "FullTarget should contain exact target data"
+                );
+            }
+        }
+        
+        let output = apply_delta_result(&base, &result)
+            .expect("Delta result application should succeed");
+        prop_assert_eq!(output, target);
     }
 
     /// Property 6: Delta Patch Efficiency

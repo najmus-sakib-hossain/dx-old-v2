@@ -58,10 +58,9 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Update all command files to import from crate::output
     - _Requirements: 3.1, 3.2_
 
-  - [-] 3.4 Write property test for JSON output structure
-
-    - **Property 2: JSON Error Structure**
-    - **Property 3: JSON Success Structure**
+  - [x] 3.4 Write property test for JSON output structure
+    - ✓ **Property 2: JSON Error Structure** exists in tests/output_property_tests.rs
+    - ✓ **Property 3: JSON Success Structure** exists in tests/output_property_tests.rs
     - **Validates: Requirements 2.5, 3.4, 3.5**
 
 - [x] 4. Implement Structured Logging
@@ -82,12 +81,12 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Add --verbose and --quiet global flags to CLI struct
     - _Requirements: 7.1, 7.2_
 
-  - [ ]* 4.4 Write property test for logging behavior
-    - **Property 6: Log Output Format**
-    - **Property 7: Quiet Mode Suppression**
+  - [x] 4.4 Write property test for logging behavior
+    - ✓ **Property 6: Log Output Format** exists in tests/logging_property_tests.rs
+    - ✓ **Property 7: Quiet Mode Suppression** exists in tests/logging_property_tests.rs
     - **Validates: Requirements 7.4, 7.5**
 
-- [-] 5. Standardize Error Handling
+- [x] 5. Standardize Error Handling
   - [x] 5.1 Remove std::process::exit() from command handlers
     - Replace exit(1) in check.rs (line 266)
     - Replace exit(2) in icon.rs (line 447)
@@ -110,8 +109,8 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Include file paths in file operation errors
     - _Requirements: 2.2, 2.3, 2.4_
 
-  - [ ] 5.4 Write property test for error handling
-    - **Property 1: Error Handling Consistency**
+  - [x] 5.4 Write property test for error handling
+    - ✓ **Property 1: Error Handling Consistency** exists in tests/error_handling_property_tests.rs
     - **Validates: Requirements 2.1**
 
 - [x] 6. Checkpoint - Verify Core Fixes
@@ -140,8 +139,8 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Clean up temp files on error
     - _Requirements: 9.3_
 
-  - [ ]* 7.5 Write property test for atomic writes
-    - **Property 5: Atomic File Writes**
+  - [x] 7.5 Write property test for atomic writes
+    - ✓ **Property 5: Atomic File Writes** exists in tests/atomic_writes_property_tests.rs
     - **Validates: Requirements 9.3**
 
 - [x] 8. Add Version Compatibility
@@ -177,7 +176,7 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Verify with cargo fmt --check
     - _Requirements: 5.4_
 
-- [-] 10. Complete Documentation
+- [x] 10. Complete Documentation
   - [x] 10.1 Update CHANGELOG.md
     - Replace YYYY-MM-DD with actual date (2026-01-08)
     - Add entries for production-ready changes
@@ -200,12 +199,12 @@ This implementation plan transforms the dx-cli crate from its current state with
     - Cover Forge, Check, Icon, Font, Media, Gen commands
     - _Requirements: 4.5_
 
-  - [-] 10.5 Write property test for documentation
+  - [x] 10.5 Write property test for documentation
     - **Property 8: Help Text Examples**
     - **Property 9: Public API Documentation**
     - **Validates: Requirements 4.3, 4.5**
 
-- [ ] 11. Verify Existing Tests
+- [x] 11. Verify Existing Tests
   - [x] 11.1 Unit tests for config.rs exist
     - ✓ Tests exist in tests/config_property_tests.rs
     - ✓ Test DxConfig round-trip serialization
@@ -224,20 +223,20 @@ This implementation plan transforms the dx-cli crate from its current state with
     - ✓ **Property 4: Configuration Round-Trip** exists in config_property_tests.rs
     - **Validates: Requirements 6.3**
 
-- [ ] 12. Add Integration Tests
-  - [ ] 12.1 Add assert_cmd dependency
+- [x] 12. Add Integration Tests
+  - [x] 12.1 Add assert_cmd dependency
     - Add assert_cmd = "2.0" to dev-dependencies
     - Add predicates = "3.0" to dev-dependencies
     - _Requirements: 6.4_
 
-  - [ ] 12.2 Create integration test file
+  - [x] 12.2 Create integration test file
     - Create tests/cli_integration_tests.rs
     - Test --version flag
     - Test --help flag
     - Test invalid command handling
     - _Requirements: 6.4, 6.5_
 
-- [ ] 13. Final Checkpoint
+- [x] 13. Final Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
   - Run full test suite: `cargo test -p dx-cli`
   - Run clippy: `cargo clippy -p dx-cli`

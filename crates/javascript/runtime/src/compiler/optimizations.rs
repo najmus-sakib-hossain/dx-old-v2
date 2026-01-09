@@ -137,6 +137,7 @@ impl OptimizationPipeline {
                         | TypedInstruction::PromiseReject { .. }
                         | TypedInstruction::SetPrototype { .. }
                         | TypedInstruction::CallSuper { .. }
+                        | TypedInstruction::SuperMethodCall { .. }
                         | TypedInstruction::DefineMethod { .. }
                         | TypedInstruction::DefineGetter { .. }
                         | TypedInstruction::DefineSetter { .. } => true,
@@ -145,6 +146,15 @@ impl OptimizationPipeline {
                         TypedInstruction::CreateClass { dest, .. }
                         | TypedInstruction::GetPrototype { dest, .. }
                         | TypedInstruction::DynamicImport { dest, .. } => used_locals.contains(dest),
+
+                        // Destructuring instructions that define locals
+                        // Requirements: 7.1-7.7
+                        TypedInstruction::ArraySliceFrom { dest, .. }
+                        | TypedInstruction::ObjectRest { dest, .. }
+                        | TypedInstruction::IsUndefined { dest, .. } => used_locals.contains(dest),
+
+                        // Destructuring error - always keep (side-effecting)
+                        TypedInstruction::ThrowDestructuringError { .. } => true,
                     }
                 });
             }

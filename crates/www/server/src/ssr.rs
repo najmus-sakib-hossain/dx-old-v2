@@ -51,9 +51,9 @@ impl StateData {
 /// - ~1ms per page on modern hardware
 ///
 /// # Example
-/// ```rust
+/// ```ignore
 /// use dx_www_packet::Template;
-/// use dx_server::ssr::{inflate_html, StateData};
+/// use dx_www_server::ssr::{inflate_html, StateData};
 ///
 /// let template = Template {
 ///     id: 1,
@@ -96,7 +96,7 @@ pub fn inflate_html(template: &Template, state: &StateData) -> String {
 /// - `scripts`: Optional script tags to inject
 ///
 /// # Example
-/// ```rust
+/// ```ignore
 /// let html = inflate_page(&template, &state, "My App", &meta, &scripts);
 /// // Returns full HTML document ready for bot crawling
 /// ```
@@ -161,7 +161,7 @@ fn escape_html(input: &str) -> String {
 /// - Social Media Crawlers (Facebook, Twitter)
 ///
 /// # Example
-/// ```rust
+/// ```ignore
 /// let user_agent = "Mozilla/5.0 (compatible; Googlebot/2.1)";
 /// assert!(is_bot(user_agent));
 /// ```

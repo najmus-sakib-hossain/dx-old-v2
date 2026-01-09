@@ -43,3 +43,24 @@ pub unsafe fn reset_heap() {
         PTR = 0;
     }
 }
+
+/// Allocate a byte buffer of the given size
+///
+/// Returns null if allocation fails (out of memory)
+pub fn alloc_bytes(size: usize) -> *mut u8 {
+    if size == 0 {
+        return core::ptr::null_mut();
+    }
+
+    unsafe {
+        let start = PTR;
+        let end = start + size;
+
+        if end > HEAP_SIZE {
+            return core::ptr::null_mut();
+        }
+
+        PTR = end;
+        HEAP.as_mut_ptr().add(start)
+    }
+}

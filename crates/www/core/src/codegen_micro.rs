@@ -4,7 +4,7 @@
 //! This is a transpiler that converts React-like syntax into system instructions.
 //!
 //! ## Architecture
-//! ```
+//! ```text
 //! TSX: <div class="box">{count}</div>
 //!       ↓
 //! Rust: host_create_element() + host_set_attr() + host_set_text()

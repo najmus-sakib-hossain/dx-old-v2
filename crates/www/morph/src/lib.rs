@@ -286,7 +286,7 @@ impl BindingMap {
 /// All component state structs must start with a DirtyMask
 ///
 /// Example:
-/// ```
+/// ```ignore
 /// #[repr(C)]
 /// struct CounterState {
 ///     dirty: DirtyMask,
@@ -1094,21 +1094,23 @@ mod binding_type_props {
             
             prop_assert_eq!(ops.len(), 4, "Expected exactly four ops");
             
-            // Verify each binding type generated the correct opcode
-            let text_op = ops.iter().find(|op| op.arg1 == node_ids[0]);
-            let attr_op = ops.iter().find(|op| op.arg1 == node_ids[1]);
-            let class_op = ops.iter().find(|op| op.arg1 == node_ids[2]);
-            let style_op = ops.iter().find(|op| op.arg1 == node_ids[3]);
+            // Verify each binding type generated the correct opcode by finding ops by opcode
+            // (node_ids may be duplicates, so we can't rely on arg1 to distinguish ops)
+            let text_op = ops.iter().find(|op| op.opcode == OpCode::UpdateText as u8);
+            let attr_op = ops.iter().find(|op| op.opcode == OpCode::UpdateAttr as u8);
+            let class_op = ops.iter().find(|op| op.opcode == OpCode::ClassToggle as u8);
+            let style_op = ops.iter().find(|op| op.opcode == OpCode::Style as u8);
             
             prop_assert!(text_op.is_some(), "Text op not found");
             prop_assert!(attr_op.is_some(), "Attribute op not found");
             prop_assert!(class_op.is_some(), "ClassToggle op not found");
             prop_assert!(style_op.is_some(), "Style op not found");
             
-            prop_assert_eq!(text_op.unwrap().opcode, OpCode::UpdateText as u8);
-            prop_assert_eq!(attr_op.unwrap().opcode, OpCode::UpdateAttr as u8);
-            prop_assert_eq!(class_op.unwrap().opcode, OpCode::ClassToggle as u8);
-            prop_assert_eq!(style_op.unwrap().opcode, OpCode::Style as u8);
+            // Verify each op has the correct node_id
+            prop_assert_eq!(text_op.unwrap().arg1, node_ids[0], "Text op has wrong node_id");
+            prop_assert_eq!(attr_op.unwrap().arg1, node_ids[1], "Attribute op has wrong node_id");
+            prop_assert_eq!(class_op.unwrap().arg1, node_ids[2], "ClassToggle op has wrong node_id");
+            prop_assert_eq!(style_op.unwrap().arg1, node_ids[3], "Style op has wrong node_id");
         }
     }
 }

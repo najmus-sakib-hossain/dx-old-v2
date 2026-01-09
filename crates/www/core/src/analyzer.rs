@@ -3,7 +3,7 @@
 //! Analyzes parsed AST to determine optimal runtime strategy.
 //!
 //! ## Decision Matrix
-//! ```
+//! ```text
 //! | Components | State Complexity | Events | Choice       |
 //! |-----------|------------------|--------|--------------|
 //! | < 10      | Low              | < 5    | MICRO (338B) |

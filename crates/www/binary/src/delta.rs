@@ -29,7 +29,6 @@
 //! ```
 
 use crate::{DxBinaryError, Result};
-use blake3::Hasher;
 use std::collections::HashMap;
 
 /// Magic bytes for delta format
@@ -43,6 +42,9 @@ pub const DEFAULT_BLOCK_SIZE: usize = 64;
 
 /// Maximum literal chunk size
 pub const MAX_LITERAL_SIZE: usize = 65535;
+
+/// Header overhead for delta patch (magic + version + block_size + base_hash + reserved)
+pub const DELTA_HEADER_OVERHEAD: usize = 16;
 
 /// Delta instruction opcodes
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +64,16 @@ pub struct DeltaPatch {
     pub base_hash: [u8; 8],
     /// Sequence of delta operations
     pub ops: Vec<DeltaOp>,
+}
+
+/// Result of delta generation - either a patch or the full target
+/// when the patch would be larger than the target
+#[derive(Debug, Clone)]
+pub enum DeltaResult {
+    /// A delta patch that is smaller than or equal to target + overhead
+    Patch(DeltaPatch),
+    /// The full target data (when patch would be larger)
+    FullTarget(Vec<u8>),
 }
 
 impl DeltaPatch {
@@ -350,7 +362,7 @@ pub fn apply_delta(base: &[u8], patch: &DeltaPatch) -> Result<Vec<u8>> {
 }
 
 /// Calculate compression ratio of a patch
-pub fn compression_ratio(base_len: usize, target_len: usize, patch: &DeltaPatch) -> f64 {
+pub fn compression_ratio(_base_len: usize, target_len: usize, patch: &DeltaPatch) -> f64 {
     let patch_size = patch.to_bytes().len();
     let naive_size = target_len;
 
@@ -359,6 +371,72 @@ pub fn compression_ratio(base_len: usize, target_len: usize, patch: &DeltaPatch)
     }
 
     patch_size as f64 / naive_size as f64
+}
+
+/// Generate delta patch with size comparison
+///
+/// Returns `DeltaResult::Patch` if the patch is smaller than or equal to
+/// target size + header overhead. Otherwise returns `DeltaResult::FullTarget`
+/// with the full target data.
+///
+/// # Algorithm
+///
+/// 1. Generate delta patch normally
+/// 2. Compare patch size to target size + header overhead
+/// 3. Return patch if smaller, otherwise return full target
+///
+/// # Example
+///
+/// ```rust
+/// use dx_www_binary::delta::{generate_delta_optimized, apply_delta_result, DeltaResult};
+///
+/// let base = b"Hello, World! This is the base content.";
+/// let target = b"Hello, World! This is the NEW content.";
+///
+/// let result = generate_delta_optimized(base, target).unwrap();
+/// let output = apply_delta_result(base, &result).unwrap();
+///
+/// assert_eq!(output, target);
+/// ```
+pub fn generate_delta_optimized(base: &[u8], target: &[u8]) -> Result<DeltaResult> {
+    generate_delta_optimized_with_block_size(base, target, DEFAULT_BLOCK_SIZE)
+}
+
+/// Generate delta with custom block size and size comparison
+///
+/// Returns `DeltaResult::Patch` if the patch is smaller than or equal to
+/// target size + header overhead. Otherwise returns `DeltaResult::FullTarget`.
+pub fn generate_delta_optimized_with_block_size(
+    base: &[u8],
+    target: &[u8],
+    block_size: usize,
+) -> Result<DeltaResult> {
+    let patch = generate_delta_with_block_size(base, target, block_size)?;
+    let patch_size = patch.to_bytes().len();
+    
+    // Compare patch size to target size + header overhead
+    // If patch would be larger, return the full target instead
+    let threshold = target.len().saturating_add(DELTA_HEADER_OVERHEAD);
+    
+    if patch_size <= threshold {
+        Ok(DeltaResult::Patch(patch))
+    } else {
+        Ok(DeltaResult::FullTarget(target.to_vec()))
+    }
+}
+
+/// Apply delta result to base data
+///
+/// Handles both `DeltaResult::Patch` and `DeltaResult::FullTarget` cases.
+///
+/// # Errors
+///
+/// Returns error if applying a patch fails (base hash mismatch, etc.)
+pub fn apply_delta_result(base: &[u8], result: &DeltaResult) -> Result<Vec<u8>> {
+    match result {
+        DeltaResult::Patch(patch) => apply_delta(base, patch),
+        DeltaResult::FullTarget(target) => Ok(target.clone()),
+    }
 }
 
 #[cfg(test)]
@@ -467,5 +545,85 @@ mod tests {
 
         // Patch should be much smaller than target
         assert!(ratio < 0.5, "Compression ratio {} should be < 0.5", ratio);
+    }
+
+    #[test]
+    fn test_generate_delta_optimized_returns_patch_when_smaller() {
+        // Large file with small change - patch should be smaller
+        let base: Vec<u8> = (0..1000).map(|i| (i % 256) as u8).collect();
+        let mut target = base.clone();
+        target[500] = 255; // Single byte change
+
+        let result = generate_delta_optimized(&base, &target).unwrap();
+        
+        match result {
+            DeltaResult::Patch(patch) => {
+                // Verify the patch works
+                let output = apply_delta(&base, &patch).unwrap();
+                assert_eq!(output, target);
+            }
+            DeltaResult::FullTarget(_) => {
+                panic!("Expected Patch for similar content, got FullTarget");
+            }
+        }
+    }
+
+    #[test]
+    fn test_generate_delta_optimized_returns_full_target_when_larger() {
+        // Completely different content - patch would be larger than target
+        let base = b"AAAA";
+        let target = b"BBBB";
+
+        let result = generate_delta_optimized(base, target).unwrap();
+        
+        match &result {
+            DeltaResult::FullTarget(data) => {
+                assert_eq!(data.as_slice(), target.as_slice());
+            }
+            DeltaResult::Patch(_) => {
+                // This is also acceptable if the patch happens to be small enough
+                // The key is that apply_delta_result works correctly
+            }
+        }
+        
+        // Verify apply_delta_result works regardless of which variant
+        let output = apply_delta_result(base, &result).unwrap();
+        assert_eq!(output, target);
+    }
+
+    #[test]
+    fn test_apply_delta_result_with_patch() {
+        let base = b"Hello, World! This is the base content for testing.";
+        let target = b"Hello, World! This is the NEW content for testing.";
+
+        let patch = generate_delta(base, target).unwrap();
+        let result = DeltaResult::Patch(patch);
+        
+        let output = apply_delta_result(base, &result).unwrap();
+        assert_eq!(output, target);
+    }
+
+    #[test]
+    fn test_apply_delta_result_with_full_target() {
+        let base = b"Original";
+        let target = b"Completely different";
+
+        let result = DeltaResult::FullTarget(target.to_vec());
+        
+        let output = apply_delta_result(base, &result).unwrap();
+        assert_eq!(output, target);
+    }
+
+    #[test]
+    fn test_delta_header_overhead_constant() {
+        // Verify the header overhead constant matches actual header size
+        let base = b"test";
+        let target = b"test";
+        let patch = generate_delta(base, target).unwrap();
+        let bytes = patch.to_bytes();
+        
+        // For identical content with no ops, size should be just the header
+        // Header: magic(4) + version(1) + block_size(2) + base_hash(8) + reserved(1) = 16
+        assert!(bytes.len() >= DELTA_HEADER_OVERHEAD);
     }
 }

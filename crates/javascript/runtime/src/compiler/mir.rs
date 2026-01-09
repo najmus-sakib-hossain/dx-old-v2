@@ -456,6 +456,37 @@ pub enum TypedInstruction {
         dest: LocalId,
         specifier: LocalId,
     },
+
+    /// Array slice operation for rest elements in destructuring
+    /// Creates a new array from source[start_index..] 
+    /// Requirements: 7.4 - rest elements in array destructuring
+    ArraySliceFrom {
+        dest: LocalId,
+        source: LocalId,
+        start_index: u32,
+    },
+
+    /// Object rest operation for rest properties in destructuring
+    /// Creates a new object with all properties except the excluded keys
+    /// Requirements: 7.5 - rest properties in object destructuring
+    ObjectRest {
+        dest: LocalId,
+        source: LocalId,
+        excluded_keys: Vec<String>,
+    },
+
+    /// Check if value is undefined (for default value handling)
+    /// Requirements: 7.3 - default values in destructuring
+    IsUndefined {
+        dest: LocalId,
+        src: LocalId,
+    },
+
+    /// Throw TypeError for destructuring null/undefined
+    /// Requirements: 7.7 - destructuring null/undefined error
+    ThrowDestructuringError {
+        source: LocalId,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

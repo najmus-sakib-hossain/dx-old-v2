@@ -1263,6 +1263,9 @@ fn value_to_json(value: &PyValue) -> RuntimeResult<String> {
             // Serialize the cell's contents
             value_to_json(&cell.get())
         }
+        PyValue::Super(s) => {
+            Ok(format!("\"<super: <class '{}'>>\"", escape_json_string(&s.type_.name)))
+        }
     }
 }
 
@@ -3695,6 +3698,14 @@ fn value_to_json_with_options(
         PyValue::Cell(cell) => {
             // Serialize the cell's contents
             value_to_json_with_options(&cell.get(), options, depth)
+        }
+        PyValue::Super(s) => {
+            let super_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<super: <class '{}'>>", s.type_.name))
+            } else {
+                escape_json_string(&format!("<super: <class '{}'>>", s.type_.name))
+            };
+            Ok(format!("\"{}\"", super_str))
         }
     }
 }

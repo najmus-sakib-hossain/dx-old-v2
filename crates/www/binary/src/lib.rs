@@ -72,7 +72,7 @@
 //! ### Server-side (in dx build tool):
 //!
 //! ```rust,no_run
-//! use dx_binary::serializer::HtipWriter;
+//! use dx_www_binary::serializer::HtipWriter;
 //! use ed25519_dalek::SigningKey;
 //!
 //! let mut writer = HtipWriter::new();
@@ -86,7 +86,7 @@
 //! ### Client-side (in dx-www-runtime):
 //!
 //! ```rust,ignore
-//! use dx_binary::deserializer::HtipStream;
+//! use dx_www_binary::deserializer::HtipStream;
 //! use ed25519_dalek::VerifyingKey;
 //!
 //! let verifying_key = VerifyingKey::from_bytes(&[0u8; 32]).unwrap();

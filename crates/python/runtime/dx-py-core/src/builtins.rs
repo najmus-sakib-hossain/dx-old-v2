@@ -242,6 +242,11 @@ fn format_value(value: &PyValue) -> String {
         PyValue::Module(m) => format!("<module '{}'>", m.name),
         PyValue::Code(c) => format!("<code object {}>", c.name),
         PyValue::Cell(cell) => format!("<cell: {:?}>", cell.get()),
+        PyValue::Super(s) => format!("<super: <class '{}'>, {}>", s.type_.name, 
+            s.obj.as_ref().map(|o| format!("<{} object>", o.class.name)).unwrap_or_else(|| "NULL".to_string())),
+        PyValue::Property(p) => format!("<property object: {}>", p.get_doc().unwrap_or("no doc")),
+        PyValue::StaticMethod(f) => format!("<staticmethod({})>", format_value(f)),
+        PyValue::ClassMethod(f) => format!("<classmethod({})>", format_value(f)),
     }
 }
 
@@ -594,9 +599,12 @@ pub fn builtin_any() -> PyBuiltinFunction {
 // ===== Introspection Functions (Task 7.4) =====
 
 /// Create the isinstance builtin
+/// isinstance(object, classinfo) -> bool
+/// Return whether an object is an instance of a class or of a subclass thereof.
+/// A tuple, as in isinstance(x, (A, B, ...)), may be given as the target to check against.
 pub fn builtin_isinstance() -> PyBuiltinFunction {
     PyBuiltinFunction::new("isinstance", |args| {
-        if args.len() < 2 {
+        if args.len() != 2 {
             return Err(RuntimeError::type_error(
                 "2 arguments",
                 format!("{} arguments", args.len()),
@@ -604,43 +612,313 @@ pub fn builtin_isinstance() -> PyBuiltinFunction {
         }
 
         let obj = &args[0];
-        let type_name = match &args[1] {
-            PyValue::Str(s) => s.as_ref(),
-            _ => return Err(RuntimeError::type_error("type", args[1].type_name())),
-        };
+        let classinfo = &args[1];
 
-        let is_instance = obj.type_name() == type_name;
-        Ok(PyValue::Bool(is_instance))
+        // Helper function to check if obj is instance of a single type
+        fn check_instance(obj: &PyValue, type_spec: &PyValue) -> RuntimeResult<bool> {
+            match type_spec {
+                // Check against a type object
+                PyValue::Type(ty) => {
+                    match obj {
+                        PyValue::Instance(inst) => {
+                            // Check if instance's class is the type or a subtype
+                            if Arc::ptr_eq(&inst.class, ty) {
+                                return Ok(true);
+                            }
+                            Ok(inst.class.is_subtype(ty))
+                        }
+                        // Check built-in types by name
+                        _ => {
+                            let obj_type_name = obj.type_name();
+                            Ok(obj_type_name == ty.name)
+                        }
+                    }
+                }
+                // Check against a string type name (for convenience)
+                PyValue::Str(type_name) => {
+                    Ok(obj.type_name() == type_name.as_ref())
+                }
+                // Check against a tuple of types (any match)
+                PyValue::Tuple(types) => {
+                    for t in types.to_vec() {
+                        if check_instance(obj, &t)? {
+                            return Ok(true);
+                        }
+                    }
+                    Ok(false)
+                }
+                _ => Err(RuntimeError::type_error(
+                    "a type or tuple of types",
+                    type_spec.type_name(),
+                )),
+            }
+        }
+
+        let result = check_instance(obj, classinfo)?;
+        Ok(PyValue::Bool(result))
     })
 }
 
-/// Create the hasattr builtin
-pub fn builtin_hasattr() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("hasattr", |args| {
-        if args.len() < 2 {
+/// Create the issubclass builtin
+/// issubclass(class, classinfo) -> bool
+/// Return whether 'class' is a derived from another class or is the same class.
+/// A tuple, as in issubclass(x, (A, B, ...)), may be given as the target to check against.
+pub fn builtin_issubclass() -> PyBuiltinFunction {
+    PyBuiltinFunction::new("issubclass", |args| {
+        if args.len() != 2 {
             return Err(RuntimeError::type_error(
                 "2 arguments",
                 format!("{} arguments", args.len()),
             ));
         }
-        // Simplified - always returns False for now
-        Ok(PyValue::Bool(false))
+
+        let cls = &args[0];
+        let classinfo = &args[1];
+
+        // First argument must be a class
+        let check_class = match cls {
+            PyValue::Type(ty) => ty,
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "a class",
+                    cls.type_name(),
+                ));
+            }
+        };
+
+        // Helper function to check if cls is subclass of a single type
+        fn check_subclass(
+            cls: &Arc<crate::types::PyType>,
+            type_spec: &PyValue,
+        ) -> RuntimeResult<bool> {
+            match type_spec {
+                // Check against a type object
+                PyValue::Type(ty) => {
+                    if Arc::ptr_eq(cls, ty) {
+                        return Ok(true);
+                    }
+                    Ok(cls.is_subtype(ty))
+                }
+                // Check against a string type name (for convenience)
+                PyValue::Str(type_name) => {
+                    if cls.name == type_name.as_ref() {
+                        return Ok(true);
+                    }
+                    // Check MRO for name match
+                    for base in &cls.mro {
+                        if base.name == type_name.as_ref() {
+                            return Ok(true);
+                        }
+                    }
+                    Ok(false)
+                }
+                // Check against a tuple of types (any match)
+                PyValue::Tuple(types) => {
+                    for t in types.to_vec() {
+                        if check_subclass(cls, &t)? {
+                            return Ok(true);
+                        }
+                    }
+                    Ok(false)
+                }
+                _ => Err(RuntimeError::type_error(
+                    "a type or tuple of types",
+                    type_spec.type_name(),
+                )),
+            }
+        }
+
+        let result = check_subclass(check_class, classinfo)?;
+        Ok(PyValue::Bool(result))
+    })
+}
+
+/// Create the super builtin
+/// super() -> same as super(__class__, <first argument>)
+/// super(type) -> unbound super object
+/// super(type, obj) -> bound super object; requires isinstance(obj, type)
+/// super(type, type2) -> bound super object; requires issubclass(type2, type)
+/// 
+/// Typical use to call a cooperative superclass method:
+/// class C(B):
+///     def method(self, arg):
+///         super().method(arg)    # This does the same thing as:
+///                                # super(C, self).method(arg)
+pub fn builtin_super() -> PyBuiltinFunction {
+    PyBuiltinFunction::new("super", |args| {
+        use crate::types::PySuper;
+        
+        match args.len() {
+            // super() - zero argument form
+            // In a real implementation, this would use the implicit __class__ and first argument
+            // For now, we return an error since we don't have access to the calling frame
+            0 => {
+                Err(RuntimeError::type_error(
+                    "super(): __class__ cell not found",
+                    "no arguments",
+                ))
+            }
+            // super(type) - unbound super
+            1 => {
+                let type_ = match &args[0] {
+                    PyValue::Type(ty) => Arc::clone(ty),
+                    _ => {
+                        return Err(RuntimeError::type_error(
+                            "type",
+                            args[0].type_name(),
+                        ));
+                    }
+                };
+                
+                let super_obj = PySuper::new_with_types(type_, None, None);
+                Ok(PyValue::Super(Arc::new(super_obj)))
+            }
+            // super(type, obj) or super(type, type2)
+            2 => {
+                let type_ = match &args[0] {
+                    PyValue::Type(ty) => Arc::clone(ty),
+                    _ => {
+                        return Err(RuntimeError::type_error(
+                            "type",
+                            args[0].type_name(),
+                        ));
+                    }
+                };
+                
+                match &args[1] {
+                    // super(type, obj) - bound to instance
+                    PyValue::Instance(inst) => {
+                        // Check isinstance(obj, type)
+                        if !Arc::ptr_eq(&inst.class, &type_) && !inst.class.is_subtype(&type_) {
+                            return Err(RuntimeError::type_error(
+                                format!("obj must be an instance or subtype of {}", type_.name),
+                                inst.class.name.clone(),
+                            ));
+                        }
+                        
+                        let super_obj = PySuper::new(Arc::clone(&type_), Some(Arc::clone(inst)));
+                        Ok(PyValue::Super(Arc::new(super_obj)))
+                    }
+                    // super(type, type2) - bound to type
+                    PyValue::Type(type2) => {
+                        // Check issubclass(type2, type)
+                        if !Arc::ptr_eq(type2, &type_) && !type2.is_subtype(&type_) {
+                            return Err(RuntimeError::type_error(
+                                format!("type2 must be a subtype of {}", type_.name),
+                                type2.name.clone(),
+                            ));
+                        }
+                        
+                        let super_obj = PySuper::new_with_types(
+                            Arc::clone(&type_),
+                            None,
+                            Some(Arc::clone(type2)),
+                        );
+                        Ok(PyValue::Super(Arc::new(super_obj)))
+                    }
+                    _ => Err(RuntimeError::type_error(
+                        "instance or type",
+                        args[1].type_name(),
+                    )),
+                }
+            }
+            _ => Err(RuntimeError::type_error(
+                "0-2 arguments",
+                format!("{} arguments", args.len()),
+            )),
+        }
+    })
+}
+
+/// Create the hasattr builtin
+/// hasattr(object, name) -> bool
+/// Return whether the object has an attribute with the given name.
+pub fn builtin_hasattr() -> PyBuiltinFunction {
+    PyBuiltinFunction::new("hasattr", |args| {
+        if args.len() != 2 {
+            return Err(RuntimeError::type_error(
+                "2 arguments",
+                format!("{} arguments", args.len()),
+            ));
+        }
+
+        let obj = &args[0];
+        let name = match &args[1] {
+            PyValue::Str(s) => s.as_ref(),
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "str",
+                    args[1].type_name(),
+                ));
+            }
+        };
+
+        let has_attr = match obj {
+            PyValue::Instance(inst) => inst.has_attr(name),
+            PyValue::Type(ty) => ty.get_attr_from_mro(name).is_some(),
+            PyValue::Module(m) => m.dict.contains_key(name),
+            PyValue::Dict(d) => {
+                d.getitem(&crate::pydict::PyKey::Str(Arc::from(name))).is_ok()
+            }
+            // For built-in types, check common attributes
+            _ => {
+                // Check for common dunder methods
+                matches!(
+                    name,
+                    "__class__" | "__doc__" | "__str__" | "__repr__" | "__hash__"
+                )
+            }
+        };
+
+        Ok(PyValue::Bool(has_attr))
     })
 }
 
 /// Create the getattr builtin
+/// getattr(object, name[, default]) -> value
+/// Get a named attribute from an object; getattr(x, 'y') is equivalent to x.y.
+/// When a default argument is given, it is returned when the attribute doesn't exist.
 pub fn builtin_getattr() -> PyBuiltinFunction {
     PyBuiltinFunction::new("getattr", |args| {
-        if args.len() < 2 {
+        if args.len() < 2 || args.len() > 3 {
             return Err(RuntimeError::type_error(
                 "2-3 arguments",
                 format!("{} arguments", args.len()),
             ));
         }
-        // Return default if provided, otherwise error
-        match args.get(2) {
-            Some(default) => Ok(default.clone()),
-            None => Err(RuntimeError::attribute_error("object", "attribute")),
+
+        let obj = &args[0];
+        let name = match &args[1] {
+            PyValue::Str(s) => s.as_ref(),
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "str",
+                    args[1].type_name(),
+                ));
+            }
+        };
+        let default = args.get(2);
+
+        let result = match obj {
+            PyValue::Instance(inst) => inst.get_attr(name),
+            PyValue::Type(ty) => ty.get_attr_from_mro(name),
+            PyValue::Module(m) => m.dict.get(name).map(|v| v.clone()),
+            PyValue::Dict(d) => {
+                d.getitem(&crate::pydict::PyKey::Str(Arc::from(name))).ok()
+            }
+            // Handle __class__ for all types
+            _ if name == "__class__" => {
+                Some(PyValue::Str(Arc::from(obj.type_name())))
+            }
+            _ => None,
+        };
+
+        match result {
+            Some(value) => Ok(value),
+            None => match default {
+                Some(d) => Ok(d.clone()),
+                None => Err(RuntimeError::attribute_error(obj.type_name(), name)),
+            },
         }
     })
 }
@@ -892,6 +1170,31 @@ pub fn builtin_divmod() -> PyBuiltinFunction {
 }
 
 /// Create the property builtin
+/// property(fget=None, fset=None, fdel=None, doc=None) -> property attribute
+/// 
+/// property() is a built-in function that returns a property attribute.
+/// 
+/// fget is a function to be used for getting an attribute value.
+/// fset is a function to be used for setting an attribute value.
+/// fdel is a function to be used for deleting an attribute.
+/// doc is the docstring for the attribute.
+/// 
+/// A typical use is to define a managed attribute x:
+/// 
+/// class C:
+///     def __init__(self):
+///         self._x = None
+/// 
+///     def getx(self):
+///         return self._x
+/// 
+///     def setx(self, value):
+///         self._x = value
+/// 
+///     def delx(self):
+///         del self._x
+/// 
+///     x = property(getx, setx, delx, "I'm the 'x' property.")
 pub fn builtin_property() -> PyBuiltinFunction {
     PyBuiltinFunction::new("property", |args| {
         use crate::types::PropertyDescriptor;
@@ -909,12 +1212,94 @@ pub fn builtin_property() -> PyBuiltinFunction {
             prop = prop.with_doc(doc_str);
         }
 
-        // Return the property descriptor as a special value
-        // In a full implementation, this would be a proper PyValue::Property variant
-        Ok(PyValue::Str(Arc::from(format!(
-            "<property object: {}>",
-            prop.get_doc().unwrap_or("no doc")
-        ))))
+        // Return the property descriptor as a PyValue::Property
+        Ok(PyValue::Property(Arc::new(prop)))
+    })
+}
+
+/// Create the staticmethod builtin
+/// staticmethod(function) -> static method
+/// 
+/// Convert a function to be a static method.
+/// 
+/// A static method does not receive an implicit first argument.
+/// To declare a static method, use this idiom:
+/// 
+///     class C:
+///         @staticmethod
+///         def f(arg1, arg2, ...):
+///             ...
+/// 
+/// It can be called either on the class (e.g. C.f()) or on an instance
+/// (e.g. C().f()). Both the class and the instance are ignored, and
+/// neither is passed implicitly as the first argument to the method.
+pub fn builtin_staticmethod() -> PyBuiltinFunction {
+    PyBuiltinFunction::new("staticmethod", |args| {
+        if args.is_empty() {
+            return Err(RuntimeError::type_error(
+                "1 argument",
+                "0 arguments",
+            ));
+        }
+
+        let func = args[0].clone();
+        
+        // Validate that the argument is callable
+        match &func {
+            PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {
+                // Return a staticmethod descriptor wrapping the function
+                Ok(PyValue::StaticMethod(Box::new(func)))
+            }
+            _ => {
+                // Python allows any object to be wrapped in staticmethod
+                // even if it's not callable (error happens at call time)
+                Ok(PyValue::StaticMethod(Box::new(func)))
+            }
+        }
+    })
+}
+
+/// Create the classmethod builtin
+/// classmethod(function) -> class method
+/// 
+/// Convert a function to be a class method.
+/// 
+/// A class method receives the class as implicit first argument,
+/// just like an instance method receives the instance.
+/// To declare a class method, use this idiom:
+/// 
+///     class C:
+///         @classmethod
+///         def f(cls, arg1, arg2, ...):
+///             ...
+/// 
+/// It can be called either on the class (e.g. C.f()) or on an instance
+/// (e.g. C().f()). The instance is ignored except for its class.
+/// If a class method is called for a derived class, the derived class
+/// object is passed as the implied first argument.
+pub fn builtin_classmethod() -> PyBuiltinFunction {
+    PyBuiltinFunction::new("classmethod", |args| {
+        if args.is_empty() {
+            return Err(RuntimeError::type_error(
+                "1 argument",
+                "0 arguments",
+            ));
+        }
+
+        let func = args[0].clone();
+        
+        // Validate that the argument is callable
+        match &func {
+            PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {
+                // Return a classmethod descriptor wrapping the function
+                Ok(PyValue::ClassMethod(Box::new(func)))
+            }
+            _ => {
+                // Python allows any object to be wrapped in classmethod
+                // even if it's not callable (error happens at call time)
+                Ok(PyValue::ClassMethod(Box::new(func)))
+            }
+        }
     })
 }
 
@@ -1399,6 +1784,8 @@ pub fn builtin_dir() -> PyBuiltinFunction {
 }
 
 /// Create the setattr builtin
+/// setattr(object, name, value) -> None
+/// Set a named attribute on an object; setattr(x, 'y', v) is equivalent to x.y = v.
 pub fn builtin_setattr() -> PyBuiltinFunction {
     PyBuiltinFunction::new("setattr", |args| {
         if args.len() != 3 {
@@ -1407,12 +1794,43 @@ pub fn builtin_setattr() -> PyBuiltinFunction {
                 format!("{} arguments", args.len()),
             ));
         }
-        // Simplified - would set attribute on object
-        Ok(PyValue::None)
+
+        let obj = &args[0];
+        let name = match &args[1] {
+            PyValue::Str(s) => s.to_string(),
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "str",
+                    args[1].type_name(),
+                ));
+            }
+        };
+        let value = args[2].clone();
+
+        match obj {
+            PyValue::Instance(inst) => {
+                inst.set_attr(name, value);
+                Ok(PyValue::None)
+            }
+            PyValue::Type(ty) => {
+                ty.set_attr(name, value);
+                Ok(PyValue::None)
+            }
+            PyValue::Module(m) => {
+                m.dict.insert(name, value);
+                Ok(PyValue::None)
+            }
+            _ => Err(RuntimeError::type_error(
+                "object with settable attributes",
+                obj.type_name(),
+            )),
+        }
     })
 }
 
 /// Create the delattr builtin
+/// delattr(object, name) -> None
+/// Delete a named attribute on an object; delattr(x, 'y') is equivalent to del x.y.
 pub fn builtin_delattr() -> PyBuiltinFunction {
     PyBuiltinFunction::new("delattr", |args| {
         if args.len() != 2 {
@@ -1421,8 +1839,38 @@ pub fn builtin_delattr() -> PyBuiltinFunction {
                 format!("{} arguments", args.len()),
             ));
         }
-        // Simplified - would delete attribute from object
-        Ok(PyValue::None)
+
+        let obj = &args[0];
+        let name = match &args[1] {
+            PyValue::Str(s) => s.as_ref(),
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "str",
+                    args[1].type_name(),
+                ));
+            }
+        };
+
+        match obj {
+            PyValue::Instance(inst) => {
+                if inst.del_attr(name) {
+                    Ok(PyValue::None)
+                } else {
+                    Err(RuntimeError::attribute_error(inst.class_name(), name))
+                }
+            }
+            PyValue::Module(m) => {
+                if m.dict.remove(name).is_some() {
+                    Ok(PyValue::None)
+                } else {
+                    Err(RuntimeError::attribute_error(&*m.name, name))
+                }
+            }
+            _ => Err(RuntimeError::type_error(
+                "object with deletable attributes",
+                obj.type_name(),
+            )),
+        }
     })
 }
 
@@ -1511,6 +1959,8 @@ pub fn get_builtins() -> Vec<PyBuiltinFunction> {
         builtin_any(),
         // Introspection functions (Task 7.4)
         builtin_isinstance(),
+        builtin_issubclass(),
+        builtin_super(),
         builtin_hasattr(),
         builtin_getattr(),
         builtin_callable(),
@@ -1541,6 +1991,10 @@ pub fn get_builtins() -> Vec<PyBuiltinFunction> {
         builtin_delattr(),
         // Class building (Task 8.1)
         builtin_build_class(),
+        // Descriptor builtins (Task 17.4)
+        builtin_property(),
+        builtin_staticmethod(),
+        builtin_classmethod(),
     ]
 }
 

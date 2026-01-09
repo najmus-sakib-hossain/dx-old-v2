@@ -2,7 +2,7 @@
 //!
 //! Primary storage for templates, snapshots, and state
 
-use js_sys::Uint8Array;
+use js_sys::{Array, Uint8Array};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{window, IdbDatabase, IdbOpenDbRequest, IdbTransactionMode};
@@ -159,4 +159,175 @@ pub async fn delete_database(db_name: &str) -> Result<(), JsValue> {
     JsFuture::from(promise).await?;
 
     Ok(())
+}
+
+
+/// Get the size of all data in an IndexedDB database
+pub async fn get_database_size(db: &IdbDatabase) -> Result<u64, JsValue> {
+    let store_names = db.object_store_names();
+    let mut total_size: u64 = 0;
+
+    for i in 0..store_names.length() {
+        if let Some(store_name) = store_names.get(i) {
+            let size = get_store_size(db, &store_name).await?;
+            total_size += size;
+        }
+    }
+
+    Ok(total_size)
+}
+
+/// Get the size of all data in an object store
+async fn get_store_size(db: &IdbDatabase, store_name: &str) -> Result<u64, JsValue> {
+    let transaction = db.transaction_with_str(store_name)?;
+    let store = transaction.object_store(store_name)?;
+
+    // Get all keys and values to calculate size
+    let request = store.get_all()?;
+
+    let promise = js_sys::Promise::new(&mut |resolve, reject| {
+        let onsuccess = Closure::once(move |event: web_sys::Event| {
+            let target = event.target().unwrap();
+            let request: web_sys::IdbRequest = target.dyn_into().unwrap();
+            resolve.call1(&JsValue::NULL, &request.result().unwrap()).unwrap();
+        });
+
+        let onerror = Closure::once(move |event: web_sys::Event| {
+            let target = event.target().unwrap();
+            let request: web_sys::IdbRequest = target.dyn_into().unwrap();
+            let error = request.error().unwrap().unwrap();
+            reject.call1(&JsValue::NULL, &error).unwrap();
+        });
+
+        request.set_onsuccess(Some(onsuccess.as_ref().unchecked_ref()));
+        request.set_onerror(Some(onerror.as_ref().unchecked_ref()));
+
+        onsuccess.forget();
+        onerror.forget();
+    });
+
+    let result = JsFuture::from(promise).await?;
+
+    if result.is_undefined() {
+        return Ok(0);
+    }
+
+    // Calculate size of all values
+    let array: Array = result.dyn_into()?;
+    let mut size: u64 = 0;
+
+    for i in 0..array.length() {
+        let value = array.get(i);
+        size += estimate_js_value_size(&value);
+    }
+
+    Ok(size)
+}
+
+/// Get the count of all entries in an IndexedDB database
+pub async fn get_database_entry_count(db: &IdbDatabase) -> Result<u32, JsValue> {
+    let store_names = db.object_store_names();
+    let mut total_count: u32 = 0;
+
+    for i in 0..store_names.length() {
+        if let Some(store_name) = store_names.get(i) {
+            let count = get_store_entry_count(db, &store_name).await?;
+            total_count += count;
+        }
+    }
+
+    Ok(total_count)
+}
+
+/// Get the count of entries in an object store
+async fn get_store_entry_count(db: &IdbDatabase, store_name: &str) -> Result<u32, JsValue> {
+    let transaction = db.transaction_with_str(store_name)?;
+    let store = transaction.object_store(store_name)?;
+
+    let request = store.count()?;
+
+    let promise = js_sys::Promise::new(&mut |resolve, reject| {
+        let onsuccess = Closure::once(move |event: web_sys::Event| {
+            let target = event.target().unwrap();
+            let request: web_sys::IdbRequest = target.dyn_into().unwrap();
+            resolve.call1(&JsValue::NULL, &request.result().unwrap()).unwrap();
+        });
+
+        let onerror = Closure::once(move |event: web_sys::Event| {
+            let target = event.target().unwrap();
+            let request: web_sys::IdbRequest = target.dyn_into().unwrap();
+            let error = request.error().unwrap().unwrap();
+            reject.call1(&JsValue::NULL, &error).unwrap();
+        });
+
+        request.set_onsuccess(Some(onsuccess.as_ref().unchecked_ref()));
+        request.set_onerror(Some(onerror.as_ref().unchecked_ref()));
+
+        onsuccess.forget();
+        onerror.forget();
+    });
+
+    let result = JsFuture::from(promise).await?;
+
+    Ok(result.as_f64().unwrap_or(0.0) as u32)
+}
+
+/// Estimate the size of a JavaScript value in bytes
+fn estimate_js_value_size(value: &JsValue) -> u64 {
+    if value.is_undefined() || value.is_null() {
+        return 0;
+    }
+
+    // If it's a Uint8Array, get its byte length directly
+    if let Ok(uint8_array) = value.clone().dyn_into::<Uint8Array>() {
+        return uint8_array.length() as u64;
+    }
+
+    // If it's an ArrayBuffer, get its byte length
+    if let Ok(array_buffer) = value.clone().dyn_into::<js_sys::ArrayBuffer>() {
+        return array_buffer.byte_length() as u64;
+    }
+
+    // If it's a string, estimate based on UTF-16 encoding (2 bytes per char)
+    if let Some(s) = value.as_string() {
+        return (s.len() * 2) as u64;
+    }
+
+    // If it's a number, it's 8 bytes (f64)
+    if value.as_f64().is_some() {
+        return 8;
+    }
+
+    // If it's a boolean, it's 1 byte
+    if value.as_bool().is_some() {
+        return 1;
+    }
+
+    // For objects/arrays, try to serialize and measure
+    if let Ok(json) = js_sys::JSON::stringify(value) {
+        if let Some(s) = json.as_string() {
+            return s.len() as u64;
+        }
+    }
+
+    // Default estimate for unknown types
+    64
+}
+
+
+#[cfg(test)]
+mod tests {
+    // Note: Tests that use JsValue require a WASM environment
+    // These tests verify the function signatures and basic logic
+    // For full integration tests, use wasm-bindgen-test
+
+    #[test]
+    fn test_indexeddb_module_compiles() {
+        // This test verifies that the module compiles correctly
+        // Actual functionality tests require wasm-bindgen-test
+        assert!(true);
+    }
+
+    // WASM-only tests would go here with #[cfg(target_arch = "wasm32")]
+    // and use wasm_bindgen_test::wasm_bindgen_test attribute
 }
