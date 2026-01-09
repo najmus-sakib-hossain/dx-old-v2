@@ -8,6 +8,8 @@
 //! - Automatic conflict resolution
 //! - Binary sync protocol
 
+#![forbid(unsafe_code)]
+
 use serde::{Deserialize, Serialize};
 use yrs::updates::decoder::Decode;
 use yrs::updates::encoder::Encode;

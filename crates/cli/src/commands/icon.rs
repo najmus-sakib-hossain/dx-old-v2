@@ -147,6 +147,7 @@ pub enum IconCommands {
 #[derive(Serialize)]
 struct IconSearchResult {
     success: bool,
+    version: String,
     total: usize,
     results: Vec<IconResult>,
 }
@@ -176,6 +177,7 @@ struct IconSetResult {
 #[derive(Serialize)]
 struct IconListResult {
     success: bool,
+    version: String,
     total: usize,
     sets: Vec<IconSetResult>,
 }
@@ -183,6 +185,7 @@ struct IconListResult {
 #[derive(Serialize)]
 struct IconGetResult {
     success: bool,
+    version: String,
     icon: Option<IconResult>,
     error: Option<String>,
 }
@@ -190,6 +193,7 @@ struct IconGetResult {
 #[derive(Serialize)]
 struct IconStatsResult {
     success: bool,
+    version: String,
     #[serde(rename = "totalSets")]
     total_sets: u32,
     #[serde(rename = "totalIcons")]
@@ -309,6 +313,7 @@ async fn search_icons(
 
             let response = IconSearchResult {
                 success: true,
+                version: env!("CARGO_PKG_VERSION").to_string(),
                 total: json_results.len(),
                 results: json_results,
             };
@@ -360,6 +365,7 @@ async fn list_icon_sets(format: &OutputFormat) -> Result<()> {
 
             let response = IconListResult {
                 success: true,
+                version: env!("CARGO_PKG_VERSION").to_string(),
                 total: json_sets.len(),
                 sets: json_sets,
             };
@@ -415,6 +421,7 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
                 OutputFormat::Json => {
                     let response = IconGetResult {
                         success: true,
+                        version: env!("CARGO_PKG_VERSION").to_string(),
                         icon: Some(IconResult {
                             id: icon_id.clone(),
                             prefix: prefix.to_string(),
@@ -449,6 +456,7 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
                 OutputFormat::Json => {
                     let response = IconGetResult {
                         success: false,
+                        version: env!("CARGO_PKG_VERSION").to_string(),
                         icon: None,
                         error: Some(format!("Icon not found: {}/{}", prefix, id)),
                     };
@@ -571,6 +579,7 @@ async fn show_stats(format: &OutputFormat) -> Result<()> {
         OutputFormat::Json => {
             let response = IconStatsResult {
                 success: true,
+                version: env!("CARGO_PKG_VERSION").to_string(),
                 total_sets: reader.total_sets(),
                 total_icons: reader.total_icons(),
             };
@@ -660,6 +669,7 @@ async fn generate_reference(
     #[derive(Serialize)]
     struct ReferenceResult {
         success: bool,
+        version: String,
         reference: String,
         #[serde(rename = "importStatement")]
         import_statement: String,
@@ -673,6 +683,7 @@ async fn generate_reference(
         OutputFormat::Json => {
             let response = ReferenceResult {
                 success: true,
+                version: env!("CARGO_PKG_VERSION").to_string(),
                 reference: format!("icon:{}:{}", prefix, id),
                 import_statement: import_statement.clone(),
                 usage: usage.clone(),

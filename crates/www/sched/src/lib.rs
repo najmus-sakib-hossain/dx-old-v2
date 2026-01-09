@@ -14,6 +14,8 @@
 //! - Use Performance API for nanosecond timing
 //! - Event queue uses ring buffer (from dx-core)
 
+#![forbid(unsafe_code)]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;

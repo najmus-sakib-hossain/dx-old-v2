@@ -402,6 +402,13 @@ impl SourceCompiler {
 
     /// Compile a name load
     fn compile_load_name(&mut self, name: &str) -> CompileResult<()> {
+        // First check if it's a local in the emitter (for comprehension variables)
+        // This takes precedence over scope-based lookup
+        if let Some(idx) = self.emitter().get_local(name) {
+            self.emitter().emit_arg(DpbOpcode::LoadFast, idx);
+            return Ok(());
+        }
+
         let scope = self.current_scope();
 
         // At module level, always use LoadGlobal
@@ -641,11 +648,45 @@ impl SourceCompiler {
         // List comprehensions are compiled inline for performance
         // This approach avoids the overhead of creating a nested code object
         // while still providing correct semantics for simple comprehensions
+        
+        // Add loop variables as locals for proper scoping
+        // This ensures StoreFast/LoadFast are used instead of StoreGlobal/LoadGlobal
+        self.add_comprehension_locals(generators)?;
+        
         self.emitter().emit_arg(DpbOpcode::BuildList, 0);
 
         // Compile nested generators recursively
         self.compile_comprehension_generators(elt, generators, 0, DpbOpcode::ListAppend)?;
 
+        Ok(())
+    }
+    
+    /// Add comprehension loop variables as locals to the emitter
+    fn add_comprehension_locals(&mut self, generators: &[Comprehension]) -> CompileResult<()> {
+        for gen in generators {
+            self.add_target_locals(&gen.target)?;
+        }
+        Ok(())
+    }
+    
+    /// Recursively add target names as locals
+    fn add_target_locals(&mut self, target: &Expression) -> CompileResult<()> {
+        match target {
+            Expression::Name { id, .. } => {
+                self.emitter().add_local(id);
+            }
+            Expression::Tuple { elts, .. } | Expression::List { elts, .. } => {
+                for elt in elts {
+                    self.add_target_locals(elt)?;
+                }
+            }
+            Expression::Starred { value, .. } => {
+                self.add_target_locals(value)?;
+            }
+            _ => {
+                // Other targets (attribute, subscript) don't need local allocation
+            }
+        }
         Ok(())
     }
 
@@ -661,8 +702,11 @@ impl SourceCompiler {
         if depth >= generators.len() {
             // Base case: compile the element and append
             self.compile_expression(elt)?;
-            // Stack depth for append: list is at depth + 2 (element on top, then iterators)
-            self.emitter().emit_arg(append_opcode, (depth + 2) as u16);
+            // Stack depth for append: list is at position 0, with 'depth' iterators above it
+            // After popping the element, we need peek_n(depth) to get the list
+            // LIST_APPEND uses depth as the argument, where peek_n(depth-1) is used
+            // So we pass depth + 1 (depth iterators + 1 for the list position)
+            self.emitter().emit_arg(append_opcode, (depth + 1) as u16);
             return Ok(());
         }
 
@@ -710,6 +754,9 @@ impl SourceCompiler {
         elt: &Expression,
         generators: &[Comprehension],
     ) -> CompileResult<()> {
+        // Add loop variables as locals for proper scoping
+        self.add_comprehension_locals(generators)?;
+        
         // Similar to list comprehension but builds a set
         self.emitter().emit_arg(DpbOpcode::BuildSet, 0);
 
@@ -726,6 +773,9 @@ impl SourceCompiler {
         value: &Expression,
         generators: &[Comprehension],
     ) -> CompileResult<()> {
+        // Add loop variables as locals for proper scoping
+        self.add_comprehension_locals(generators)?;
+        
         // Similar to list comprehension but builds a dict
         self.emitter().emit_arg(DpbOpcode::BuildDict, 0);
 
@@ -748,8 +798,11 @@ impl SourceCompiler {
             // Base case: compile key and value, then add to dict
             self.compile_expression(key)?;
             self.compile_expression(value)?;
-            // Stack depth for map_add: dict is at depth + 3 (value on top, key below, then iterators)
-            self.emitter().emit_arg(DpbOpcode::MapAdd, (depth + 3) as u16);
+            // Stack depth for map_add: dict is at position 0, with 'depth' iterators above it
+            // After popping value and key, we need peek_n(depth) to get the dict
+            // MAP_ADD uses depth as the argument, where peek_n(depth-2) is used
+            // So we pass depth + 2 (depth iterators + 2 for the key/value positions)
+            self.emitter().emit_arg(DpbOpcode::MapAdd, (depth + 2) as u16);
             return Ok(());
         }
 
@@ -967,6 +1020,13 @@ impl SourceCompiler {
 
     /// Compile a name store
     fn compile_store_name(&mut self, name: &str) -> CompileResult<()> {
+        // First check if it's a local in the emitter (for comprehension variables)
+        // This takes precedence over scope-based lookup
+        if let Some(idx) = self.emitter().get_local(name) {
+            self.emitter().emit_arg(DpbOpcode::StoreFast, idx);
+            return Ok(());
+        }
+
         let scope = self.current_scope();
 
         // At module level, always use StoreGlobal for function definitions

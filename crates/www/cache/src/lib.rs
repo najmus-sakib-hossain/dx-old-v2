@@ -24,6 +24,8 @@
 //! - Cache keyed by origin + public key
 //! - Tamper-proof - any modification = instant invalidation
 
+#![forbid(unsafe_code)]
+
 pub mod crypto;
 pub mod preload;
 pub mod storage;

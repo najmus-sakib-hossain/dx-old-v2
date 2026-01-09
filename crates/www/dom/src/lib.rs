@@ -13,6 +13,8 @@
 //! - Batched operations (minimize FFI overhead)
 //! - Direct memory reads for text/attributes
 
+#![forbid(unsafe_code)]
+
 use dx_www_core::{OpCode, RenderOp};
 use std::cell::RefCell;
 use std::collections::HashMap;

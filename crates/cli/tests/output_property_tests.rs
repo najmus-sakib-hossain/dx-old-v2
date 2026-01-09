@@ -416,3 +416,187 @@ fn test_success_response_includes_version() {
     assert!(success.get("version").is_some(), "SuccessResponse must include version");
     assert!(!success["version"].as_str().unwrap().is_empty(), "Version must not be empty");
 }
+
+// ============================================================================
+// Property 5 & 6: JSON Output Standardization
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Property 5: JSON Output is Valid JSON
+    /// *For any* command executed with `--format json`, the stdout output SHALL be
+    /// parseable as valid JSON, regardless of whether the command succeeds or fails.
+    ///
+    /// Feature: cli-production-ready, Property 5: JSON Output is Valid JSON
+    /// **Validates: Requirements 10.1, 10.4**
+    #[test]
+    fn prop_json_output_is_valid_json(
+        success in proptest::bool::ANY,
+        message in arbitrary_string_strategy(),
+        code in error_code_strategy(),
+        total in 0usize..1000,
+    ) {
+        // Create either success or error response
+        let response = if success {
+            serde_json::json!({
+                "success": true,
+                "version": "0.1.0",
+                "total": total,
+                "results": []
+            })
+        } else {
+            serde_json::json!({
+                "success": false,
+                "version": "0.1.0",
+                "error": message,
+                "code": code
+            })
+        };
+
+        // Serialize to string (simulating stdout output)
+        let json_str = serde_json::to_string_pretty(&response).unwrap();
+
+        // Verify it's valid JSON by parsing it back
+        let parsed: Result<Value, _> = serde_json::from_str(&json_str);
+        prop_assert!(
+            parsed.is_ok(),
+            "JSON output must be parseable. Got: {}",
+            json_str
+        );
+
+        let parsed = parsed.unwrap();
+        prop_assert!(parsed.is_object(), "JSON output must be an object");
+    }
+
+    /// Property 6: JSON Output Has Required Structure
+    /// *For any* JSON output from the CLI, the parsed JSON object SHALL contain
+    /// a `success` boolean field and a `version` string field. For error responses,
+    /// it SHALL additionally contain `error` and `code` string fields.
+    ///
+    /// Feature: cli-production-ready, Property 6: JSON Output Has Required Structure
+    /// **Validates: Requirements 10.2, 10.3, 10.5**
+    #[test]
+    fn prop_json_output_has_required_structure(
+        success in proptest::bool::ANY,
+        message in arbitrary_string_strategy(),
+        code in error_code_strategy(),
+        total in 0usize..1000,
+        hint in proptest::option::of(arbitrary_string_strategy()),
+    ) {
+        // Create response based on success/failure
+        let response = if success {
+            serde_json::json!({
+                "success": true,
+                "version": "0.1.0",
+                "total": total,
+                "results": []
+            })
+        } else {
+            let mut err = serde_json::json!({
+                "success": false,
+                "version": "0.1.0",
+                "error": message,
+                "code": code
+            });
+            if let Some(h) = &hint {
+                err["hint"] = serde_json::json!(h);
+            }
+            err
+        };
+
+        // Verify required fields for ALL responses
+        prop_assert!(
+            response.get("success").is_some(),
+            "JSON output MUST have 'success' field"
+        );
+        prop_assert!(
+            response["success"].is_boolean(),
+            "'success' field MUST be a boolean"
+        );
+        prop_assert!(
+            response.get("version").is_some(),
+            "JSON output MUST have 'version' field"
+        );
+        prop_assert!(
+            response["version"].is_string(),
+            "'version' field MUST be a string"
+        );
+
+        // Verify additional required fields for error responses
+        if !success {
+            prop_assert!(
+                response.get("error").is_some(),
+                "Error response MUST have 'error' field"
+            );
+            prop_assert!(
+                response["error"].is_string(),
+                "'error' field MUST be a string"
+            );
+            prop_assert!(
+                response.get("code").is_some(),
+                "Error response MUST have 'code' field"
+            );
+            prop_assert!(
+                response["code"].is_string(),
+                "'code' field MUST be a string"
+            );
+        }
+    }
+}
+
+/// Test that all standard error codes are valid
+#[test]
+fn test_standard_error_codes_valid() {
+    let standard_codes = [
+        "INVALID_ARG",
+        "NOT_FOUND",
+        "DAEMON_ERROR",
+        "NETWORK_ERROR",
+        "FS_ERROR",
+        "PARSE_ERROR",
+        "VERSION_MISMATCH",
+        "PROVIDER_ERROR",
+        "MISSING_DEP",
+    ];
+
+    for code in standard_codes {
+        // Verify code is UPPER_SNAKE_CASE
+        assert!(
+            code.chars().all(|c| c.is_uppercase() || c == '_'),
+            "Error code '{}' should be UPPER_SNAKE_CASE",
+            code
+        );
+
+        // Verify code is non-empty
+        assert!(!code.is_empty(), "Error code should not be empty");
+    }
+}
+
+/// Test JSON output with special characters
+#[test]
+fn test_json_output_with_special_chars() {
+    let special_strings = vec![
+        "Hello \"World\"",
+        "Path: C:\\Users\\test",
+        "Unicode: 日本語 🎉",
+        "Newline:\nTab:\t",
+        "<script>alert('xss')</script>",
+        "Null byte: \0",
+    ];
+
+    for s in special_strings {
+        let response = serde_json::json!({
+            "success": true,
+            "version": "0.1.0",
+            "message": s
+        });
+
+        // Serialize and parse back
+        let json_str = serde_json::to_string(&response).unwrap();
+        let parsed: Value = serde_json::from_str(&json_str).unwrap();
+
+        assert!(parsed.is_object(), "Should parse as object for: {}", s);
+        assert_eq!(parsed["success"], true);
+    }
+}

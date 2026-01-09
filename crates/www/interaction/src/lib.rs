@@ -8,6 +8,8 @@
 //! - Scroll positions
 //! - Cursor position in inputs
 
+#![forbid(unsafe_code)]
+
 /// Binary protocol opcodes
 pub mod opcodes {
     pub const INTERACTION_SAVE: u8 = 0xC0;

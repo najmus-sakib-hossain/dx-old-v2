@@ -16,14 +16,15 @@ mod logging;
 mod output;
 mod sample_cache;
 mod signal;
+mod update;
 mod utils;
 
 use commands::{
     branch::BranchCommands, cache::CacheCommands, check::CheckCommands, config::ConfigCommands,
-    convert::ConvertCommands, dcp::DcpCommands, driven::DrivenCommands, dxm::DxmCommands,
-    dxs::DxsCommands, font::FontCommands, forge::ForgeCommands, generate::GenCommands,
-    icon::IconCommands, media::MediaCommands, security::SecurityCommands, tokens::TokensCommands,
-    tools::ToolsCommands, www::WwwCommands,
+    convert::ConvertCommands, dcp::DcpCommands, doctor::DoctorCommand, driven::DrivenCommands,
+    dxm::DxmCommands, dxs::DxsCommands, font::FontCommands, forge::ForgeCommands,
+    generate::GenCommands, icon::IconCommands, media::MediaCommands, security::SecurityCommands,
+    tokens::TokensCommands, tools::ToolsCommands, www::WwwCommands,
 };
 
 // Internal crate imports - crate names with hyphens become underscores in Rust
@@ -45,6 +46,10 @@ struct Cli {
     /// Generate shell completion script for the specified shell
     #[arg(long, value_name = "SHELL")]
     generate_completion: Option<Shell>,
+
+    /// Check if a newer version of the CLI is available
+    #[arg(long)]
+    check_update: bool,
 
     #[command(subcommand)]
     command: Option<Commands>,
@@ -124,6 +129,9 @@ enum Commands {
     #[command(subcommand)]
     Tokens(TokensCommands),
 
+    /// System diagnostics and troubleshooting
+    Doctor(DoctorCommand),
+
     /// Create a new DX project
     New {
         /// Project name
@@ -192,6 +200,14 @@ async fn main() {
         return;
     }
 
+    // Handle update check
+    if cli.check_update {
+        let checker = update::UpdateChecker::new();
+        let result = checker.check().await;
+        update::display_update_result(&result);
+        return;
+    }
+
     // Initialize logging based on verbose/quiet flags
     if let Err(e) = logging::init(cli.verbose, cli.quiet) {
         eprintln!("Warning: Failed to initialize logging: {}", e);
@@ -242,6 +258,7 @@ async fn run_command(command: Commands) -> Result<()> {
         Commands::Security(cmd) => cmd.execute().await,
         Commands::Convert(cmd) => cmd.execute().await,
         Commands::Tokens(cmd) => cmd.execute().await,
+        Commands::Doctor(cmd) => cmd.execute().await,
 
         // Existing commands
         Commands::New { name, template } => {

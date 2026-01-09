@@ -69,7 +69,11 @@ impl TeleportBuffer {
         self.buffer.resize(self.position + padding + size, 0);
         self.position += padding;
 
-        // Copy the value
+        // SAFETY: We're creating a byte slice from a Teleportable value.
+        // - T: Teleportable guarantees the type is #[repr(C)] with stable layout
+        // - T: Copy guarantees no drop semantics
+        // - size is computed from size_of::<T>() which is correct for the type
+        // - The value reference is valid for the duration of this call
         let bytes = unsafe { std::slice::from_raw_parts(value as *const T as *const u8, size) };
         self.buffer[self.position..self.position + size].copy_from_slice(bytes);
         self.position += size;

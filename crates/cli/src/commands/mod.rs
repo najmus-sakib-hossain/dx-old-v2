@@ -8,6 +8,7 @@ pub mod check;
 pub mod config;
 pub mod convert;
 pub mod dcp;
+pub mod doctor;
 pub mod driven;
 pub mod dxm;
 pub mod dxs;

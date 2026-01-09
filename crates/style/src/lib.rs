@@ -13,6 +13,7 @@ pub mod datasource;
 pub mod generator;
 pub mod grouping;
 pub mod header;
+pub mod migration;
 pub mod parser;
 pub mod platform;
 pub mod serializer;

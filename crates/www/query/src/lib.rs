@@ -16,6 +16,8 @@
 //! }
 //! ```
 
+#![forbid(unsafe_code)]
+
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};

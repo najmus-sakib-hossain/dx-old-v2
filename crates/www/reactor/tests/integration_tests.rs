@@ -130,7 +130,10 @@ fn test_teleportation_complex_data() {
 
     let mut buffer = TeleportBuffer::new(256);
 
-    // Write the struct as raw bytes
+    // SAFETY: Creating a byte slice from a #[repr(C)] struct for serialization.
+    // - UserData is #[repr(C)] with stable memory layout
+    // - The reference is valid for the duration of this call
+    // - size_of::<UserData>() gives the correct size
     let user_bytes = unsafe {
         std::slice::from_raw_parts(
             &user as *const UserData as *const u8,
@@ -153,6 +156,10 @@ fn test_teleportation_complex_data() {
         }
     }
 
+    // SAFETY: Reconstructing a #[repr(C)] struct from its byte representation.
+    // - UserData is #[repr(C)] with stable memory layout
+    // - recovered_bytes contains exactly size_of::<UserData>() bytes
+    // - The bytes were originally serialized from a valid UserData instance
     let recovered: UserData =
         unsafe { std::ptr::read(recovered_bytes.as_ptr() as *const UserData) };
 

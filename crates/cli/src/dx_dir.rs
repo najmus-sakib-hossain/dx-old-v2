@@ -74,6 +74,8 @@ impl DxDir {
     }
 
     // Convenience methods for each subdirectory
+    // Public API: These methods provide typed access to .dx subdirectories.
+    // They are part of the public API for external tools and extensions.
     #[allow(dead_code)]
     pub fn www(&self) -> PathBuf {
         self.subdir("www")

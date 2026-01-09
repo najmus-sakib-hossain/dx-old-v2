@@ -10,6 +10,7 @@
 
 // Allow unused variables for API completeness
 #![allow(unused_variables)]
+#![forbid(unsafe_code)]
 
 use dashmap::DashMap;
 use flume::{Receiver, Sender};

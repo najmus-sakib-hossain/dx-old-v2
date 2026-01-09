@@ -7,7 +7,7 @@ use crate::constants::{
     DEFAULT_DCP_PORT, DEFAULT_DRIVEN_DEBOUNCE_MS, DEFAULT_FORGE_DEBOUNCE_MS, DEFAULT_LSP_PORT,
     DEFAULT_MAX_CONCURRENT_TOOLS, DEFAULT_MAX_CONNECTIONS, DEFAULT_MCP_PORT,
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -593,8 +593,10 @@ impl DxConfig {
 
     /// Parse TOML configuration file
     fn parse_toml_file(path: &PathBuf) -> Result<Self> {
-        let content = std::fs::read_to_string(path)?;
-        let mut config: Self = toml::from_str(&content)?;
+        let content = std::fs::read_to_string(path)
+            .with_context(|| format!("Failed to read config file: {}", path.display()))?;
+        let mut config: Self = toml::from_str(&content)
+            .with_context(|| format!("Failed to parse TOML config file: {}", path.display()))?;
 
         // Apply environment variable overrides
         config.apply_env_overrides();
@@ -604,7 +606,8 @@ impl DxConfig {
 
     /// Parse dx file format
     fn parse_dx_file(path: &PathBuf) -> Result<Self> {
-        let content = std::fs::read_to_string(path)?;
+        let content = std::fs::read_to_string(path)
+            .with_context(|| format!("Failed to read config file: {}", path.display()))?;
         let mut config = Self::default();
 
         for line in content.lines() {

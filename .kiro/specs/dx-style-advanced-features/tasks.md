@@ -6,23 +6,23 @@ This implementation plan transforms dx-style from a basic utility CSS generator 
 
 ## Tasks
 
-- [ ] 1. TOML to DX Serializer Migration
-  - [ ] 1.1 Create TomlMigrator struct and detection logic
+- [-] 1. TOML to DX Serializer Migration
+  - [x] 1.1 Create TomlMigrator struct and detection logic
     - Implement `detect_toml_files()` to find all `.toml` files in `.dx/style/`
     - Add auto-detection on Style_Engine startup
     - _Requirements: 10.1, 10.2_
 
-  - [ ] 1.2 Implement TOML to DX Serializer conversion
+  - [x] 1.2 Implement TOML to DX Serializer conversion
     - Use `dx-serializer::converters::toml_to_dx()` for conversion
     - Generate `.dxs` source file from TOML content
     - Generate `.human` and `.machine` files in `.dx/serializer/`
     - _Requirements: 10.3, 10.4_
 
-  - [ ] 1.3 Write property test for migration value preservation
+  - [x] 1.3 Write property test for migration value preservation
     - **Property 14: TOML Migration Value Preservation**
     - **Validates: Requirements 10.3**
 
-  - [ ] 1.4 Implement backup and manifest update
+  - [x] 1.4 Implement backup and manifest update
     - Rename original `.toml` to `.toml.bak`
     - Update `.dx/serializer/manifest.json` with new entries
     - _Requirements: 10.5, 10.9_

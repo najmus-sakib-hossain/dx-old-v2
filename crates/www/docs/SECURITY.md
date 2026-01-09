@@ -147,16 +147,21 @@ unsafe impl Sync for MemoryManager {}
 
 ## Crates with `#![forbid(unsafe_code)]`
 
-The following crates contain no unsafe code:
+The following crates contain no unsafe code and have `#![forbid(unsafe_code)]` enabled:
 
 - `dx-www-a11y` - Accessibility analysis
 - `dx-www-auth` - Authentication (uses safe crypto wrappers)
 - `dx-www-cache` - Caching layer
 - `dx-www-db` - Database abstractions
+- `dx-www-db-teleport` - Database teleport utilities
 - `dx-www-debug` - Debugging utilities
+- `dx-www-dom` - DOM abstractions
 - `dx-www-error` - Error types
+- `dx-www-fallback` - Fallback rendering
 - `dx-www-form` - Form handling
 - `dx-www-guard` - Route guards
+- `dx-www-interaction` - User interaction handling
+- `dx-www-offline` - Offline support
 - `dx-www-print` - Print stylesheets
 - `dx-www-query` - Query handling
 - `dx-www-rtl` - RTL support
@@ -189,5 +194,7 @@ We will acknowledge receipt within 48 hours and provide a detailed response with
 - [ ] Initial security review (planned)
 - [ ] External audit (planned for v1.0)
 - [x] `cargo audit` in CI
+- [x] `cargo audit` passes with no vulnerabilities (last verified: January 2026)
 - [x] Clippy with security lints
-- [x] Unsafe code documentation
+- [x] Unsafe code documentation (SAFETY comments on all unsafe blocks)
+- [x] `#![forbid(unsafe_code)]` on all safe crates (19 crates)

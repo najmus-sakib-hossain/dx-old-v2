@@ -8,6 +8,8 @@
 //! - Progressive enhancement
 //! - Zero client-side JavaScript required
 
+#![forbid(unsafe_code)]
+
 use maud::{html, Markup, PreEscaped, DOCTYPE};
 
 /// Page metadata

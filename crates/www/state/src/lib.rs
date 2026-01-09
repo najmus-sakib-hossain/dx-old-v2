@@ -9,6 +9,7 @@
 //! - Bundle: 0 KB (built-in)
 
 #![cfg_attr(not(feature = "std"), no_std)]
+#![forbid(unsafe_code)]
 
 use atomic::{Atomic, Ordering};
 use bytemuck::{Pod, Zeroable};

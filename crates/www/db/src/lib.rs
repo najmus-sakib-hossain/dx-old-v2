@@ -8,6 +8,8 @@
 //! - Throughput: 500k rows/sec
 //! - Bundle: 0 KB (server-only)
 
+#![forbid(unsafe_code)]
+
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
