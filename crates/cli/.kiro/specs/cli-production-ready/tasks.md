@@ -67,7 +67,7 @@ This plan implements the production-ready improvements for the DX CLI in increme
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
 - [-] 6. Add update checker
-  - [-] 6.1 Create src/update.rs module
+  - [ ] 6.1 Create src/update.rs module
     - Define `UpdateCache` struct with `checked_at` and `latest_version`
     - Define `UpdateResult` enum (UpToDate, UpdateAvailable)
     - Define `UpdateChecker` struct with cache path
