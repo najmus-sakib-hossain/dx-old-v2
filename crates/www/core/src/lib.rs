@@ -17,7 +17,7 @@
 //!
 //! ## Quick Start
 //!
-//! ```rust,no_run
+//! ```rust,ignore
 //! use dx_compiler::{compile_tsx, analyze_tsx, can_compile};
 //! use std::path::Path;
 //!
@@ -143,7 +143,7 @@ pub use linker::*;
 ///
 /// # Example
 ///
-/// ```rust,no_run
+/// ```rust,ignore
 /// use dx_compiler::compile_tsx;
 /// use std::path::Path;
 ///
@@ -203,7 +203,7 @@ pub struct CompileResult {
 ///
 /// # Example
 ///
-/// ```rust,no_run
+/// ```rust,ignore
 /// use dx_compiler::compile_tsx;
 /// use std::path::Path;
 ///

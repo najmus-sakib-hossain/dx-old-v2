@@ -8,15 +8,18 @@
 //! - JIT integration for tiered compilation
 //! - Async integration for async/await support
 //! - Error propagation with Python exception semantics
+//! - Exception handling with try/except/finally support
 
 pub mod async_integration;
 pub mod dispatch;
+pub mod exception_handler;
 pub mod jit_integration;
 pub mod opcodes;
 pub mod vm;
 
 pub use async_integration::{AsyncError, AsyncRuntime, FutureResult};
 pub use dispatch::Dispatcher;
+pub use exception_handler::{ExceptionHandler, ExceptionHandlerInfo, ExceptionResult, TryBlock};
 pub use jit_integration::{JitError, JitIntegration, JitStats};
 pub use vm::VirtualMachine;
 

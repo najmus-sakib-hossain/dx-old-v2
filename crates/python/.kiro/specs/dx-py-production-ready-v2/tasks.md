@@ -105,7 +105,7 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
   - Ensure all tests pass, ask the user if questions arise.
   - Verify string, list, dict methods work via manual testing
 
-- [ ] 5. Fix List Comprehensions
+- [x] 5. Fix List Comprehensions
   - [x] 5.1 Fix comprehension bytecode generation in compiler
     - Review `compile_list_comp` in `runtime/dx-py-compiler/src/compiler.rs`
     - Ensure BUILD_LIST creates empty list on stack
@@ -130,14 +130,14 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - **Property 12: List Comprehension Filter**
     - **Validates: Requirements 4.1-4.5**
 
-- [ ] 6. Fix Exception Handling
-  - [ ] 6.1 Implement exception handler stack in interpreter
+- [-] 6. Fix Exception Handling
+  - [x] 6.1 Implement exception handler stack in interpreter
     - Create `ExceptionHandler` struct with try block tracking
     - Implement `push_try()` and `pop_try()` for block management
     - Track stack depth for proper unwinding
     - _Requirements: 5.1, 5.5_
 
-  - [ ] 6.2 Implement exception matching and binding
+  - [-] 6.2 Implement exception matching and binding
     - Implement type-based exception matching
     - Support `except ExceptionType as e` binding
     - Implement exception hierarchy for subclass matching

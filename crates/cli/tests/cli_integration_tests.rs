@@ -304,3 +304,346 @@ fn test_doctor_help() {
         .success()
         .stdout(predicate::str::contains("diagnostics"));
 }
+
+
+// ============================================================================
+// Config Subcommand Tests
+// ============================================================================
+
+/// Test that config --help shows usage
+/// _Requirements: 6.1_
+#[test]
+fn test_config_help() {
+    let mut cmd = dx_cmd();
+    cmd.args(["config", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Configuration"))
+        .stdout(predicate::str::contains("show"))
+        .stdout(predicate::str::contains("init"))
+        .stdout(predicate::str::contains("path"));
+}
+
+/// Test that config show works (uses defaults when no config file)
+/// _Requirements: 6.1_
+#[test]
+fn test_config_show_defaults() {
+    let mut cmd = dx_cmd();
+    // Run from temp directory where no config exists
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["config", "show"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("DX Configuration"));
+}
+
+/// Test that config show --json outputs valid JSON
+/// _Requirements: 6.1, 6.4_
+#[test]
+fn test_config_show_json() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let output = cmd.current_dir(temp_dir.path())
+        .args(["config", "show", "--json"])
+        .assert()
+        .success();
+    
+    // Verify it's valid JSON
+    let stdout = output.get_output().stdout.clone();
+    let json_str = String::from_utf8_lossy(&stdout);
+    
+    // Should be parseable as JSON
+    let parsed: Result<serde_json::Value, _> = serde_json::from_str(&json_str);
+    assert!(parsed.is_ok(), "Config show --json should output valid JSON");
+}
+
+/// Test that config path works when no config exists
+/// _Requirements: 6.1_
+#[test]
+fn test_config_path_no_config() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["config", "path"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("No dx config file found"));
+}
+
+/// Test that config init creates a config file
+/// _Requirements: 6.1_
+#[test]
+fn test_config_init() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["config", "init"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Created config file"));
+    
+    // Verify file was created
+    assert!(temp_dir.path().join("dx").exists());
+}
+
+/// Test that config init --minimal creates minimal config
+/// _Requirements: 6.1_
+#[test]
+fn test_config_init_minimal() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["config", "init", "--minimal"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Created config file"));
+    
+    // Verify file was created
+    assert!(temp_dir.path().join("dx").exists());
+}
+
+/// Test that config get works for known keys
+/// _Requirements: 6.1_
+#[test]
+fn test_config_get_known_key() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["config", "get", "project.name"])
+        .assert()
+        .success();
+}
+
+/// Test that config get handles unknown keys
+/// _Requirements: 6.1_
+#[test]
+fn test_config_get_unknown_key() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["config", "get", "unknown.key.xyz"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Unknown config key"));
+}
+
+
+// ============================================================================
+// Cache Subcommand Tests
+// ============================================================================
+
+/// Test that cache --help shows usage
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_help() {
+    let mut cmd = dx_cmd();
+    cmd.args(["cache", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Cache"))
+        .stdout(predicate::str::contains("init"))
+        .stdout(predicate::str::contains("status"))
+        .stdout(predicate::str::contains("clean"));
+}
+
+/// Test that cache init creates .dx directory
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_init() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["cache", "init"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Initializing .dx directory"))
+        .stdout(predicate::str::contains("Created .dx directory"));
+    
+    // Verify .dx directory was created
+    assert!(temp_dir.path().join(".dx").exists());
+}
+
+/// Test that cache status works when .dx doesn't exist
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_status_no_dx() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["cache", "status"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(".dx directory not found"));
+}
+
+/// Test that cache status works after init
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_status_after_init() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    
+    // First init
+    let mut init_cmd = dx_cmd();
+    init_cmd.current_dir(temp_dir.path())
+        .args(["cache", "init"])
+        .assert()
+        .success();
+    
+    // Then check status
+    let mut status_cmd = dx_cmd();
+    status_cmd.current_dir(temp_dir.path())
+        .args(["cache", "status"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("DX Cache Status"))
+        .stdout(predicate::str::contains("Location"));
+}
+
+/// Test that cache status --detailed shows breakdown
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_status_detailed() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    
+    // First init
+    let mut init_cmd = dx_cmd();
+    init_cmd.current_dir(temp_dir.path())
+        .args(["cache", "init"])
+        .assert()
+        .success();
+    
+    // Then check detailed status
+    let mut status_cmd = dx_cmd();
+    status_cmd.current_dir(temp_dir.path())
+        .args(["cache", "status", "--detailed"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Directory"));
+}
+
+/// Test that cache path shows .dx path
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_path() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    cmd.current_dir(temp_dir.path())
+        .args(["cache", "path"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(".dx"));
+}
+
+/// Test that cache list shows subdirectories
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_list() {
+    let mut cmd = dx_cmd();
+    cmd.args(["cache", "list"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("DX Cache Subdirectories"))
+        .stdout(predicate::str::contains(".dx/"));
+}
+
+/// Test that cache clean without args shows help
+/// _Requirements: 6.2_
+#[test]
+fn test_cache_clean_no_args() {
+    let mut cmd = dx_cmd();
+    let temp_dir = tempfile::tempdir().unwrap();
+    
+    // First init
+    let mut init_cmd = dx_cmd();
+    init_cmd.current_dir(temp_dir.path())
+        .args(["cache", "init"])
+        .assert()
+        .success();
+    
+    // Then try clean without args
+    cmd.current_dir(temp_dir.path())
+        .args(["cache", "clean"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Specify --target"));
+}
+
+
+// ============================================================================
+// Error Handling Tests
+// ============================================================================
+
+/// Test that missing required argument shows error
+/// _Requirements: 6.3_
+#[test]
+fn test_missing_required_arg() {
+    let mut cmd = dx_cmd();
+    cmd.args(["config", "get"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("error"));
+}
+
+/// Test that invalid subcommand shows error
+/// _Requirements: 6.3_
+#[test]
+fn test_invalid_subcommand() {
+    let mut cmd = dx_cmd();
+    cmd.args(["config", "invalid-subcommand-xyz"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("error"));
+}
+
+/// Test that conflicting flags are handled
+/// _Requirements: 6.3_
+#[test]
+fn test_verbose_and_quiet_together() {
+    // Both verbose and quiet together - should work (quiet takes precedence typically)
+    let mut cmd = dx_cmd();
+    cmd.args(["--verbose", "--quiet", "--help"])
+        .assert()
+        .success();
+}
+
+
+// ============================================================================
+// JSON Output Tests
+// ============================================================================
+
+/// Test that doctor --json produces valid JSON with required fields
+/// _Requirements: 6.4_
+#[test]
+fn test_doctor_json_has_required_fields() {
+    let mut cmd = dx_cmd();
+    let output = cmd.args(["doctor", "--json"])
+        .assert()
+        .success();
+    
+    let stdout = output.get_output().stdout.clone();
+    let json_str = String::from_utf8_lossy(&stdout);
+    
+    // Parse as JSON
+    let parsed: serde_json::Value = serde_json::from_str(&json_str)
+        .expect("Doctor --json should output valid JSON");
+    
+    // Check required fields exist
+    assert!(parsed.get("cli_version").is_some(), "Should have cli_version");
+    assert!(parsed.get("os").is_some(), "Should have os");
+    assert!(parsed.get("arch").is_some(), "Should have arch");
+    assert!(parsed.get("daemon_running").is_some(), "Should have daemon_running");
+    assert!(parsed.get("checks").is_some(), "Should have checks");
+}
+
+/// Test that version command outputs expected format
+/// _Requirements: 6.4_
+#[test]
+fn test_version_output_format() {
+    let mut cmd = dx_cmd();
+    cmd.arg("version")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("DX CLI"))
+        .stdout(predicate::str::contains("Version:"));
+}

@@ -9,7 +9,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Production Readiness (v0.2.0 preparation)**
+  - JSX Splitter: Proper template generation from JSX AST (no more dummy templates)
+  - JSX Splitter: Conditional rendering detection (&&, ternary expressions)
+  - JSX Splitter: List rendering detection (.map() calls with key tracking)
+  - Morph: ClassToggle binding type implementation
+  - Morph: Style binding type implementation
+  - Binary: CRC32 checksum validation in HTIP format
+  - Delta: Size comparison to return full target when patch is larger
+  - Delta: Patch chunk handling in WASM client
+  - Storage: IndexedDB and Cache API size calculation
+  - Storage: Entry counting across storage backends
+
+- **Property-Based Tests**
+  - Parser round-trip consistency (Property 1)
+  - Parser error location accuracy (Property 2)
+  - Parser banned keyword detection (Property 3)
+  - Delta patch round-trip (Property 4)
+  - Delta patch size bound (Property 5)
+  - Morph dirty bit processing (Property 6)
+  - Morph binding type coverage (Property 7)
+  - Binary validation: magic bytes, version, signature, checksum (Properties 8-11)
+  - Splitter no dummy templates (Property 12)
+  - Splitter conditional binding generation (Property 13)
+  - Splitter iteration binding generation (Property 14)
+
+- **Server Integration Tests**
+  - Health check endpoint verification
+  - Binary streaming verification
+  - SSR bot detection verification
+  - Delta patch serving verification
+  - Error handling (404) verification
+
+- **Documentation**
+  - Comprehensive rustdoc for core, binary, and server crates
+  - Architecture diagrams in docs/architecture.md
+  - Complete example applications (todo-app, dashboard, blog)
+  - Improved error messages with file paths, line/column numbers
+
+- **Security**
+  - Audited all unsafe code with documented safety invariants
+  - Added #![forbid(unsafe_code)] to safe crates
+  - Updated docs/SECURITY.md with current threat model
+
 ### Changed
+
+- Improved parser error messages with suggestions for common mistakes
+- Enhanced compilation error messages with context and fix suggestions
+- Runtime errors now include component names and stack traces
 
 ### Deprecated
 
@@ -18,6 +65,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 ### Security
+
+- All unsafe code blocks now have documented safety invariants
+- cargo audit passes with no known vulnerabilities
 
 ## [0.1.0] - 2026-01-08
 

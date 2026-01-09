@@ -175,39 +175,39 @@ This plan implements the production-ready improvements for the DX CLI in increme
     - Fix any remaining dead code issues
     - _Requirements: 2.3_
 
-- [-] 12. Fix cross-platform test paths
-  - [ ] 12.1 Audit tests for hardcoded Unix paths
+- [x] 12. Fix cross-platform test paths
+  - [x] 12.1 Audit tests for hardcoded Unix paths
     - Search for `/` path separators in test files
     - Identify tests using paths like `/nonexistent/path`
     - _Requirements: 7.1_
-  - [ ] 12.2 Replace hardcoded paths with platform-agnostic alternatives
+  - [x] 12.2 Replace hardcoded paths with platform-agnostic alternatives
     - Use `std::path::PathBuf` for path construction
     - Use `tempfile` crate for temporary test directories
     - Use platform-appropriate invalid paths for error tests
     - _Requirements: 7.2, 7.3_
-  - [ ] 12.3 Verify tests pass on all platforms
+  - [x] 12.3 Verify tests pass on all platforms
     - Run tests locally
     - Ensure no platform-specific failures
     - _Requirements: 7.4_
 
-- [ ] 13. Add command integration tests
-  - [ ] 13.1 Add integration tests for config subcommand
+- [x] 13. Add command integration tests
+  - [x] 13.1 Add integration tests for config subcommand
     - Test loading config from temp directory
     - Test error handling for missing config
     - _Requirements: 6.1_
-  - [ ] 13.2 Add integration tests for cache subcommand
+  - [x] 13.2 Add integration tests for cache subcommand
     - Test cache operations in temp directory
     - _Requirements: 6.2_
-  - [ ] 13.3 Add integration tests for error handling
+  - [x] 13.3 Add integration tests for error handling
     - Test error output for missing files
     - Test error output for invalid arguments
     - _Requirements: 6.3_
-  - [ ] 13.4 Add integration tests for JSON output
+  - [x] 13.4 Add integration tests for JSON output
     - Test JSON format flag produces valid JSON
     - Test JSON output has required fields
     - _Requirements: 6.4_
 
-- [ ] 14. Final checkpoint - Ensure all tests pass
+- [x] 14. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

@@ -6,7 +6,7 @@ This implementation plan transforms dx-style from a basic utility CSS generator 
 
 ## Tasks
 
-- [-] 1. TOML to DX Serializer Migration
+- [x] 1. TOML to DX Serializer Migration
   - [x] 1.1 Create TomlMigrator struct and detection logic
     - Implement `detect_toml_files()` to find all `.toml` files in `.dx/style/`
     - Add auto-detection on Style_Engine startup
@@ -27,11 +27,11 @@ This implementation plan transforms dx-style from a basic utility CSS generator 
     - Update `.dx/serializer/manifest.json` with new entries
     - _Requirements: 10.5, 10.9_
 
-  - [ ] 1.5 Write property test for behavioral equivalence
+  - [x] 1.5 Write property test for behavioral equivalence
     - **Property 15: TOML Migration Behavioral Equivalence**
     - **Validates: Requirements 10.8**
 
-- [ ] 2. Checkpoint - TOML Migration Complete
+- [-] 2. Checkpoint - TOML Migration Complete
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. CSS Property Registry
