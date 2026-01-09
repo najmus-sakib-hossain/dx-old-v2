@@ -16,3 +16,4 @@ cc 7724a64c1b2582fdadd516a970c3e40c4c9f4e94f7e197e3131cf583cc88b772 # shrinks to
 cc 3541fafc3d7ef79d3395737d8e6d007403e0c99aa11eb60fce6842c062bdf8ea # shrinks to obj_type = 1
 cc a24e9ae16e629fb2b46e8db269d14a5f1d0c81d95e029886e20f85570e29c527 # shrinks to obj_type = 3
 cc 183f7dbdeb5dc686276eed33f0011c9a9738d26883061d3f39f98500411b81c2 # shrinks to obj_type = 3
+cc bece2f260e8eb891785e914fa311ddb2b4ea1bd4d39138495397c43898f37c48 # shrinks to obj_type = 1
