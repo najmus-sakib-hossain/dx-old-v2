@@ -111,11 +111,11 @@ This implementation plan transforms the dx-www codebase from a well-architected 
     - Verify accuracy within 5% tolerance
     - _Requirements: 6.4_
 
-- [-] 7. Checkpoint - Feature Implementation Complete
+- [x] 7. Checkpoint - Feature Implementation Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Parser Property Tests
-  - [ ] 8.1 Write property test for parser round-trip
+- [-] 8. Parser Property Tests
+  - [-] 8.1 Write property test for parser round-trip
     - **Property 1: Parser Round-Trip Consistency**
     - Generate valid TSX, parse, print, parse, compare
     - **Validates: Requirements 1.5**

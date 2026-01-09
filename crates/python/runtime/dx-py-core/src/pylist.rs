@@ -626,6 +626,9 @@ impl std::fmt::Debug for PyValue {
             PyValue::Code(c) => write!(f, "<code object {} at {:p}>", c.name, Arc::as_ptr(c)),
             PyValue::Cell(cell) => write!(f, "<cell: {:?}>", cell.get()),
             PyValue::Super(s) => write!(f, "<super: <class '{}'>>", s.type_.name),
+            PyValue::Property(p) => write!(f, "<property: {}>", p.get_doc().unwrap_or("no doc")),
+            PyValue::StaticMethod(inner) => write!(f, "<staticmethod({:?})>", inner),
+            PyValue::ClassMethod(inner) => write!(f, "<classmethod({:?})>", inner),
         }
     }
 }

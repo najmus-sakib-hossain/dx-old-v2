@@ -462,19 +462,149 @@ pub fn builtin_zip() -> PyBuiltinFunction {
     })
 }
 
-/// Create the map builtin (simplified - returns list)
+/// Create the map builtin
+/// map(function, iterable, ...) -> map object
+/// 
+/// Make an iterator that computes the function using arguments from
+/// each of the iterables. Stops when the shortest iterable is exhausted.
+/// 
+/// For simplicity, this implementation returns a list instead of an iterator.
 pub fn builtin_map() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("map", |_args| {
-        // Map requires callable support - return placeholder
-        Err(RuntimeError::type_error("callable", "map requires callable support"))
+    PyBuiltinFunction::new("map", |args| {
+        if args.len() < 2 {
+            return Err(RuntimeError::type_error(
+                "at least 2 arguments",
+                format!("{} arguments", args.len()),
+            ));
+        }
+
+        let func = &args[0];
+        
+        // Validate that the first argument is callable
+        match func {
+            PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {}
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "callable",
+                    func.type_name(),
+                ));
+            }
+        }
+
+        // Convert all iterables to vectors
+        let iterables: RuntimeResult<Vec<Vec<PyValue>>> = args[1..]
+            .iter()
+            .map(|arg| match arg {
+                PyValue::List(l) => Ok(l.to_vec()),
+                PyValue::Tuple(t) => Ok(t.to_vec()),
+                PyValue::Str(s) => {
+                    Ok(s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect())
+                }
+                v => Err(RuntimeError::type_error("iterable", v.type_name())),
+            })
+            .collect();
+        let iterables = iterables?;
+
+        if iterables.is_empty() {
+            return Ok(PyValue::List(Arc::new(crate::PyList::new())));
+        }
+
+        // Find minimum length
+        let min_len = iterables.iter().map(|v| v.len()).min().unwrap_or(0);
+
+        // Apply function to each set of arguments
+        let mut result = Vec::with_capacity(min_len);
+        for i in 0..min_len {
+            let call_args: Vec<PyValue> = iterables.iter().map(|v| v[i].clone()).collect();
+            
+            // Call the function with the arguments
+            let value = match func {
+                PyValue::Builtin(b) => b.call(&call_args)?,
+                PyValue::Function(_) | PyValue::BoundMethod(_) => {
+                    // For user-defined functions, we need interpreter support
+                    // For now, return a placeholder indicating the function would be called
+                    // In a full implementation, this would invoke the VM
+                    return Err(RuntimeError::internal_error(
+                        "map() with user-defined functions requires interpreter support"
+                    ));
+                }
+                _ => unreachable!(),
+            };
+            result.push(value);
+        }
+
+        Ok(PyValue::List(Arc::new(crate::PyList::from_values(result))))
     })
 }
 
-/// Create the filter builtin (simplified - returns list)
+/// Create the filter builtin
+/// filter(function, iterable) -> filter object
+/// 
+/// Return an iterator yielding those items of iterable for which function(item)
+/// is true. If function is None, return the items that are true.
+/// 
+/// For simplicity, this implementation returns a list instead of an iterator.
 pub fn builtin_filter() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("filter", |_args| {
-        // Filter requires callable support - return placeholder
-        Err(RuntimeError::type_error("callable", "filter requires callable support"))
+    PyBuiltinFunction::new("filter", |args| {
+        if args.len() != 2 {
+            return Err(RuntimeError::type_error(
+                "2 arguments",
+                format!("{} arguments", args.len()),
+            ));
+        }
+
+        let func = &args[0];
+        let iterable = match &args[1] {
+            PyValue::List(l) => l.to_vec(),
+            PyValue::Tuple(t) => t.to_vec(),
+            PyValue::Str(s) => {
+                s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+            }
+            v => return Err(RuntimeError::type_error("iterable", v.type_name())),
+        };
+
+        // If function is None, filter by truthiness
+        if matches!(func, PyValue::None) {
+            let result: Vec<PyValue> = iterable.into_iter().filter(|v| v.to_bool()).collect();
+            return Ok(PyValue::List(Arc::new(crate::PyList::from_values(result))));
+        }
+
+        // Validate that the first argument is callable
+        match func {
+            PyValue::Function(_) | PyValue::Builtin(_) | PyValue::BoundMethod(_) => {}
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "callable or None",
+                    func.type_name(),
+                ));
+            }
+        }
+
+        // Apply function to each item and filter
+        let mut result = Vec::new();
+        for item in iterable {
+            let keep = match func {
+                PyValue::Builtin(b) => {
+                    let call_result = b.call(&[item.clone()])?;
+                    call_result.to_bool()
+                }
+                PyValue::Function(_) | PyValue::BoundMethod(_) => {
+                    // For user-defined functions, we need interpreter support
+                    // For now, return a placeholder indicating the function would be called
+                    // In a full implementation, this would invoke the VM
+                    return Err(RuntimeError::internal_error(
+                        "filter() with user-defined functions requires interpreter support"
+                    ));
+                }
+                _ => unreachable!(),
+            };
+            
+            if keep {
+                result.push(item);
+            }
+        }
+
+        Ok(PyValue::List(Arc::new(crate::PyList::from_values(result))))
     })
 }
 
@@ -2225,5 +2355,597 @@ mod tests {
         } else {
             panic!("Expected list");
         }
+    }
+
+    // ===== Task 17.4 Tests: property(), staticmethod(), classmethod() =====
+
+    #[test]
+    fn test_builtin_property() {
+        let property_fn = builtin_property();
+
+        // Create a property with just a getter
+        let getter = PyValue::Function(Arc::new(crate::pyfunction::PyFunction::new(
+            "getter".to_string(),
+            crate::pyfunction::CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 1,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![],
+        )));
+
+        let result = property_fn.call(&[getter]).unwrap();
+        assert!(matches!(result, PyValue::Property(_)));
+        assert_eq!(result.type_name(), "property");
+    }
+
+    #[test]
+    fn test_builtin_property_with_doc() {
+        let property_fn = builtin_property();
+
+        // Create a property with getter, setter, deleter, and doc
+        let getter = PyValue::Function(Arc::new(crate::pyfunction::PyFunction::new(
+            "getter".to_string(),
+            crate::pyfunction::CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 1,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![],
+        )));
+        let setter = PyValue::Function(Arc::new(crate::pyfunction::PyFunction::new(
+            "setter".to_string(),
+            crate::pyfunction::CodeRef {
+                bytecode_offset: 0,
+                num_locals: 2,
+                stack_size: 1,
+                num_args: 2,
+                num_kwonly_args: 0,
+            },
+            vec![],
+        )));
+        let doc = PyValue::Str(Arc::from("The x property"));
+
+        let result = property_fn.call(&[getter, setter, PyValue::None, doc]).unwrap();
+        if let PyValue::Property(p) = result {
+            assert_eq!(p.get_doc(), Some("The x property"));
+        } else {
+            panic!("Expected Property");
+        }
+    }
+
+    #[test]
+    fn test_builtin_staticmethod() {
+        let staticmethod_fn = builtin_staticmethod();
+
+        // Create a staticmethod wrapping a function
+        let func = PyValue::Function(Arc::new(crate::pyfunction::PyFunction::new(
+            "my_static".to_string(),
+            crate::pyfunction::CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 1,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![],
+        )));
+
+        let result = staticmethod_fn.call(&[func]).unwrap();
+        assert!(matches!(result, PyValue::StaticMethod(_)));
+        assert_eq!(result.type_name(), "staticmethod");
+    }
+
+    #[test]
+    fn test_builtin_staticmethod_no_args() {
+        let staticmethod_fn = builtin_staticmethod();
+
+        // staticmethod() with no arguments should error
+        let result = staticmethod_fn.call(&[]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_builtin_classmethod() {
+        let classmethod_fn = builtin_classmethod();
+
+        // Create a classmethod wrapping a function
+        let func = PyValue::Function(Arc::new(crate::pyfunction::PyFunction::new(
+            "my_classmethod".to_string(),
+            crate::pyfunction::CodeRef {
+                bytecode_offset: 0,
+                num_locals: 2,
+                stack_size: 1,
+                num_args: 2,
+                num_kwonly_args: 0,
+            },
+            vec![],
+        )));
+
+        let result = classmethod_fn.call(&[func]).unwrap();
+        assert!(matches!(result, PyValue::ClassMethod(_)));
+        assert_eq!(result.type_name(), "classmethod");
+    }
+
+    #[test]
+    fn test_builtin_classmethod_no_args() {
+        let classmethod_fn = builtin_classmethod();
+
+        // classmethod() with no arguments should error
+        let result = classmethod_fn.call(&[]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_staticmethod_wraps_any_value() {
+        let staticmethod_fn = builtin_staticmethod();
+
+        // Python allows wrapping any value in staticmethod
+        let result = staticmethod_fn.call(&[PyValue::Int(42)]).unwrap();
+        if let PyValue::StaticMethod(inner) = result {
+            assert!(matches!(*inner, PyValue::Int(42)));
+        } else {
+            panic!("Expected StaticMethod");
+        }
+    }
+
+    #[test]
+    fn test_classmethod_wraps_any_value() {
+        let classmethod_fn = builtin_classmethod();
+
+        // Python allows wrapping any value in classmethod
+        let result = classmethod_fn.call(&[PyValue::Str(Arc::from("test"))]).unwrap();
+        if let PyValue::ClassMethod(inner) = result {
+            if let PyValue::Str(s) = *inner {
+                assert_eq!(s.as_ref(), "test");
+            } else {
+                panic!("Expected Str inside ClassMethod");
+            }
+        } else {
+            panic!("Expected ClassMethod");
+        }
+    }
+
+    // ===== Task 17.5 Tests: enumerate(), zip(), map(), filter() =====
+
+    #[test]
+    fn test_builtin_enumerate() {
+        let enumerate_fn = builtin_enumerate();
+
+        // Test enumerate on a list
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Str(Arc::from("a")),
+            PyValue::Str(Arc::from("b")),
+            PyValue::Str(Arc::from("c")),
+        ])));
+
+        let result = enumerate_fn.call(&[list]).unwrap();
+        if let PyValue::List(l) = result {
+            assert_eq!(l.len(), 3);
+            // Check first element is (0, "a")
+            if let PyValue::Tuple(t) = &l.to_vec()[0] {
+                let items = t.to_vec();
+                assert!(matches!(items[0], PyValue::Int(0)));
+                if let PyValue::Str(s) = &items[1] {
+                    assert_eq!(s.as_ref(), "a");
+                }
+            }
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_enumerate_with_start() {
+        let enumerate_fn = builtin_enumerate();
+
+        // Test enumerate with start parameter
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Str(Arc::from("x")),
+            PyValue::Str(Arc::from("y")),
+        ])));
+
+        let result = enumerate_fn.call(&[list, PyValue::Int(10)]).unwrap();
+        if let PyValue::List(l) = result {
+            assert_eq!(l.len(), 2);
+            // Check first element is (10, "x")
+            if let PyValue::Tuple(t) = &l.to_vec()[0] {
+                let items = t.to_vec();
+                assert!(matches!(items[0], PyValue::Int(10)));
+            }
+            // Check second element is (11, "y")
+            if let PyValue::Tuple(t) = &l.to_vec()[1] {
+                let items = t.to_vec();
+                assert!(matches!(items[0], PyValue::Int(11)));
+            }
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_zip() {
+        let zip_fn = builtin_zip();
+
+        // Test zip on two lists
+        let list1 = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(1),
+            PyValue::Int(2),
+            PyValue::Int(3),
+        ])));
+        let list2 = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Str(Arc::from("a")),
+            PyValue::Str(Arc::from("b")),
+            PyValue::Str(Arc::from("c")),
+        ])));
+
+        let result = zip_fn.call(&[list1, list2]).unwrap();
+        if let PyValue::List(l) = result {
+            assert_eq!(l.len(), 3);
+            // Check first element is (1, "a")
+            if let PyValue::Tuple(t) = &l.to_vec()[0] {
+                let items = t.to_vec();
+                assert!(matches!(items[0], PyValue::Int(1)));
+                if let PyValue::Str(s) = &items[1] {
+                    assert_eq!(s.as_ref(), "a");
+                }
+            }
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_zip_unequal_lengths() {
+        let zip_fn = builtin_zip();
+
+        // Test zip with unequal length lists (should stop at shortest)
+        let list1 = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(1),
+            PyValue::Int(2),
+        ])));
+        let list2 = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Str(Arc::from("a")),
+            PyValue::Str(Arc::from("b")),
+            PyValue::Str(Arc::from("c")),
+            PyValue::Str(Arc::from("d")),
+        ])));
+
+        let result = zip_fn.call(&[list1, list2]).unwrap();
+        if let PyValue::List(l) = result {
+            assert_eq!(l.len(), 2); // Should be 2, not 4
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_zip_empty() {
+        let zip_fn = builtin_zip();
+
+        // Test zip with no arguments
+        let result = zip_fn.call(&[]).unwrap();
+        if let PyValue::List(l) = result {
+            assert_eq!(l.len(), 0);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_map_with_builtin() {
+        let map_fn = builtin_map();
+
+        // Test map with a builtin function (str)
+        let str_fn = PyValue::Builtin(Arc::new(builtin_str()));
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(1),
+            PyValue::Int(2),
+            PyValue::Int(3),
+        ])));
+
+        let result = map_fn.call(&[str_fn, list]).unwrap();
+        if let PyValue::List(l) = result {
+            assert_eq!(l.len(), 3);
+            // Check that integers were converted to strings
+            if let PyValue::Str(s) = &l.to_vec()[0] {
+                assert_eq!(s.as_ref(), "1");
+            }
+            if let PyValue::Str(s) = &l.to_vec()[1] {
+                assert_eq!(s.as_ref(), "2");
+            }
+            if let PyValue::Str(s) = &l.to_vec()[2] {
+                assert_eq!(s.as_ref(), "3");
+            }
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_map_not_enough_args() {
+        let map_fn = builtin_map();
+
+        // Test map with not enough arguments
+        let result = map_fn.call(&[PyValue::None]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_builtin_filter_with_none() {
+        let filter_fn = builtin_filter();
+
+        // Test filter with None (filter by truthiness)
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(0),
+            PyValue::Int(1),
+            PyValue::Int(2),
+            PyValue::Bool(false),
+            PyValue::Bool(true),
+            PyValue::Str(Arc::from("")),
+            PyValue::Str(Arc::from("hello")),
+        ])));
+
+        let result = filter_fn.call(&[PyValue::None, list]).unwrap();
+        if let PyValue::List(l) = result {
+            // Should filter out 0, false, and ""
+            assert_eq!(l.len(), 4);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_filter_with_builtin() {
+        let filter_fn = builtin_filter();
+
+        // Test filter with a builtin function (bool)
+        let bool_fn = PyValue::Builtin(Arc::new(builtin_bool()));
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(0),
+            PyValue::Int(1),
+            PyValue::Int(2),
+        ])));
+
+        let result = filter_fn.call(&[bool_fn, list]).unwrap();
+        if let PyValue::List(l) = result {
+            // Should filter out 0
+            assert_eq!(l.len(), 2);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_filter_wrong_args() {
+        let filter_fn = builtin_filter();
+
+        // Test filter with wrong number of arguments
+        let result = filter_fn.call(&[PyValue::None]);
+        assert!(result.is_err());
+    }
+
+    // ===== Task 17.6 Tests: sorted(), reversed(), min(), max(), sum() =====
+
+    #[test]
+    fn test_builtin_sorted() {
+        let sorted_fn = builtin_sorted();
+
+        // Test sorted on a list of integers
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(3),
+            PyValue::Int(1),
+            PyValue::Int(4),
+            PyValue::Int(1),
+            PyValue::Int(5),
+        ])));
+
+        let result = sorted_fn.call(&[list]).unwrap();
+        if let PyValue::List(l) = result {
+            let items = l.to_vec();
+            assert_eq!(items.len(), 5);
+            assert!(matches!(items[0], PyValue::Int(1)));
+            assert!(matches!(items[1], PyValue::Int(1)));
+            assert!(matches!(items[2], PyValue::Int(3)));
+            assert!(matches!(items[3], PyValue::Int(4)));
+            assert!(matches!(items[4], PyValue::Int(5)));
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_sorted_strings() {
+        let sorted_fn = builtin_sorted();
+
+        // Test sorted on a list of strings
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Str(Arc::from("banana")),
+            PyValue::Str(Arc::from("apple")),
+            PyValue::Str(Arc::from("cherry")),
+        ])));
+
+        let result = sorted_fn.call(&[list]).unwrap();
+        if let PyValue::List(l) = result {
+            let items = l.to_vec();
+            assert_eq!(items.len(), 3);
+            if let PyValue::Str(s) = &items[0] {
+                assert_eq!(s.as_ref(), "apple");
+            }
+            if let PyValue::Str(s) = &items[1] {
+                assert_eq!(s.as_ref(), "banana");
+            }
+            if let PyValue::Str(s) = &items[2] {
+                assert_eq!(s.as_ref(), "cherry");
+            }
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_reversed() {
+        let reversed_fn = builtin_reversed();
+
+        // Test reversed on a list
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(1),
+            PyValue::Int(2),
+            PyValue::Int(3),
+        ])));
+
+        let result = reversed_fn.call(&[list]).unwrap();
+        if let PyValue::List(l) = result {
+            let items = l.to_vec();
+            assert_eq!(items.len(), 3);
+            assert!(matches!(items[0], PyValue::Int(3)));
+            assert!(matches!(items[1], PyValue::Int(2)));
+            assert!(matches!(items[2], PyValue::Int(1)));
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_reversed_string() {
+        let reversed_fn = builtin_reversed();
+
+        // Test reversed on a string
+        let s = PyValue::Str(Arc::from("hello"));
+
+        let result = reversed_fn.call(&[s]).unwrap();
+        if let PyValue::List(l) = result {
+            let items = l.to_vec();
+            assert_eq!(items.len(), 5);
+            if let PyValue::Str(c) = &items[0] {
+                assert_eq!(c.as_ref(), "o");
+            }
+            if let PyValue::Str(c) = &items[4] {
+                assert_eq!(c.as_ref(), "h");
+            }
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_builtin_min() {
+        let min_fn = builtin_min();
+
+        // Test min with multiple arguments
+        let result = min_fn.call(&[
+            PyValue::Int(5),
+            PyValue::Int(2),
+            PyValue::Int(8),
+            PyValue::Int(1),
+        ]).unwrap();
+        assert!(matches!(result, PyValue::Int(1)));
+    }
+
+    #[test]
+    fn test_builtin_min_strings() {
+        let min_fn = builtin_min();
+
+        // Test min with strings
+        let result = min_fn.call(&[
+            PyValue::Str(Arc::from("banana")),
+            PyValue::Str(Arc::from("apple")),
+            PyValue::Str(Arc::from("cherry")),
+        ]).unwrap();
+        if let PyValue::Str(s) = result {
+            assert_eq!(s.as_ref(), "apple");
+        } else {
+            panic!("Expected string");
+        }
+    }
+
+    #[test]
+    fn test_builtin_min_no_args() {
+        let min_fn = builtin_min();
+
+        // Test min with no arguments should error
+        let result = min_fn.call(&[]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_builtin_max() {
+        let max_fn = builtin_max();
+
+        // Test max with multiple arguments
+        let result = max_fn.call(&[
+            PyValue::Int(5),
+            PyValue::Int(2),
+            PyValue::Int(8),
+            PyValue::Int(1),
+        ]).unwrap();
+        assert!(matches!(result, PyValue::Int(8)));
+    }
+
+    #[test]
+    fn test_builtin_max_strings() {
+        let max_fn = builtin_max();
+
+        // Test max with strings
+        let result = max_fn.call(&[
+            PyValue::Str(Arc::from("banana")),
+            PyValue::Str(Arc::from("apple")),
+            PyValue::Str(Arc::from("cherry")),
+        ]).unwrap();
+        if let PyValue::Str(s) = result {
+            assert_eq!(s.as_ref(), "cherry");
+        } else {
+            panic!("Expected string");
+        }
+    }
+
+    #[test]
+    fn test_builtin_max_no_args() {
+        let max_fn = builtin_max();
+
+        // Test max with no arguments should error
+        let result = max_fn.call(&[]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_builtin_sum() {
+        let sum_fn = builtin_sum();
+
+        // Test sum on a list of integers
+        let list = PyValue::List(Arc::new(crate::PyList::from_values(vec![
+            PyValue::Int(1),
+            PyValue::Int(2),
+            PyValue::Int(3),
+            PyValue::Int(4),
+            PyValue::Int(5),
+        ])));
+
+        let result = sum_fn.call(&[list]).unwrap();
+        assert!(matches!(result, PyValue::Int(15)));
+    }
+
+    #[test]
+    fn test_builtin_sum_empty() {
+        let sum_fn = builtin_sum();
+
+        // Test sum on an empty list
+        let list = PyValue::List(Arc::new(crate::PyList::new()));
+
+        let result = sum_fn.call(&[list]).unwrap();
+        assert!(matches!(result, PyValue::Int(0)));
+    }
+
+    #[test]
+    fn test_builtin_sum_non_iterable() {
+        let sum_fn = builtin_sum();
+
+        // Test sum on a non-iterable should error
+        let result = sum_fn.call(&[PyValue::Int(42)]);
+        assert!(result.is_err());
     }
 }

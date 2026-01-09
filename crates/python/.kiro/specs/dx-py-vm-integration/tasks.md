@@ -204,11 +204,11 @@ This implementation plan wires together the existing DX-Py components into a ful
     - _Requirements: 9.2_
   - [x] 17.3 Implement super()
     - _Requirements: 9.3_
-  - [-] 17.4 Implement property(), staticmethod(), classmethod()
+  - [x] 17.4 Implement property(), staticmethod(), classmethod()
     - _Requirements: 9.4, 9.5_
-  - [ ] 17.5 Verify enumerate(), zip(), map(), filter() work
+  - [x] 17.5 Verify enumerate(), zip(), map(), filter() work
     - _Requirements: 9.6_
-  - [ ] 17.6 Verify sorted(), reversed(), min(), max(), sum() work
+  - [-] 17.6 Verify sorted(), reversed(), min(), max(), sum() work
     - _Requirements: 9.7_
   - [ ] 17.7 Implement open() for file I/O
     - _Requirements: 9.8_

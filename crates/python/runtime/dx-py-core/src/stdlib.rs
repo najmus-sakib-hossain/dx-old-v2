@@ -1266,6 +1266,15 @@ fn value_to_json(value: &PyValue) -> RuntimeResult<String> {
         PyValue::Super(s) => {
             Ok(format!("\"<super: <class '{}'>>\"", escape_json_string(&s.type_.name)))
         }
+        PyValue::Property(p) => {
+            Ok(format!("\"<property: {}>\"", escape_json_string(p.get_doc().unwrap_or("no doc"))))
+        }
+        PyValue::StaticMethod(_) => {
+            Ok("\"<staticmethod>\"".to_string())
+        }
+        PyValue::ClassMethod(_) => {
+            Ok("\"<classmethod>\"".to_string())
+        }
     }
 }
 
@@ -3706,6 +3715,30 @@ fn value_to_json_with_options(
                 escape_json_string(&format!("<super: <class '{}'>>", s.type_.name))
             };
             Ok(format!("\"{}\"", super_str))
+        }
+        PyValue::Property(p) => {
+            let prop_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<property: {}>", p.get_doc().unwrap_or("no doc")))
+            } else {
+                escape_json_string(&format!("<property: {}>", p.get_doc().unwrap_or("no doc")))
+            };
+            Ok(format!("\"{}\"", prop_str))
+        }
+        PyValue::StaticMethod(_) => {
+            let sm_str = if options.ensure_ascii {
+                escape_json_string_ascii("<staticmethod>")
+            } else {
+                escape_json_string("<staticmethod>")
+            };
+            Ok(format!("\"{}\"", sm_str))
+        }
+        PyValue::ClassMethod(_) => {
+            let cm_str = if options.ensure_ascii {
+                escape_json_string_ascii("<classmethod>")
+            } else {
+                escape_json_string("<classmethod>")
+            };
+            Ok(format!("\"{}\"", cm_str))
         }
     }
 }

@@ -235,7 +235,7 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
   - Test inheritance chains
   - Ask the user if questions arise
 
-- [-] 13. Destructuring Implementation
+- [x] 13. Destructuring Implementation
   - [x] 13.1 Implement array destructuring
     - Extract elements by index
     - Handle default values for undefined
@@ -244,35 +244,35 @@ This implementation plan transforms the DX-JS runtime from a prototype into a pr
     - Extract properties by name
     - Handle default values for undefined
     - _Requirements: 7.2, 7.3_
-  - [-] 13.3 Write property test for destructuring extraction
+  - [x] 13.3 Write property test for destructuring extraction
     - **Property 25: Destructuring Extraction**
     - **Validates: Requirements 7.1, 7.2, 7.3**
-  - [ ] 13.4 Implement rest elements in array destructuring
+  - [x] 13.4 Implement rest elements in array destructuring
     - Collect remaining elements into array
     - _Requirements: 7.4_
-  - [ ] 13.5 Implement rest properties in object destructuring
+  - [x] 13.5 Implement rest properties in object destructuring
     - Collect remaining properties into object
     - _Requirements: 7.5_
-  - [ ] 13.6 Implement nested destructuring
+  - [x] 13.6 Implement nested destructuring
     - Recursively extract from nested structures
     - _Requirements: 7.6_
-  - [ ] 13.7 Write property test for rest patterns
+  - [x] 13.7 Write property test for rest patterns
     - **Property 26: Rest Pattern Collection**
     - **Validates: Requirements 7.4, 7.5, 7.6**
-  - [ ] 13.8 Implement destructuring null/undefined error
+  - [x] 13.8 Implement destructuring null/undefined error
     - Throw TypeError when destructuring null/undefined
     - _Requirements: 7.7_
-  - [ ] 13.9 Write property test for destructuring errors
+  - [x] 13.9 Write property test for destructuring errors
     - **Property 27: Destructuring Null/Undefined Error**
     - **Validates: Requirements 7.7**
 
-- [-] 14. Checkpoint - Destructuring
+- [x] 14. Checkpoint - Destructuring
   - Ensure all destructuring tests pass
   - Test deeply nested patterns
   - Ask the user if questions arise
 
-- [ ] 15. Template Literal Implementation
-  - [ ] 15.1 Implement template literal interpolation
+- [-] 15. Template Literal Implementation
+  - [-] 15.1 Implement template literal interpolation
     - Evaluate expressions in ${...}
     - Concatenate with string parts
     - _Requirements: 8.1_
