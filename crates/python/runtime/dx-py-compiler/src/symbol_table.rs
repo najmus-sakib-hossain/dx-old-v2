@@ -1016,10 +1016,13 @@ impl SymbolTable {
         _builtins: &HashSet<String>,
     ) {
         // Build set of local names
+        // At module level, assigned names are globals, not locals
         let mut local_names: HashSet<String> = HashSet::new();
-        for (name, flags) in &scope.symbols {
-            if !flags.is_global && !flags.is_nonlocal && (flags.is_assigned || flags.is_parameter) {
-                local_names.insert(name.clone());
+        if scope.scope_type != ScopeType::Module {
+            for (name, flags) in &scope.symbols {
+                if !flags.is_global && !flags.is_nonlocal && (flags.is_assigned || flags.is_parameter) {
+                    local_names.insert(name.clone());
+                }
             }
         }
 

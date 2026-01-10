@@ -235,6 +235,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         group_log_hash: 0,
         incremental_parser: crate::parser::IncrementalParser::new(),
+        // New fields moved from global statics
+        base_layer_present: false,
+        properties_layer_present: false,
+        first_log_done: false,
     }));
 
     if std::env::var("DX_DUMP_STATE_ON_START").is_ok() {

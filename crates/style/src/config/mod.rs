@@ -3,6 +3,10 @@
 //! This module provides configuration loading from DX Serializer format files.
 //! It supports both the new .dxs format and legacy .toml files (via dx-serializer's converter).
 
+pub mod rebuild_config;
+
+pub use rebuild_config::{RebuildConfig, RebuildConfigBuilder};
+
 use serde::Deserialize;
 use std::fs;
 

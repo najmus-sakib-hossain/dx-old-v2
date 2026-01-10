@@ -97,6 +97,18 @@ pub enum StyleError {
     /// Theme generation error
     #[error("Theme error: {0}")]
     ThemeError(String),
+    /// Invalid CSS property byte (for safe conversion)
+    #[error("Invalid CSS property byte: 0x{0:02X}")]
+    InvalidPropertyByte(u8),
+    /// Configuration error
+    #[error("Configuration error: {message}")]
+    ConfigError { message: String },
+    /// Mutex was poisoned
+    #[error("Mutex was poisoned - another thread panicked while holding the lock")]
+    MutexPoisoned,
+    /// HTML parsing error
+    #[error("HTML parsing error: {message}")]
+    HtmlParseError { message: String },
 }
 
 /// Compile CSS from HTML input to Binary Dawn format output.

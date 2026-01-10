@@ -287,7 +287,7 @@ fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::erro
         Ok(code) => {
             if verbose {
                 println!("Compiled {} bytes of bytecode", code.code.len());
-                println!("Locals: {}", code.nlocals);
+                println!("Locals: {} (varnames: {:?})", code.nlocals, code.varnames);
             }
 
             // Convert constants from bytecode format to PyValue
@@ -398,6 +398,7 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
                 println!("Compiled {} bytes of bytecode", code.code.len());
                 println!("Constants: {:?}", code.constants);
                 println!("Names: {:?}", code.names);
+                println!("Locals: {} (varnames: {:?})", code.nlocals, code.varnames);
             }
 
             // Execute the compiled bytecode

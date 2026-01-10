@@ -7,56 +7,56 @@ This implementation plan transforms the dx-style codebase from a working prototy
 ## Tasks
 
 - [-] 1. Safe CSS Property Conversion
-  - [-] 1.1 Implement TryFrom<u8> for CssProperty
+  - [x] 1.1 Implement TryFrom<u8> for CssProperty
     - Add `InvalidPropertyError` error type to `binary/values.rs`
     - Implement `TryFrom<u8>` with explicit match on all valid bytes (0x01-0x25)
     - Implement `From<CssProperty>` for u8
     - Remove the unsafe `std::mem::transmute` call
     - _Requirements: 1.1, 1.2, 1.3_
 
-  - [ ] 1.2 Write property test for CssProperty round-trip
+  - [x] 1.2 Write property test for CssProperty round-trip
     - **Property 1: CssProperty Round-Trip Conversion**
     - Generate all valid CssProperty variants
     - Verify `CssProperty::try_from(u8::from(prop)) == Ok(prop)`
     - **Validates: Requirements 1.4**
 
-  - [ ] 1.3 Write property test for invalid bytes
+  - [x] 1.3 Write property test for invalid bytes
     - **Property 2: Invalid Property Bytes Return Errors**
     - Generate bytes outside valid range (0x00, 0x26-0xFF)
     - Verify `CssProperty::try_from(byte).is_err()`
     - **Validates: Requirements 1.2**
 
-  - [ ] 1.4 Update apply_binary_css to use safe conversion
+  - [x] 1.4 Update apply_binary_css to use safe conversion
     - Replace `unsafe { std::mem::transmute }` with `CssProperty::try_from`
     - Handle conversion errors by skipping invalid properties or returning error
     - _Requirements: 1.1, 1.2_
 
-- [ ] 2. Configuration Manager
-  - [ ] 2.1 Create RebuildConfig struct
+- [x] 2. Configuration Manager
+  - [x] 2.1 Create RebuildConfig struct
     - Create new file `crates/style/src/config/rebuild_config.rs`
     - Define `RebuildConfig` struct with all configuration fields
     - Implement `Default` trait
     - Implement `from_env()` method for CLI compatibility
     - _Requirements: 2.1, 2.4_
 
-  - [ ] 2.2 Implement RebuildConfigBuilder
+  - [x] 2.2 Implement RebuildConfigBuilder
     - Add builder pattern with fluent API
     - Add methods for each configuration option
     - Add `build()` method returning `RebuildConfig`
     - _Requirements: 2.3_
 
-  - [ ] 2.3 Update config module exports
+  - [x] 2.3 Update config module exports
     - Add `pub mod rebuild_config` to `config/mod.rs`
     - Re-export `RebuildConfig` and `RebuildConfigBuilder`
     - _Requirements: 2.1_
 
-- [ ] 3. Checkpoint - Verify configuration compiles
+- [x] 3. Checkpoint - Verify configuration compiles
   - Ensure `cargo build` passes
   - Ensure `cargo test` passes
   - Ask user if questions arise
 
-- [ ] 4. Pipeline Data Structures
-  - [ ] 4.1 Create pipeline types module
+- [x] 4. Pipeline Data Structures
+  - [x] 4.1 Create pipeline types module
     - Create `crates/style/src/core/pipeline/types.rs`
     - Define `ExtractedContent` struct
     - Define `GroupAnalysis` struct
@@ -66,58 +66,58 @@ This implementation plan transforms the dx-style codebase from a working prototy
     - Define `WriteMode` enum
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6_
 
-  - [ ] 4.2 Create pipeline module structure
+  - [x] 4.2 Create pipeline module structure
     - Create `crates/style/src/core/pipeline/mod.rs`
     - Add submodule declarations
     - Re-export key types
     - _Requirements: 3.1_
 
-- [ ] 5. Pipeline Phase Implementations
-  - [ ] 5.1 Implement html_parser phase
+- [x] 5. Pipeline Phase Implementations
+  - [x] 5.1 Implement html_parser phase
     - Create `crates/style/src/core/pipeline/html_parser.rs`
     - Extract HTML parsing logic from `rebuild_styles`
     - Implement `parse_html()` function returning `ExtractedContent`
     - _Requirements: 3.2, 7.1_
 
-  - [ ] 5.2 Write property test for HTML parsing
+  - [x] 5.2 Write property test for HTML parsing
     - **Property 3: HTML Parsing Preserves Content**
     - Generate HTML with escaped quotes, UTF-8, multiline classes
     - Verify all class names are preserved in output
     - **Validates: Requirements 7.2, 7.3, 7.4**
 
-  - [ ] 5.3 Implement group_analyzer phase
+  - [x] 5.3 Implement group_analyzer phase
     - Create `crates/style/src/core/pipeline/group_analyzer.rs`
     - Extract group analysis logic from `rebuild_styles`
     - Implement `analyze_groups()` function returning `GroupAnalysis`
     - Implement `compute_suggested_renames()` helper
     - _Requirements: 3.3_
 
-  - [ ] 5.4 Implement html_rewriter phase
+  - [x] 5.4 Implement html_rewriter phase
     - Create `crates/style/src/core/pipeline/html_rewriter.rs`
     - Extract HTML rewriting logic from `rebuild_styles`
     - Implement `rewrite_html()` function returning `Option<RewritePlan>`
     - _Requirements: 3.4_
 
-  - [ ] 5.5 Implement css_generator phase
+  - [x] 5.5 Implement css_generator phase
     - Create `crates/style/src/core/pipeline/css_generator.rs`
     - Extract CSS generation logic from `rebuild_styles`
     - Implement `generate_css()` function returning `GeneratedCss`
     - _Requirements: 3.5_
 
-  - [ ] 5.6 Implement output_writer phase
+  - [x] 5.6 Implement output_writer phase
     - Create `crates/style/src/core/pipeline/output_writer.rs`
     - Extract output writing logic from `rebuild_styles`
     - Implement `write_output()` function
     - Support both `Full` and `Incremental` write modes
     - _Requirements: 3.6_
 
-- [ ] 6. Checkpoint - Verify pipeline phases compile
+- [x] 6. Checkpoint - Verify pipeline phases compile
   - Ensure `cargo build` passes
   - Ensure `cargo test` passes
   - Ask user if questions arise
 
-- [ ] 7. Pipeline Orchestrator
-  - [ ] 7.1 Implement new rebuild_styles orchestrator
+- [x] 7. Pipeline Orchestrator
+  - [x] 7.1 Implement new rebuild_styles orchestrator
     - Create orchestrator in `crates/style/src/core/pipeline/mod.rs`
     - Coordinate all phases in sequence
     - Accept `RebuildConfig` parameter instead of reading env vars
@@ -125,38 +125,38 @@ This implementation plan transforms the dx-style codebase from a working prototy
     - Keep function under 100 lines
     - _Requirements: 3.1, 3.7, 3.8, 4.4_
 
-  - [ ] 7.2 Write property test for RebuildResult
+  - [x] 7.2 Write property test for RebuildResult
     - **Property 4: RebuildResult Indicates HTML Modification**
     - Generate scenarios with/without HTML modification
     - Verify `html_modified` flag matches actual behavior
     - **Validates: Requirements 4.4**
 
-  - [ ] 7.3 Update core/mod.rs to use new pipeline
+  - [x] 7.3 Update core/mod.rs to use new pipeline
     - Replace old `rebuild_styles` with call to pipeline orchestrator
     - Maintain backward compatibility for existing callers
     - _Requirements: 3.1_
 
-- [ ] 8. Eliminate Global State
-  - [ ] 8.1 Move AtomicBool flags to AppState
+- [x] 8. Eliminate Global State
+  - [x] 8.1 Move AtomicBool flags to AppState
     - Add `base_layer_present: bool` to `AppState`
     - Add `properties_layer_present: bool` to `AppState`
     - Add `first_log_done: bool` to `AppState`
     - Remove static `AtomicBool` declarations
     - _Requirements: 4.1, 4.2, 4.3_
 
-  - [ ] 8.2 Update all flag access to use AppState
+  - [x] 8.2 Update all flag access to use AppState
     - Replace `BASE_LAYER_PRESENT.load()` with `state.base_layer_present`
     - Replace `PROPERTIES_LAYER_PRESENT.load()` with `state.properties_layer_present`
     - Replace `FIRST_LOG_DONE.load()` with `state.first_log_done`
     - Remove `SUPPRESS_NEXT_LOG` - use `RebuildResult.html_modified` instead
     - _Requirements: 4.1, 4.5_
 
-  - [ ] 8.3 Update main.rs to handle RebuildResult
+  - [x] 8.3 Update main.rs to handle RebuildResult
     - Check `RebuildResult.html_modified` to decide on log suppression
     - Remove env var manipulation for state passing
     - _Requirements: 4.5_
 
-- [ ] 9. Checkpoint - Verify state changes work
+- [-] 9. Checkpoint - Verify state changes work
   - Ensure `cargo build` passes
   - Ensure `cargo test` passes
   - Ask user if questions arise

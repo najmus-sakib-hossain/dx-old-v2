@@ -60,6 +60,59 @@ pub enum CssProperty {
     ZIndex = 0x25,
 }
 
+impl TryFrom<u8> for CssProperty {
+    type Error = InvalidPropertyError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0x01 => Ok(CssProperty::Display),
+            0x02 => Ok(CssProperty::FlexDirection),
+            0x03 => Ok(CssProperty::FlexWrap),
+            0x04 => Ok(CssProperty::JustifyContent),
+            0x05 => Ok(CssProperty::AlignItems),
+            0x06 => Ok(CssProperty::AlignSelf),
+            0x07 => Ok(CssProperty::Position),
+            0x08 => Ok(CssProperty::Padding),
+            0x09 => Ok(CssProperty::PaddingTop),
+            0x0A => Ok(CssProperty::PaddingRight),
+            0x0B => Ok(CssProperty::PaddingBottom),
+            0x0C => Ok(CssProperty::PaddingLeft),
+            0x0D => Ok(CssProperty::Margin),
+            0x0E => Ok(CssProperty::MarginTop),
+            0x0F => Ok(CssProperty::MarginRight),
+            0x10 => Ok(CssProperty::MarginBottom),
+            0x11 => Ok(CssProperty::MarginLeft),
+            0x12 => Ok(CssProperty::Width),
+            0x13 => Ok(CssProperty::Height),
+            0x14 => Ok(CssProperty::Color),
+            0x15 => Ok(CssProperty::Background),
+            0x16 => Ok(CssProperty::Border),
+            0x17 => Ok(CssProperty::BorderWidth),
+            0x18 => Ok(CssProperty::BorderRadius),
+            0x19 => Ok(CssProperty::FontSize),
+            0x1A => Ok(CssProperty::FontWeight),
+            0x1B => Ok(CssProperty::LineHeight),
+            0x1C => Ok(CssProperty::TextAlign),
+            0x1D => Ok(CssProperty::BoxShadow),
+            0x1E => Ok(CssProperty::Overflow),
+            0x1F => Ok(CssProperty::OverflowX),
+            0x20 => Ok(CssProperty::OverflowY),
+            0x21 => Ok(CssProperty::Top),
+            0x22 => Ok(CssProperty::Right),
+            0x23 => Ok(CssProperty::Bottom),
+            0x24 => Ok(CssProperty::Left),
+            0x25 => Ok(CssProperty::ZIndex),
+            _ => Err(InvalidPropertyError(value)),
+        }
+    }
+}
+
+impl From<CssProperty> for u8 {
+    fn from(prop: CssProperty) -> Self {
+        prop as u8
+    }
+}
+
 /// Display values
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -249,10 +302,15 @@ pub fn apply_binary_css(stream: &[u8]) -> Result<String, &'static str> {
                 css.push_str(prop_name);
                 css.push(':');
 
-                // Convert property byte to enum
-                let prop = unsafe { std::mem::transmute::<u8, CssProperty>(prop_byte) };
-                let val_str = get_value_string(prop, val_byte);
-                css.push_str(&val_str);
+                // Convert property byte to enum using safe TryFrom
+                // Skip invalid property bytes rather than causing undefined behavior
+                if let Ok(prop) = CssProperty::try_from(prop_byte) {
+                    let val_str = get_value_string(prop, val_byte);
+                    css.push_str(&val_str);
+                } else {
+                    // Invalid property byte - use raw value as fallback
+                    css.push_str(&val_byte.to_string());
+                }
             }
         }
 
@@ -414,5 +472,135 @@ mod tests {
 
         println!("100k iterations: {:?}", elapsed);
         assert!(elapsed.as_millis() < 500); // Should be very fast
+    }
+
+    /// **Property 1: CssProperty Round-Trip Conversion**
+    /// **Validates: Requirements 1.4**
+    /// *For any* valid CssProperty variant, converting it to u8 and back to CssProperty
+    /// SHALL produce the original variant.
+    #[test]
+    fn test_css_property_roundtrip_all_variants() {
+        // Test all valid CssProperty variants for round-trip conversion
+        let all_variants = [
+            CssProperty::Display,
+            CssProperty::FlexDirection,
+            CssProperty::FlexWrap,
+            CssProperty::JustifyContent,
+            CssProperty::AlignItems,
+            CssProperty::AlignSelf,
+            CssProperty::Position,
+            CssProperty::Padding,
+            CssProperty::PaddingTop,
+            CssProperty::PaddingRight,
+            CssProperty::PaddingBottom,
+            CssProperty::PaddingLeft,
+            CssProperty::Margin,
+            CssProperty::MarginTop,
+            CssProperty::MarginRight,
+            CssProperty::MarginBottom,
+            CssProperty::MarginLeft,
+            CssProperty::Width,
+            CssProperty::Height,
+            CssProperty::Color,
+            CssProperty::Background,
+            CssProperty::Border,
+            CssProperty::BorderWidth,
+            CssProperty::BorderRadius,
+            CssProperty::FontSize,
+            CssProperty::FontWeight,
+            CssProperty::LineHeight,
+            CssProperty::TextAlign,
+            CssProperty::BoxShadow,
+            CssProperty::Overflow,
+            CssProperty::OverflowX,
+            CssProperty::OverflowY,
+            CssProperty::Top,
+            CssProperty::Right,
+            CssProperty::Bottom,
+            CssProperty::Left,
+            CssProperty::ZIndex,
+        ];
+
+        for prop in all_variants {
+            let byte: u8 = prop.into();
+            let roundtrip = CssProperty::try_from(byte);
+            assert_eq!(
+                roundtrip,
+                Ok(prop),
+                "Round-trip failed for {:?} (byte 0x{:02X})",
+                prop,
+                byte
+            );
+        }
+    }
+
+    /// **Property 2: Invalid Property Bytes Return Errors**
+    /// **Validates: Requirements 1.2**
+    /// *For any* byte value that does not correspond to a valid CssProperty variant
+    /// (outside 0x01-0x25), TryFrom<u8> SHALL return an InvalidPropertyError.
+    #[test]
+    fn test_invalid_property_bytes_return_errors() {
+        // Test byte 0x00 (before valid range)
+        assert!(
+            CssProperty::try_from(0x00).is_err(),
+            "Byte 0x00 should return error"
+        );
+
+        // Test bytes after valid range (0x26-0xFF)
+        for byte in 0x26u8..=0xFF {
+            let result = CssProperty::try_from(byte);
+            assert!(
+                result.is_err(),
+                "Byte 0x{:02X} should return error, got {:?}",
+                byte,
+                result
+            );
+            
+            // Verify the error contains the invalid byte
+            if let Err(InvalidPropertyError(err_byte)) = result {
+                assert_eq!(err_byte, byte, "Error should contain the invalid byte");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    // **Property 1: CssProperty Round-Trip Conversion (Property-Based)**
+    // **Validates: Requirements 1.4**
+    // Feature: dx-style-production-hardening, Property 1: CssProperty Round-Trip Conversion
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        #[test]
+        fn prop_css_property_roundtrip(byte in 0x01u8..=0x25u8) {
+            // All bytes in valid range should round-trip successfully
+            let prop = CssProperty::try_from(byte).expect("Valid byte should convert");
+            let back: u8 = prop.into();
+            prop_assert_eq!(byte, back, "Round-trip should preserve byte value");
+            
+            // Converting back to CssProperty should give same variant
+            let roundtrip = CssProperty::try_from(back).expect("Should convert back");
+            prop_assert_eq!(prop, roundtrip, "Round-trip should preserve variant");
+        }
+
+        // **Property 2: Invalid Property Bytes Return Errors (Property-Based)**
+        // **Validates: Requirements 1.2**
+        // Feature: dx-style-production-hardening, Property 2: Invalid Property Bytes Return Errors
+        #[test]
+        fn prop_invalid_bytes_return_errors(byte in prop_oneof![
+            Just(0x00u8),
+            0x26u8..=0xFFu8
+        ]) {
+            let result = CssProperty::try_from(byte);
+            prop_assert!(result.is_err(), "Invalid byte 0x{:02X} should return error", byte);
+            
+            if let Err(InvalidPropertyError(err_byte)) = result {
+                prop_assert_eq!(err_byte, byte, "Error should contain the invalid byte");
+            }
+        }
     }
 }

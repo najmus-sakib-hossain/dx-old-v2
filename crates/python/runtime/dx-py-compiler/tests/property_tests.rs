@@ -72,34 +72,41 @@ mod symbol_resolution_properties {
         #![proptest_config(ProptestConfig::with_cases(100))]
 
         /// Property: Local variables get unique, sequential indices
-        /// For any set of local variable assignments, each variable should get
+        /// For any set of local variable assignments in a function, each variable should get
         /// a unique index starting from 0.
+        /// Note: At module level, assigned names are globals, not locals.
         #[test]
         fn prop_local_indices_are_sequential(names in arb_unique_identifiers(10)) {
             if names.is_empty() {
                 return Ok(());
             }
 
-            // Build source with assignments
-            let source = names.iter()
-                .map(|n| format!("{} = 1", n))
+            // Build source with assignments inside a function
+            // At module level, assigned names are globals, not locals
+            // So we test inside a function where they become locals
+            let assignments = names.iter()
+                .map(|n| format!("    {} = 1", n))
                 .collect::<Vec<_>>()
                 .join("\n");
+            let source = format!("def test_func():\n{}", assignments);
 
             let module = parse_module(&source).unwrap();
             let mut st = SymbolTable::new();
             st.analyze_module(&module).unwrap();
 
             let root = st.root.as_ref().unwrap();
+            // Get the function scope (first child of root)
+            prop_assert!(!root.children.is_empty(), "Expected function scope");
+            let func_scope = &root.children[0];
 
-            // All names should be local
+            // All names should be local in the function scope
             for name in &names {
-                prop_assert!(root.is_local(name), "Expected {} to be local", name);
+                prop_assert!(func_scope.is_local(name), "Expected {} to be local", name);
             }
 
             // Indices should be unique and in range [0, n)
             let mut indices: Vec<u16> = names.iter()
-                .filter_map(|n| root.get_local_index(n))
+                .filter_map(|n| func_scope.get_local_index(n))
                 .collect();
             indices.sort();
 

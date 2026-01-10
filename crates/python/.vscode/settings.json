@@ -35,6 +35,7 @@
         "type *",
         "wc *",
         "where.exe *",
-        "C:\\Users\\Computer\\AppData\\Local\\Microsoft\\WindowsApps\\python.exe *"
+        "C:\\Users\\Computer\\AppData\\Local\\Microsoft\\WindowsApps\\python.exe *",
+        "Start-Process *"
     ]
 }

@@ -8,6 +8,8 @@
 //! - `StyleEngine`: The core engine for generating CSS from utility classes
 //! - `GroupRegistry`: Registry for auto-grouped classnames
 //! - `rebuild_styles`: Main entry point for CSS regeneration
+//! - `pipeline`: Decomposed pipeline phases for testability
+//! - `rebuild_styles_pipeline`: New decomposed pipeline orchestrator
 
 use crate::{
     cache, datasource, generator,
@@ -19,6 +21,7 @@ pub mod css_registry;
 mod engine;
 mod formatter;
 pub mod group;
+pub mod pipeline;
 use ahash::{AHashMap, AHashSet, AHasher};
 use colored::Colorize;
 use std::borrow::Cow;
@@ -30,6 +33,9 @@ use output::CssOutput;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+
+// Re-export the new pipeline orchestrator for callers who want to use the decomposed pipeline
+pub use pipeline::{rebuild_styles_pipeline, PipelineError, RebuildResult, RebuildStats};
 
 fn iter_class_attributes(html: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
@@ -196,6 +202,8 @@ fn replace_grouped_tokens_in_classes(classes_str: &str, alias: &str) -> String {
     out
 }
 static BASE_LAYER_PRESENT: AtomicBool = AtomicBool::new(false);
+/// Set the base layer present flag (legacy global state)
+/// Note: New code should use AppState.base_layer_present instead
 pub fn set_base_layer_present() {
     BASE_LAYER_PRESENT.store(true, Ordering::Relaxed);
 }
@@ -205,6 +213,8 @@ fn base_layer_present() -> bool {
 }
 
 static PROPERTIES_LAYER_PRESENT: AtomicBool = AtomicBool::new(false);
+/// Set the properties layer present flag (legacy global state)
+/// Note: New code should use AppState.properties_layer_present instead
 pub fn set_properties_layer_present() {
     PROPERTIES_LAYER_PRESENT.store(true, Ordering::Relaxed);
 }
@@ -213,10 +223,12 @@ pub fn properties_layer_present() -> bool {
     PROPERTIES_LAYER_PRESENT.load(Ordering::Relaxed)
 }
 
+// Legacy global state - new code should use RebuildResult.html_modified instead
 static FIRST_LOG_DONE: AtomicBool = AtomicBool::new(false);
 
 // Flag to suppress logging after HTML grouping rewrite
 // When set, the next rebuild_styles() call will skip all logging
+// Note: New code should use RebuildResult.html_modified instead
 static SUPPRESS_NEXT_LOG: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy, Debug)]
@@ -291,6 +303,12 @@ pub struct AppState {
     pub group_log_hash: u64,
     /// Incremental parser for efficient re-parsing of changed content.
     pub incremental_parser: IncrementalParser,
+    /// Whether the base layer has been written (moved from global static)
+    pub base_layer_present: bool,
+    /// Whether the properties layer has been written (moved from global static)
+    pub properties_layer_present: bool,
+    /// Whether the first log message has been printed (moved from global static)
+    pub first_log_done: bool,
 }
 
 impl AppState {
