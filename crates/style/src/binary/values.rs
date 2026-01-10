@@ -3,6 +3,20 @@
 //! Instead of storing "display:flex" strings, store property + value as binary enums.
 //! This is 6× smaller than string-based CSS.
 
+use std::convert::TryFrom;
+
+/// Error returned when converting an invalid byte to CssProperty
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidPropertyError(pub u8);
+
+impl std::fmt::Display for InvalidPropertyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Invalid CSS property byte: 0x{:02X}", self.0)
+    }
+}
+
+impl std::error::Error for InvalidPropertyError {}
+
 /// CSS Property enum - u8 allows 256 properties
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

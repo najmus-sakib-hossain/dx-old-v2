@@ -492,6 +492,72 @@ impl Dispatcher {
                         frame.push(PyValue::None);
                         frame.push(value);
                     }
+                    PyValue::Str(s) => {
+                        // For str, support common methods by returning bound methods
+                        match name.as_str() {
+                            "upper" | "lower" | "strip" | "lstrip" | "rstrip" | "split" | "join" 
+                            | "replace" | "startswith" | "endswith" | "find" | "format" => {
+                                let bound_method = PyValue::BoundMethod(
+                                    dx_py_core::types::BoundMethod::bind_string(
+                                        Arc::clone(s),
+                                        name.clone(),
+                                    ),
+                                );
+                                frame.push(PyValue::None);
+                                frame.push(bound_method);
+                            }
+                            _ => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "'str' object has no attribute '{}'",
+                                    name
+                                )));
+                            }
+                        }
+                    }
+                    PyValue::List(list) => {
+                        // For list, support common methods by returning bound methods
+                        match name.as_str() {
+                            "append" | "extend" | "insert" | "remove" | "pop" | "clear"
+                            | "index" | "count" | "sort" | "reverse" | "copy" => {
+                                let bound_method = PyValue::BoundMethod(
+                                    dx_py_core::types::BoundMethod::bind_list(
+                                        Arc::clone(list),
+                                        name.clone(),
+                                    ),
+                                );
+                                frame.push(PyValue::None);
+                                frame.push(bound_method);
+                            }
+                            _ => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "'list' object has no attribute '{}'",
+                                    name
+                                )));
+                            }
+                        }
+                    }
+                    PyValue::Dict(dict) => {
+                        // For dict, support common methods by returning bound methods
+                        match name.as_str() {
+                            "keys" | "values" | "items" | "get" | "pop" | "update" | "clear"
+                            | "copy" | "setdefault" | "popitem" => {
+                                let bound_method = PyValue::BoundMethod(
+                                    dx_py_core::types::BoundMethod::bind_dict(
+                                        Arc::clone(dict),
+                                        name.clone(),
+                                    ),
+                                );
+                                frame.push(PyValue::None);
+                                frame.push(bound_method);
+                            }
+                            _ => {
+                                return Err(InterpreterError::AttributeError(format!(
+                                    "'dict' object has no attribute '{}'",
+                                    name
+                                )));
+                            }
+                        }
+                    }
                     _ => {
                         return Err(InterpreterError::AttributeError(format!(
                             "'{}' object has no attribute '{}'",

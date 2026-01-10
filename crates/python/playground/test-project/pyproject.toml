@@ -5,6 +5,9 @@ description = "A Python project: test-project"
 requires-python = ">=3.8"
 dependencies = ["requests", "flask"]
 
+[project.optional-dependencies]
+dev = ["numpy",]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

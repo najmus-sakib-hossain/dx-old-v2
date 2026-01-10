@@ -6,8 +6,8 @@ This implementation plan transforms the dx-style codebase from a working prototy
 
 ## Tasks
 
-- [ ] 1. Safe CSS Property Conversion
-  - [ ] 1.1 Implement TryFrom<u8> for CssProperty
+- [-] 1. Safe CSS Property Conversion
+  - [-] 1.1 Implement TryFrom<u8> for CssProperty
     - Add `InvalidPropertyError` error type to `binary/values.rs`
     - Implement `TryFrom<u8>` with explicit match on all valid bytes (0x01-0x25)
     - Implement `From<CssProperty>` for u8
