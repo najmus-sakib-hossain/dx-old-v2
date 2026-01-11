@@ -2950,7 +2950,10 @@ version = "0.1.0"
 dependencies = [
  "bincode 2.0.1",
  "console_error_panic_hook",
+ "proptest",
  "serde",
+ "thiserror 1.0.69",
+ "tracing",
 ]
 
 [[package]]

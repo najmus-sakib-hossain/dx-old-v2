@@ -139,7 +139,7 @@ impl R2Storage {
         }
 
         let binary = response.bytes().await?;
-        Blob::from_binary(&binary)
+        Blob::from_binary(binary.as_ref())
     }
 
     /// Check if blob exists in R2

@@ -1,7 +1,7 @@
 use serde_json;
 use std::fs::File;
 use std::hash::Hasher;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 mod cache;
@@ -19,6 +19,29 @@ use core::{rebuild_styles, set_base_layer_present, set_properties_layer_present,
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 use std::thread;
 use std::time::{Duration, Instant};
+
+/// Errors that can occur in the dx-style main application.
+#[derive(Debug, thiserror::Error)]
+pub enum MainError {
+    /// Failed to create a file
+    #[error("Failed to create file {path:?}: {source}")]
+    FileCreateError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    /// Failed to open CSS output
+    #[error("Failed to open CSS output {path:?}: {source}")]
+    CssOutputError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    /// Rebuild styles error
+    #[error("Rebuild styles failed: {0}")]
+    RebuildError(#[from] Box<dyn std::error::Error>),
+    /// Watcher error
+    #[error("Watcher failed: {0}")]
+    WatcherError(Box<dyn std::error::Error>),
+}
 
 fn start_delayed_formatter(
     state: Arc<Mutex<AppState>>,
@@ -88,7 +111,7 @@ fn start_delayed_formatter(
     });
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), MainError> {
     let config = Config::load().unwrap_or_else(|_| Config::default());
 
     unsafe {
@@ -98,10 +121,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     if !Path::new(&config.paths.css_file).exists() {
-        File::create(&config.paths.css_file)?;
+        File::create(&config.paths.css_file).map_err(|e| MainError::FileCreateError {
+            path: PathBuf::from(&config.paths.css_file),
+            source: e,
+        })?;
     }
     if !Path::new(&config.paths.index_file).exists() {
-        File::create(&config.paths.index_file)?;
+        File::create(&config.paths.index_file).map_err(|e| MainError::FileCreateError {
+            path: PathBuf::from(&config.paths.index_file),
+            source: e,
+        })?;
     }
 
     if let Ok(val) = std::env::var("DX_MMAP_THRESHOLD") {
@@ -109,7 +138,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             core::output::set_mmap_threshold(parsed);
         }
     }
-    let css_out = core::output::CssOutput::open(&config.paths.css_file)?;
+    let css_out = core::output::CssOutput::open(&config.paths.css_file).map_err(|e| {
+        MainError::CssOutputError {
+            path: PathBuf::from(&config.paths.css_file),
+            source: e,
+        }
+    })?;
 
     let (preloaded_cache, preloaded_hash, preloaded_checksum, preloaded_groups) =
         cache::load_cache();
@@ -263,7 +297,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     start_css_validator(app_state.clone());
 
-    watcher::start(app_state, config)?;
+    watcher::start(app_state, config).map_err(MainError::WatcherError)?;
 
     Ok(())
 }
@@ -312,38 +346,36 @@ fn start_css_validator(state: Arc<Mutex<AppState>>) {
             let bytes = text.as_bytes();
             let mut i = 0usize;
             while i < bytes.len() {
-                if bytes[i] == b'@' {
-                    if i + 7 < bytes.len() && &bytes[i..i + 7] == b"@layer " {
-                        let mut j = i + 7;
-                        while j < bytes.len() && bytes[j].is_ascii_alphanumeric() {
+                if bytes[i] == b'@' && i + 7 < bytes.len() && &bytes[i..i + 7] == b"@layer " {
+                    let mut j = i + 7;
+                    while j < bytes.len() && bytes[j].is_ascii_alphanumeric() {
+                        j += 1;
+                    }
+                    let name = &text[i + 7..j];
+                    if layer_names.iter().any(|ln| *ln == name) {
+                        while j < bytes.len() && bytes[j] != b'{' {
                             j += 1;
                         }
-                        let name = &text[i + 7..j];
-                        if layer_names.iter().any(|ln| *ln == name) {
-                            while j < bytes.len() && bytes[j] != b'{' {
-                                j += 1;
-                            }
-                            if j >= bytes.len() {
-                                break;
-                            }
-                            let mut depth: isize = 0;
-                            let mut k = j;
-                            while k < bytes.len() {
-                                if bytes[k] == b'{' {
-                                    depth += 1;
-                                } else if bytes[k] == b'}' {
-                                    depth -= 1;
-                                    if depth == 0 {
-                                        k += 1;
-                                        break;
-                                    }
-                                }
-                                k += 1;
-                            }
-                            layer_ranges.push((i, k.min(bytes.len())));
-                            i = k;
-                            continue;
+                        if j >= bytes.len() {
+                            break;
                         }
+                        let mut depth: isize = 0;
+                        let mut k = j;
+                        while k < bytes.len() {
+                            if bytes[k] == b'{' {
+                                depth += 1;
+                            } else if bytes[k] == b'}' {
+                                depth -= 1;
+                                if depth == 0 {
+                                    k += 1;
+                                    break;
+                                }
+                            }
+                            k += 1;
+                        }
+                        layer_ranges.push((i, k.min(bytes.len())));
+                        i = k;
+                        continue;
                     }
                 }
                 i += 1;

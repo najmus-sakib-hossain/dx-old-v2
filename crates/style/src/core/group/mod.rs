@@ -685,10 +685,8 @@ fn collect_final_classes(
             collect_final_classes(registry, child, visited, out, seen);
         }
         visited.remove(util);
-    } else {
-        if seen.insert(util.to_string()) {
-            out.push(util.to_string());
-        }
+    } else if seen.insert(util.to_string()) {
+        out.push(util.to_string());
     }
 }
 
@@ -713,16 +711,12 @@ fn parse_grouped_selector(raw: &str, alias_selector: &str) -> Option<String> {
     if raw.is_empty() || !raw.starts_with('@') {
         return None;
     }
-    let Some(open_idx) = raw.find('(') else {
-        return None;
-    };
+    let open_idx = raw.find('(')?;
     let alias_part = raw[1..open_idx].trim();
     if alias_part.is_empty() {
         return None;
     }
-    let Some(inner) = raw[open_idx + 1..].trim().strip_suffix(')') else {
-        return None;
-    };
+    let inner = raw[open_idx + 1..].trim().strip_suffix(')')?;
 
     let mut parsed_alias = String::new();
     cssparser::serialize_identifier(alias_part, &mut parsed_alias).ok()?;

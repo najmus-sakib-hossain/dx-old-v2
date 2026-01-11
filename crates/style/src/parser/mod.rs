@@ -868,14 +868,12 @@ pub fn rewrite_duplicate_classes(html_bytes: &[u8]) -> Option<AutoGroupRewrite> 
                     if !value_str.contains(char::is_whitespace) {
                         if manual_aliases.contains_key(value_str) {
                             replacements.push((attr_start..(value_end + 2), String::new()));
-                        } else {
-                            if let Some(open_idx) = value_str.find('(') {
-                                if value_str.ends_with(')') {
-                                    let name = &value_str[..open_idx];
-                                    if manual_aliases.contains_key(name) {
-                                        replacements
-                                            .push((attr_start..(value_end + 2), String::new()));
-                                    }
+                        } else if let Some(open_idx) = value_str.find('(') {
+                            if value_str.ends_with(')') {
+                                let name = &value_str[..open_idx];
+                                if manual_aliases.contains_key(name) {
+                                    replacements
+                                        .push((attr_start..(value_end + 2), String::new()));
                                 }
                             }
                         }

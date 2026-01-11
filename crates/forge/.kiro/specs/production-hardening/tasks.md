@@ -325,16 +325,16 @@ Task 7 (dead code)┘
 ## Completion Checklist
 
 ### Phase 1: Build Fixes (Week 1)
-- [ ] Task 1: Replace `static mut` with `OnceLock`
-- [ ] Task 2: Fix test imports
+- [x] Task 1: Replace `static mut` with `OnceLock`
+- [x] Task 2: Fix test imports
 
 ### Phase 2: Core Implementation (Week 2-3)
-- [ ] Task 3: Implement R2 sync
-- [ ] Task 4: Implement worker tasks
-- [ ] Task 5: Implement package management
+- [x] Task 3: Implement R2 sync
+- [x] Task 4: Implement worker tasks
+- [x] Task 5: Implement package management
 
 ### Phase 3: Quality (Week 4)
-- [ ] Task 6: Eliminate `.unwrap()` calls
+- [x] Task 6: Eliminate `.unwrap()` calls
 - [ ] Task 7: Remove dead code
 - [ ] Task 8: Honest README
 

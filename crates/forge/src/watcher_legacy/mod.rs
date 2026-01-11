@@ -81,7 +81,10 @@ impl ForgeWatcher {
         // Load config
         let config_raw = tokio::fs::read_to_string(forge_dir.join("config.json")).await?;
         let config: serde_json::Value = serde_json::from_str(&config_raw)?;
-        let actor_id = config["actor_id"].as_str().unwrap().to_string();
+        let actor_id = config["actor_id"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("Missing or invalid 'actor_id' in config.json"))?
+            .to_string();
         let repo_id = config["repo_id"].as_str().map(|s| s.to_string()).unwrap_or_else(|| {
             let mut hasher = Sha256::new();
             let path_string = repo_root.to_string_lossy().into_owned();

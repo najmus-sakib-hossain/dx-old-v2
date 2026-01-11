@@ -6,24 +6,24 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
 
 ## Tasks
 
-- [ ] 1. Foundational Error Handling
-  - [ ] 1.1 Create SafeMutex wrapper in error crate
+- [-] 1. Foundational Error Handling
+  - [x] 1.1 Create SafeMutex wrapper in error crate
     - Implement `SafeMutex<T>` that recovers from poisoning
     - Add `SafeRwLock<T>` for read-write scenarios
     - Include logging on poisoning recovery
     - _Requirements: 2.1, 2.2_
-  - [ ] 1.2 Write property test for mutex poisoning recovery
+  - [x] 1.2 Write property test for mutex poisoning recovery
     - **Property 6: Mutex Poisoning Recovery**
     - **Validates: Requirements 2.1**
-  - [ ] 1.3 Create structured error types in error crate
+  - [x] 1.3 Create structured error types in error crate
     - Implement `DxError` enum with all error categories
     - Add error codes, messages, and recovery suggestions
     - Implement `From` traits for common error types
     - _Requirements: 2.5_
-  - [ ] 1.4 Write property test for error structure completeness
+  - [x] 1.4 Write property test for error structure completeness
     - **Property 8: Structured Error Completeness**
     - **Validates: Requirements 2.5**
-  - [ ] 1.5 Replace .lock().unwrap() calls throughout codebase
+  - [-] 1.5 Replace .lock().unwrap() calls throughout codebase
     - Update error/src/lib.rs (10+ instances)
     - Update state/src/lib.rs
     - Update server/src/handlers.rs
@@ -325,7 +325,7 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
     - Add FAQ section
     - _Requirements: 11.6_
 
-- [ ] 18. Final Checkpoint - Production Ready
+- [x] 18. Final Checkpoint - Production Ready
   - Ensure all tests pass
   - Verify minimum 80% coverage on critical modules
   - Review all documentation

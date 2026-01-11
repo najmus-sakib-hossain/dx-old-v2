@@ -226,3 +226,230 @@ fn test_theme_error_handling() {
     let result = generator.from_hex("#FFFFFFFFFF");
     assert!(result.is_err(), "Should return error for long hex color");
 }
+
+/// Test: InvalidPropertyByte error display
+/// **Validates: Requirements 8.1, 8.3**
+#[test]
+fn test_invalid_property_byte_error_display() {
+    let error = StyleError::InvalidPropertyByte(0xFF);
+    let display = format!("{}", error);
+    assert!(
+        display.contains("0xFF") || display.contains("FF"),
+        "Error display should contain the invalid byte value in hex"
+    );
+    assert!(
+        display.to_lowercase().contains("invalid") || display.to_lowercase().contains("property"),
+        "Error display should indicate invalid property"
+    );
+}
+
+/// Test: ConfigError display
+/// **Validates: Requirements 8.1, 8.3**
+#[test]
+fn test_config_error_display() {
+    let error = StyleError::ConfigError {
+        message: "missing required field 'output_path'".to_string(),
+    };
+    let display = format!("{}", error);
+    assert!(
+        display.contains("missing required field"),
+        "Error display should contain the config error message"
+    );
+    assert!(
+        display.contains("output_path"),
+        "Error display should contain the specific field name"
+    );
+}
+
+/// Test: HtmlParseError display
+/// **Validates: Requirements 8.1, 8.3**
+#[test]
+fn test_html_parse_error_display() {
+    let error = StyleError::HtmlParseError {
+        message: "unclosed tag at line 42".to_string(),
+    };
+    let display = format!("{}", error);
+    assert!(
+        display.contains("unclosed tag"),
+        "Error display should contain the parse error message"
+    );
+    assert!(
+        display.contains("42"),
+        "Error display should contain the line number"
+    );
+}
+
+/// Test: MutexPoisoned error display
+/// **Validates: Requirements 8.1, 8.3**
+#[test]
+fn test_mutex_poisoned_error_display() {
+    let error = StyleError::MutexPoisoned;
+    let display = format!("{}", error);
+    assert!(
+        display.to_lowercase().contains("mutex") || display.to_lowercase().contains("poisoned"),
+        "Error display should indicate mutex poisoning"
+    );
+}
+
+// Property-based tests for error context
+mod prop_tests {
+    use super::*;
+    use proptest::prelude::*;
+    use std::io::{Error, ErrorKind};
+
+    // Generate arbitrary file paths
+    fn arb_file_path() -> impl Strategy<Value = PathBuf> {
+        prop::collection::vec("[a-zA-Z0-9_-]+", 1..5)
+            .prop_map(|parts| {
+                let path_str = parts.join("/");
+                PathBuf::from(format!("/{}.html", path_str))
+            })
+    }
+
+    // Generate arbitrary error messages
+    fn arb_error_message() -> impl Strategy<Value = String> {
+        "[a-zA-Z0-9 _-]{1,50}".prop_map(|s| s.to_string())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// **Property 5: Errors Include Sufficient Context**
+        /// *For any* StyleError variant that involves a file path, the error's Display output SHALL contain that file path.
+        /// **Validates: Requirements 8.4**
+        /// Feature: dx-style-production-hardening, Property 5
+        #[test]
+        fn prop_input_read_error_contains_path(path in arb_file_path()) {
+            let io_error = Error::new(ErrorKind::NotFound, "file not found");
+            let error = StyleError::InputReadError {
+                path: path.clone(),
+                source: io_error,
+            };
+            let display = format!("{}", error);
+            
+            // The path should appear in the error message
+            let path_str = path.to_string_lossy();
+            prop_assert!(
+                display.contains(&*path_str),
+                "InputReadError display '{}' should contain path '{}'",
+                display,
+                path_str
+            );
+        }
+
+        /// **Property 5: Errors Include Sufficient Context**
+        /// *For any* StyleError variant that involves a file path, the error's Display output SHALL contain that file path.
+        /// **Validates: Requirements 8.4**
+        /// Feature: dx-style-production-hardening, Property 5
+        #[test]
+        fn prop_output_write_error_contains_path(path in arb_file_path()) {
+            let io_error = Error::new(ErrorKind::PermissionDenied, "permission denied");
+            let error = StyleError::OutputWriteError {
+                path: path.clone(),
+                source: io_error,
+            };
+            let display = format!("{}", error);
+            
+            // The path should appear in the error message
+            let path_str = path.to_string_lossy();
+            prop_assert!(
+                display.contains(&*path_str),
+                "OutputWriteError display '{}' should contain path '{}'",
+                display,
+                path_str
+            );
+        }
+
+        /// **Property 5: Errors Include Sufficient Context**
+        /// *For any* StyleError variant with a message, the error's Display output SHALL contain that message.
+        /// **Validates: Requirements 8.4**
+        /// Feature: dx-style-production-hardening, Property 5
+        #[test]
+        fn prop_config_error_contains_message(message in arb_error_message()) {
+            let error = StyleError::ConfigError {
+                message: message.clone(),
+            };
+            let display = format!("{}", error);
+            
+            prop_assert!(
+                display.contains(&message),
+                "ConfigError display '{}' should contain message '{}'",
+                display,
+                message
+            );
+        }
+
+        /// **Property 5: Errors Include Sufficient Context**
+        /// *For any* StyleError variant with a message, the error's Display output SHALL contain that message.
+        /// **Validates: Requirements 8.4**
+        /// Feature: dx-style-production-hardening, Property 5
+        #[test]
+        fn prop_html_parse_error_contains_message(message in arb_error_message()) {
+            let error = StyleError::HtmlParseError {
+                message: message.clone(),
+            };
+            let display = format!("{}", error);
+            
+            prop_assert!(
+                display.contains(&message),
+                "HtmlParseError display '{}' should contain message '{}'",
+                display,
+                message
+            );
+        }
+
+        /// **Property 5: Errors Include Sufficient Context**
+        /// *For any* ParseError with line and column info, the error's Display output SHALL contain those values.
+        /// **Validates: Requirements 8.4**
+        /// Feature: dx-style-production-hardening, Property 5
+        #[test]
+        fn prop_parse_error_contains_location(
+            message in arb_error_message(),
+            line in 1usize..10000,
+            column in 1usize..1000,
+        ) {
+            let error = StyleError::ParseError {
+                message: message.clone(),
+                line,
+                column,
+            };
+            let display = format!("{}", error);
+            
+            // The line and column should appear in the error message
+            let line_str = line.to_string();
+            let column_str = column.to_string();
+            prop_assert!(
+                display.contains(&line_str),
+                "ParseError display '{}' should contain line '{}'",
+                display,
+                line_str
+            );
+            prop_assert!(
+                display.contains(&column_str),
+                "ParseError display '{}' should contain column '{}'",
+                display,
+                column_str
+            );
+        }
+
+        /// **Property 5: Errors Include Sufficient Context**
+        /// *For any* InvalidPropertyByte error, the error's Display output SHALL contain the byte value.
+        /// **Validates: Requirements 8.4**
+        /// Feature: dx-style-production-hardening, Property 5
+        #[test]
+        fn prop_invalid_property_byte_contains_value(byte in any::<u8>()) {
+            let error = StyleError::InvalidPropertyByte(byte);
+            let display = format!("{}", error);
+            
+            // The byte value should appear in hex format in the error message
+            let hex_upper = format!("{:02X}", byte);
+            let hex_lower = format!("{:02x}", byte);
+            prop_assert!(
+                display.contains(&hex_upper) || display.contains(&hex_lower),
+                "InvalidPropertyByte display '{}' should contain byte value '0x{}'",
+                display,
+                hex_upper
+            );
+        }
+    }
+}

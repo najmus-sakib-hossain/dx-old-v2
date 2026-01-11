@@ -156,74 +156,74 @@ This implementation plan transforms the dx-style codebase from a working prototy
     - Remove env var manipulation for state passing
     - _Requirements: 4.5_
 
-- [-] 9. Checkpoint - Verify state changes work
+- [x] 9. Checkpoint - Verify state changes work
   - Ensure `cargo build` passes
   - Ensure `cargo test` passes
   - Ask user if questions arise
 
-- [ ] 10. Safe Mutex Handling
-  - [ ] 10.1 Create MutexExt trait
+- [x] 10. Safe Mutex Handling
+  - [x] 10.1 Create MutexExt trait
     - Create `crates/style/src/core/mutex_ext.rs`
     - Define `MutexExt<T>` trait with `lock_or_recover()` method
     - Implement for `Mutex<T>`
     - Log poison events with tracing
     - _Requirements: 5.1, 5.2_
 
-  - [ ] 10.2 Add MutexPoisoned error variant
+  - [x] 10.2 Add MutexPoisoned error variant
     - Add `MutexPoisoned` variant to `StyleError`
     - Include descriptive error message
     - _Requirements: 5.4_
 
-  - [ ] 10.3 Replace .unwrap() on mutex locks
+  - [x] 10.3 Replace .unwrap() on mutex locks
     - Find all `state.lock().unwrap()` calls in library code
     - Replace with `state.lock_or_recover()?`
     - Ensure error propagation is correct
     - _Requirements: 5.3_
 
-- [ ] 11. Enhanced Error Types
-  - [ ] 11.1 Add new StyleError variants
+- [x] 11. Enhanced Error Types
+  - [x] 11.1 Add new StyleError variants
     - Add `InvalidPropertyByte(u8)` variant
     - Add `ConfigError { message: String }` variant
     - Add `HtmlParseError { message: String }` variant
     - Ensure all variants have descriptive Display implementations
     - _Requirements: 8.1, 8.3_
 
-  - [ ] 11.2 Write property test for error context
+  - [x] 11.2 Write property test for error context
     - **Property 5: Errors Include Sufficient Context**
     - Generate errors with file paths
     - Verify path appears in `error.to_string()`
     - **Validates: Requirements 8.4**
 
-  - [ ] 11.3 Update main.rs error handling
+  - [x] 11.3 Update main.rs error handling
     - Replace `Box<dyn std::error::Error>` with `StyleError`
     - Implement proper error conversion at boundaries
     - _Requirements: 8.5_
 
-- [ ] 12. Checkpoint - Verify error handling works
+- [x] 12. Checkpoint - Verify error handling works
   - Ensure `cargo build` passes
   - Ensure `cargo test` passes
   - Ask user if questions arise
 
-- [ ] 13. Reduce Clippy Suppressions
-  - [ ] 13.1 Fix collapsible_if warnings
+- [x] 13. Reduce Clippy Suppressions
+  - [x] 13.1 Fix collapsible_if warnings
     - Search for nested if statements that can be combined
     - Refactor to use `&&` conditions or early returns
     - Remove `#![allow(clippy::collapsible_if)]`
     - _Requirements: 6.2_
 
-  - [ ] 13.2 Fix question_mark warnings
+  - [x] 13.2 Fix question_mark warnings
     - Search for manual `match` on `Option`/`Result` that can use `?`
     - Refactor to use `?` operator
     - Remove `#![allow(clippy::question_mark)]`
     - _Requirements: 6.3_
 
-  - [ ] 13.3 Fix manual_map warnings
+  - [x] 13.3 Fix manual_map warnings
     - Search for manual `match` that can use `Option::map`
     - Refactor to use combinators
     - Remove `#![allow(clippy::manual_map)]`
     - _Requirements: 6.4_
 
-  - [ ] 13.4 Audit remaining suppressions
+  - [x] 13.4 Audit remaining suppressions
     - Review each remaining `#![allow(clippy::...)]`
     - Add justification comment for each that must remain
     - Remove any that can be fixed

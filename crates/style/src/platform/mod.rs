@@ -82,12 +82,32 @@ pub mod interning {
         static ref INTERNER: Mutex<Rodeo> = Mutex::new(Rodeo::new());
     }
 
+    /// Intern a string, returning its interned key.
+    /// 
+    /// If the mutex is poisoned (another thread panicked while holding the lock),
+    /// this function will log the error and recover by taking the inner value.
     pub fn intern(s: &str) -> Spur {
-        INTERNER.lock().unwrap().get_or_intern(s)
+        match INTERNER.lock() {
+            Ok(mut guard) => guard.get_or_intern(s),
+            Err(poisoned) => {
+                tracing::error!("INTERNER mutex was poisoned, recovering");
+                poisoned.into_inner().get_or_intern(s)
+            }
+        }
     }
 
+    /// Resolve an interned key back to its string.
+    /// 
+    /// If the mutex is poisoned (another thread panicked while holding the lock),
+    /// this function will log the error and recover by taking the inner value.
     pub fn resolve(id: Spur) -> String {
-        INTERNER.lock().unwrap().resolve(&id).to_string()
+        match INTERNER.lock() {
+            Ok(guard) => guard.resolve(&id).to_string(),
+            Err(poisoned) => {
+                tracing::error!("INTERNER mutex was poisoned, recovering");
+                poisoned.into_inner().resolve(&id).to_string()
+            }
+        }
     }
 
     pub fn try_resolve(id: &Spur) -> Option<String> {

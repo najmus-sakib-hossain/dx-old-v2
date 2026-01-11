@@ -21,6 +21,7 @@ pub mod css_registry;
 mod engine;
 mod formatter;
 pub mod group;
+pub mod mutex_ext;
 pub mod pipeline;
 use ahash::{AHashMap, AHashSet, AHasher};
 use colored::Colorize;
@@ -33,6 +34,9 @@ use output::CssOutput;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+
+// Import MutexExt trait for safe mutex handling
+use mutex_ext::MutexExt;
 
 // Re-export the new pipeline orchestrator for callers who want to use the decomposed pipeline
 pub use pipeline::{rebuild_styles_pipeline, PipelineError, RebuildResult, RebuildStats};
@@ -395,7 +399,7 @@ pub fn rebuild_styles(
     let force_full = std::env::var("DX_FORCE_FULL").ok().as_deref() == Some("1")
         || std::env::var("DX_FORCE_FORMAT").ok().as_deref() == Some("1");
     {
-        let state_guard = state.lock().unwrap();
+        let state_guard = state.lock_or_recover()?;
         let html_same = state_guard.html_hash == new_html_hash;
         let css_complete = state_guard.css_index.len() == state_guard.class_cache.len();
         if !force_full && html_same && (!is_initial_run || css_complete) {
@@ -404,11 +408,11 @@ pub fn rebuild_styles(
     }
 
     let parse_timer = Instant::now();
-    let prev_len_hint = { state.lock().unwrap().class_cache.len() };
+    let prev_len_hint = { state.lock_or_recover()?.class_cache.len() };
 
     // Use incremental parser for dramatic speedup on large files
     let extracted = {
-        let mut state_guard = state.lock().unwrap();
+        let mut state_guard = state.lock_or_recover()?;
         state_guard
             .incremental_parser
             .parse_incremental(&html_bytes, prev_len_hint.next_power_of_two())
@@ -418,7 +422,7 @@ pub fn rebuild_styles(
     // Log incremental parsing stats if enabled
     if std::env::var("DX_DEBUG").ok().as_deref() == Some("1") {
         let stats = {
-            let state_guard = state.lock().unwrap();
+            let state_guard = state.lock_or_recover()?;
             state_guard.incremental_parser.stats().clone()
         };
         if stats.incremental_parses > 0 {
@@ -588,7 +592,7 @@ pub fn rebuild_styles(
         }
     }
     {
-        let prev_registry = { state.lock().unwrap().group_registry.clone() };
+        let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
         if prev_registry.definitions().next().is_some()
             && group_registry.definitions().next().is_some()
         {
@@ -800,7 +804,7 @@ pub fn rebuild_styles(
                     &mut all_classes2,
                     Some(AppState::engine()),
                 );
-                let prev_registry2 = { state.lock().unwrap().group_registry.clone() };
+                let prev_registry2 = { state.lock_or_recover()?.group_registry.clone() };
                 if prev_registry2.is_empty() == false && group_registry.is_empty() {
                     group_registry.merge_preserve(&prev_registry2);
                 }
@@ -809,7 +813,7 @@ pub fn rebuild_styles(
         }
     }
     {
-        let prev_registry = { state.lock().unwrap().group_registry.clone() };
+        let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
         if prev_registry.is_empty() == false && group_registry.is_empty() {
             group_registry.merge_preserve(&prev_registry);
         }
@@ -848,7 +852,7 @@ pub fn rebuild_styles(
                     &mut all_classes2,
                     Some(AppState::engine()),
                 );
-                let prev_registry = { state.lock().unwrap().group_registry.clone() };
+                let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
                 if prev_registry.is_empty() == false && group_registry.is_empty() {
                     group_registry.merge_preserve(&prev_registry);
                 }
@@ -914,7 +918,7 @@ pub fn rebuild_styles(
                 &mut all_classes2,
                 Some(AppState::engine()),
             );
-            let prev_registry = { state.lock().unwrap().group_registry.clone() };
+            let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
             if prev_registry.is_empty() == false && group_registry.is_empty() {
                 group_registry.merge_preserve(&prev_registry);
             }
@@ -962,16 +966,15 @@ pub fn rebuild_styles(
                 let mut new_html = html_string.clone();
                 let mut any_mod = false;
                 for (full, classes_str) in iter_class_attributes(&html_string) {
-                    if original_html_string.contains(&full) {
-                        if original_html_string
+                    if original_html_string.contains(&full)
+                        && original_html_string
                             .find(&full)
                             .and_then(|i| {
                                 original_html_string.get(i..i + full.len()).map(|s| s.contains('@'))
                             })
                             .unwrap_or(false)
-                        {
-                            continue;
-                        }
+                    {
+                        continue;
                     }
                     let items: Vec<&str> = classes_str.split_whitespace().collect();
                     let total = items.len();
@@ -1031,7 +1034,7 @@ pub fn rebuild_styles(
                         &mut all_classes2,
                         Some(AppState::engine()),
                     );
-                    let prev_registry = { state.lock().unwrap().group_registry.clone() };
+                    let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
                     if prev_registry.is_empty() == false && group_registry.is_empty() {
                         group_registry.merge_preserve(&prev_registry);
                     }
@@ -1109,7 +1112,7 @@ pub fn rebuild_styles(
 
     let diff_timer = Instant::now();
     let (added, removed) = {
-        let state_guard = state.lock().unwrap();
+        let state_guard = state.lock_or_recover()?;
         let old = &state_guard.class_cache;
         let added: Vec<String> = all_classes.difference(old).cloned().collect();
         let removed: Vec<String> = old.difference(&all_classes).cloned().collect();
@@ -1118,12 +1121,12 @@ pub fn rebuild_styles(
     let diff_duration = diff_timer.elapsed();
 
     let css_incomplete = {
-        let s = state.lock().unwrap();
+        let s = state.lock_or_recover()?;
         s.css_index.len() != s.class_cache.len()
     };
     let force_format = std::env::var("DX_FORCE_FORMAT").ok().as_deref() == Some("1");
     if !force_format && added.is_empty() && removed.is_empty() && !css_incomplete {
-        let mut state_guard = state.lock().unwrap();
+        let mut state_guard = state.lock_or_recover()?;
         let mut h = AHasher::default();
         for c in &state_guard.class_cache {
             h.write(c.as_bytes());
@@ -1135,7 +1138,7 @@ pub fn rebuild_styles(
 
     let cache_update_timer = Instant::now();
     {
-        let mut state_guard = state.lock().unwrap();
+        let mut state_guard = state.lock_or_recover()?;
         state_guard.html_hash = new_html_hash;
         state_guard.class_cache = all_classes.clone();
         let mut h = AHasher::default();
@@ -1176,7 +1179,7 @@ pub fn rebuild_styles(
     let cache_update_duration = cache_update_timer.elapsed();
 
     {
-        let guard = state.lock().unwrap();
+        let guard = state.lock_or_recover()?;
         let class_cache_copy = guard.class_cache.clone();
         let groups_opt = if guard.group_registry.is_empty() {
             None
@@ -1202,7 +1205,7 @@ pub fn rebuild_styles(
     }
     let css_write_timer = Instant::now();
     let (css_write_duration, write_stats) = {
-        let mut state_guard = state.lock().unwrap();
+        let mut state_guard = state.lock_or_recover()?;
         state_guard.css_buffer.clear();
         let is_color = |c: &str| {
             let base = c.rsplit(':').next().unwrap_or(c);

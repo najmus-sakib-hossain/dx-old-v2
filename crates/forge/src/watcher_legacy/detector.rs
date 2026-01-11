@@ -629,7 +629,14 @@ fn detect_operations_with_content(
         return Ok(finalize_detection(path, detect_start, timings, vec![op], suppress_logging));
     }
 
-    let mut prev = previous_snapshot.unwrap();
+    // SAFETY: We only reach here if previous_snapshot.is_some() (the is_none() case returns above)
+    let mut prev = match previous_snapshot {
+        Some(p) => p,
+        None => {
+            // This should never happen due to the early return above, but handle gracefully
+            return Ok(finalize_detection(path, detect_start, timings, Vec::new(), suppress_logging));
+        }
+    };
 
     // 🔥 FAST PATH: Read from memory-mapped pool (should be <5µs)
     let new_content = match cached_content.take() {

@@ -9,7 +9,7 @@
 //! Run: cargo run --example dx_orchestrator_demo
 
 use anyhow::Result;
-use forge::{
+use dx_forge::{
     BundlerTool, DxToolCacheManager, DxToolExecutor, DxToolId, PackageManagerTool, StyleTool,
     TestRunnerTool, ToolConfig,
 };

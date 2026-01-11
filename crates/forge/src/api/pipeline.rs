@@ -71,16 +71,13 @@ pub fn execute_pipeline(pipeline_name: &str) -> Result<()> {
     state.active_pipeline = Some(pipeline_name.to_string());
 
     // Get global forge instance
-    let forge = unsafe {
-        if let Some(forge) = crate::api::lifecycle::FORGE_INSTANCE.as_ref() {
-            forge.clone()
-        } else {
-            anyhow::bail!("Forge not initialized");
-        }
-    };
+    let forge = crate::api::lifecycle::FORGE_INSTANCE
+        .get()
+        .ok_or_else(|| anyhow::anyhow!("Forge not initialized"))?;
 
     // Execute tools via orchestrator
-    let orchestrator = forge.read().orchestrator();
+    let forge_guard = forge.lock().map_err(|e| anyhow::anyhow!("Failed to lock forge: {}", e))?;
+    let orchestrator = forge_guard.orchestrator();
     let mut orchestrator = orchestrator.write();
 
     // TODO: Filter tools based on pipeline name

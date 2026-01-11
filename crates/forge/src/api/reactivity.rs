@@ -28,9 +28,9 @@ pub fn trigger_realtime_event(file: PathBuf, _content: String) -> Result<()> {
     tracing::debug!("⚡ Realtime event: {:?}", file);
 
     // Update execution context with changed file
-    if let Some(forge) = unsafe { crate::api::lifecycle::FORGE_INSTANCE.as_ref() } {
-        let forge = forge.read();
-        let orchestrator = forge.orchestrator();
+    if let Some(forge) = crate::api::lifecycle::FORGE_INSTANCE.get() {
+        let forge_guard = forge.lock().map_err(|e| anyhow::anyhow!("Failed to lock forge: {}", e))?;
+        let orchestrator = forge_guard.orchestrator();
         let mut orchestrator = orchestrator.write();
 
         // Add to changed files if not already present

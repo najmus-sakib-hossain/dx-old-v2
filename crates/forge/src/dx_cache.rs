@@ -15,6 +15,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use crate::storage::blob::Blob;
+use crate::storage::r2::{R2Config, R2Storage};
+
 /// DX Tool identifier
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DxToolId {
@@ -144,7 +147,7 @@ pub struct DxToolCacheManager {
     /// Per-tool statistics
     stats: Arc<RwLock<HashMap<DxToolId, CacheStats>>>,
     /// R2 config (optional)
-    r2_bucket: Option<String>,
+    r2_config: Option<R2Config>,
 }
 
 impl DxToolCacheManager {
@@ -170,15 +173,15 @@ impl DxToolCacheManager {
             HashMap::new()
         };
 
-        // Load R2 bucket from environment
-        let r2_bucket = std::env::var("DX_R2_BUCKET").ok();
+        // Load R2 config from environment (optional)
+        let r2_config = R2Config::from_env().ok();
 
         Ok(Self {
             dx_root,
             tool_dirs,
             cache_index: Arc::new(RwLock::new(cache_index)),
             stats: Arc::new(RwLock::new(HashMap::new())),
-            r2_bucket,
+            r2_config,
         })
     }
 
@@ -353,26 +356,214 @@ impl DxToolCacheManager {
 
     /// Get R2 bucket name (if configured)
     pub fn r2_bucket(&self) -> Option<&str> {
-        self.r2_bucket.as_deref()
+        self.r2_config.as_ref().map(|c| c.bucket_name.as_str())
+    }
+
+    /// Check if R2 is configured
+    pub fn is_r2_configured(&self) -> bool {
+        self.r2_config.is_some()
     }
 
     /// Sync tool cache to R2
-    pub async fn sync_to_r2(&self, _tool: DxToolId) -> Result<SyncResult> {
-        // TODO: Implement R2 sync using crate::storage::r2::R2Storage
+    ///
+    /// Uploads all unsynced cache entries for the specified tool to R2.
+    /// Uses content-hash deduplication to skip already-uploaded entries.
+    pub async fn sync_to_r2(&self, tool: DxToolId) -> Result<SyncResult> {
+        let r2_config = self.r2_config.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("R2 not configured. Set R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY environment variables."))?;
+
+        let storage = R2Storage::new(r2_config.clone())
+            .context("Failed to create R2 storage client")?;
+
+        let prefix = format!("{}:", tool.folder_name());
+        let entries: Vec<CacheEntry> = self
+            .cache_index
+            .read()
+            .iter()
+            .filter(|(k, v)| k.starts_with(&prefix) && !v.synced_to_r2)
+            .map(|(_, v)| v.clone())
+            .collect();
+
+        if entries.is_empty() {
+            return Ok(SyncResult {
+                uploaded: 0,
+                skipped: 0,
+                failed: 0,
+            });
+        }
+
+        let mut uploaded = 0;
+        let mut skipped = 0;
+        let mut failed = 0;
+
+        for entry in entries {
+            // Read cached content
+            let content = match std::fs::read(&entry.cached_path) {
+                Ok(c) => c,
+                Err(e) => {
+                    tracing::warn!("Failed to read cache entry {}: {}", entry.hash, e);
+                    failed += 1;
+                    continue;
+                }
+            };
+
+            // Create blob and check if it exists in R2
+            let blob = Blob::from_content(&entry.hash, content);
+            let hash = blob.hash();
+
+            match storage.blob_exists(hash).await {
+                Ok(true) => {
+                    // Already in R2, mark as synced
+                    skipped += 1;
+                    let key = format!("{}:{}", tool.folder_name(), entry.hash);
+                    if let Some(e) = self.cache_index.write().get_mut(&key) {
+                        e.synced_to_r2 = true;
+                    }
+                }
+                Ok(false) => {
+                    // Upload to R2
+                    match storage.upload_blob(&blob).await {
+                        Ok(_) => {
+                            uploaded += 1;
+                            let key = format!("{}:{}", tool.folder_name(), entry.hash);
+                            if let Some(e) = self.cache_index.write().get_mut(&key) {
+                                e.synced_to_r2 = true;
+                            }
+                        }
+                        Err(e) => {
+                            tracing::warn!("Failed to upload blob {}: {}", hash, e);
+                            failed += 1;
+                        }
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!("Failed to check blob existence {}: {}", hash, e);
+                    failed += 1;
+                }
+            }
+        }
+
+        // Save updated index
+        if let Err(e) = self.save_index() {
+            tracing::warn!("Failed to save cache index after R2 sync: {}", e);
+        }
+
         Ok(SyncResult {
-            uploaded: 0,
-            skipped: 0,
-            failed: 0,
+            uploaded,
+            skipped,
+            failed,
         })
     }
 
     /// Pull tool cache from R2
-    pub async fn pull_from_r2(&self, _tool: DxToolId) -> Result<SyncResult> {
-        // TODO: Implement R2 pull using crate::storage::r2::R2Storage
+    ///
+    /// Downloads cache entries from R2 that are not present locally.
+    /// Verifies integrity using content hashes.
+    pub async fn pull_from_r2(&self, tool: DxToolId) -> Result<SyncResult> {
+        let r2_config = self.r2_config.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("R2 not configured. Set R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY environment variables."))?;
+
+        let storage = R2Storage::new(r2_config.clone())
+            .context("Failed to create R2 storage client")?;
+
+        // List blobs in R2 for this tool
+        let prefix = format!("blobs/{}/", tool.folder_name());
+        let remote_hashes = storage.list_blobs(Some(&prefix)).await
+            .context("Failed to list R2 blobs")?;
+
+        if remote_hashes.is_empty() {
+            return Ok(SyncResult {
+                uploaded: 0,
+                skipped: 0,
+                failed: 0,
+            });
+        }
+
+        let tool_dir = self.tool_dirs.get(&tool)
+            .ok_or_else(|| anyhow::anyhow!("Tool directory not found for {:?}", tool))?;
+
+        let mut uploaded = 0; // "uploaded" here means downloaded/added locally
+        let mut skipped = 0;
+        let mut failed = 0;
+
+        for hash in remote_hashes {
+            let key = format!("{}:{}", tool.folder_name(), hash);
+
+            // Check if we already have this entry
+            if self.cache_index.read().contains_key(&key) {
+                skipped += 1;
+                continue;
+            }
+
+            // Download from R2
+            match storage.download_blob(&hash).await {
+                Ok(blob) => {
+                    let content = match blob.to_binary() {
+                        Ok(c) => c,
+                        Err(e) => {
+                            tracing::warn!("Failed to serialize blob {}: {}", hash, e);
+                            failed += 1;
+                            continue;
+                        }
+                    };
+
+                    // Verify hash
+                    let computed_hash = Self::hash_content(&content);
+                    if computed_hash != hash {
+                        tracing::warn!("Hash mismatch for blob {}: expected {}, got {}", hash, hash, computed_hash);
+                        failed += 1;
+                        continue;
+                    }
+
+                    // Store locally
+                    let cache_subdir = tool_dir.join(&hash[..2.min(hash.len())]);
+                    if let Err(e) = std::fs::create_dir_all(&cache_subdir) {
+                        tracing::warn!("Failed to create cache subdir: {}", e);
+                        failed += 1;
+                        continue;
+                    }
+
+                    let cached_path = cache_subdir.join(&hash[2.min(hash.len())..]);
+                    if let Err(e) = std::fs::write(&cached_path, &content) {
+                        tracing::warn!("Failed to write cache entry: {}", e);
+                        failed += 1;
+                        continue;
+                    }
+
+                    let now = SystemTime::now()
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+
+                    let entry = CacheEntry {
+                        hash: hash.clone(),
+                        source_path: PathBuf::new(), // Unknown source for pulled entries
+                        cached_path,
+                        created_at: now,
+                        last_accessed: now,
+                        size: content.len() as u64,
+                        synced_to_r2: true,
+                    };
+
+                    self.cache_index.write().insert(key, entry);
+                    uploaded += 1;
+                }
+                Err(e) => {
+                    tracing::warn!("Failed to download blob {}: {}", hash, e);
+                    failed += 1;
+                }
+            }
+        }
+
+        // Save updated index
+        if let Err(e) = self.save_index() {
+            tracing::warn!("Failed to save cache index after R2 pull: {}", e);
+        }
+
         Ok(SyncResult {
-            uploaded: 0,
-            skipped: 0,
-            failed: 0,
+            uploaded,
+            skipped,
+            failed,
         })
     }
 }

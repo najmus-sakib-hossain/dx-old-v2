@@ -1,503 +1,1141 @@
-# Design Document
+# Design Document: DX-Py Production Ready
 
 ## Overview
 
-This design document outlines the technical approach to make DX-Py production-ready by addressing all critical, high, and medium severity issues. The implementation follows a phased approach, prioritizing critical runtime fixes first, then high-priority features, and finally medium-priority improvements.
+This design document outlines the technical approach to make DX-Py a production-ready Python toolchain. The current codebase has solid Rust architecture but critical functionality gaps that prevent real-world usage. This design addresses 15 requirements across three components: Runtime, Package Manager, and Test Runner.
+
+The design prioritizes:
+1. **Correctness first** - Fix broken core functionality before adding features
+2. **Incremental progress** - Each fix should be independently testable
+3. **Minimal changes** - Leverage existing architecture where possible
 
 ## Architecture
 
-### High-Level Component Interaction
+### Current Architecture Overview
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                        DX-Py Runtime                            │
-├─────────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐  │
-│  │   Parser    │→ │  Compiler   │→ │      JIT Tiers          │  │
-│  │             │  │  (Bytecode) │  │  ┌─────┐ ┌─────┐ ┌────┐ │  │
-│  └─────────────┘  └─────────────┘  │  │Base │→│Opt  │→│AOT │ │  │
-│                                     │  └─────┘ └─────┘ └────┘ │  │
-│                                     └─────────────────────────┘  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │                    Runtime Helpers                          ││
-│  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌────────────────┐ ││
-│  │  │ String   │ │  Math    │ │Container │ │  C Extension   │ ││
-│  │  │ Ops      │ │  Ops     │ │ Ops      │ │  Loader        │ ││
-│  │  └──────────┘ └──────────┘ └──────────┘ └────────────────┘ ││
-│  └─────────────────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────────────────┘
+│                         DX-Py Toolchain                          │
+├─────────────────┬─────────────────────┬─────────────────────────┤
+│     Runtime     │   Package Manager   │      Test Runner        │
+├─────────────────┼─────────────────────┼─────────────────────────┤
+│ dx-py-parser    │ dx-py-package-mgr   │ dx-py-discovery         │
+│ dx-py-compiler  │ dx-py-resolver      │ dx-py-executor          │
+│ dx-py-bytecode  │ dx-py-installer     │ dx-py-fixture           │
+│ dx-py-interpret │ dx-py-download      │ dx-py-protocol          │
+│ dx-py-jit       │ dx-py-registry      │ dx-py-snapshot          │
+│ dx-py-core      │ dx-py-cache         │ dx-py-graph             │
+└─────────────────┴─────────────────────┴─────────────────────────┘
 ```
 
-### Runtime Helper Architecture
+### Key Components Requiring Changes
 
-The JIT compilers will call into runtime helper functions for complex operations. This design:
-1. Keeps JIT code generation simple
-2. Allows sharing implementation between interpreter and JIT
-3. Enables gradual optimization of hot paths
+1. **dx-py-compiler** - Fix class/exception/comprehension bytecode generation
+2. **dx-py-interpreter/dispatch.rs** - Fix bytecode execution for classes, exceptions, iterators
+3. **dx-py-core/stdlib.rs** - Fix JSON module attribute access
+4. **dx-py-jit/baseline.rs** - Implement actual code generation
+5. **dx-py-package-manager/download** - Implement PyPI HTTP client
+6. **dx-py-package-manager/installer** - Implement wheel extraction
+7. **test-runner/crates/dx-py-fixture** - Implement fixture injection
 
-```rust
-// Runtime helper function signature
-pub type RuntimeHelper = extern "C" fn(*mut PyObject, *mut PyObject) -> *mut PyObject;
-
-// Helper registry
-pub struct RuntimeHelpers {
-    pub string_concat: RuntimeHelper,
-    pub string_repeat: RuntimeHelper,
-    pub string_compare: RuntimeHelper,
-    pub power_int: RuntimeHelper,
-    pub power_float: RuntimeHelper,
-    pub contains_list: RuntimeHelper,
-    pub contains_dict: RuntimeHelper,
-    pub contains_string: RuntimeHelper,
-}
-```
+---
 
 ## Components and Interfaces
 
-### Component 1: JIT Runtime Helpers
+### Component 1: Class System Fix
 
-**Purpose:** Provide correct implementations for complex operations called from JIT-compiled code.
+**Problem**: `__init__` methods fail with "expected code object, got str"
 
-**Interface:**
+**Root Cause Analysis**:
+The compiler stores method bodies as string references instead of compiling them to bytecode. When the dispatcher tries to call `__init__`, it expects a `CodeRef` but receives a string.
+
+**Solution Design**:
+
 ```rust
-// runtime/dx-py-jit/src/helpers.rs
-
-/// String concatenation helper
-/// Called from JIT for string + string operations
-pub extern "C" fn rt_string_concat(a: *mut PyObject, b: *mut PyObject) -> *mut PyObject;
-
-/// String repetition helper
-/// Called from JIT for string * int operations
-pub extern "C" fn rt_string_repeat(s: *mut PyObject, n: *mut PyObject) -> *mut PyObject;
-
-/// String comparison helper
-/// Returns -1, 0, or 1 for lexicographic comparison
-pub extern "C" fn rt_string_compare(a: *mut PyObject, b: *mut PyObject) -> i64;
-
-/// Power operation helper
-pub extern "C" fn rt_power(base: *mut PyObject, exp: *mut PyObject) -> *mut PyObject;
-
-/// Membership test helper
-pub extern "C" fn rt_contains(container: *mut PyObject, item: *mut PyObject) -> i64;
-```
-
-### Component 2: JIT Code Generation Updates
-
-**Purpose:** Update baseline and optimizing JIT to call runtime helpers instead of using placeholders.
-
-**Changes to baseline.rs:**
-```rust
-// Before (placeholder):
-DpbOpcode::BinaryAdd => {
-    let result = builder.ins().iadd(a, b); // WRONG for strings
-}
-
-// After (runtime helper call):
-DpbOpcode::BinaryAdd => {
-    // Check if operands might be strings (or use generic path)
-    let helper_addr = builder.ins().iconst(types::I64, rt_string_concat as i64);
-    let result = builder.ins().call_indirect(sig, helper_addr, &[a, b]);
+// In dx-py-compiler/src/compiler.rs
+impl Compiler {
+    fn compile_class(&mut self, class_def: &ClassDef) -> CompileResult<()> {
+        // 1. Create class namespace
+        let class_name = &class_def.name;
+        
+        // 2. Compile each method as a separate function
+        for stmt in &class_def.body {
+            if let Stmt::FunctionDef(method) = stmt {
+                // Compile method body to bytecode
+                let method_code = self.compile_function(method)?;
+                
+                // Store method with proper CodeRef
+                self.emit_make_function(method_code);
+            }
+        }
+        
+        // 3. Build class object with method dict
+        self.emit_build_class(class_name, base_classes);
+        
+        Ok(())
+    }
 }
 ```
 
-### Component 3: AOT Compilation Cache
+**Dispatcher Changes**:
 
-**Purpose:** Persist compiled code to disk for faster subsequent loads.
-
-**Interface:**
 ```rust
-// runtime/dx-py-jit/src/aot.rs
+// In dx-py-interpreter/src/dispatch.rs
+fn handle_call_method(&mut self, frame: &mut PyFrame) -> InterpreterResult<PyValue> {
+    let instance = frame.pop()?;
+    let method_name = self.get_name(name_idx);
+    
+    // Look up method in class __dict__
+    let class = instance.get_class()?;
+    let method = class.get_method(method_name)?;
+    
+    // Bind self and call
+    let bound_method = BoundMethod::new(instance, method);
+    self.call_function(bound_method, args)
+}
+```
 
-pub struct AotCache {
+### Component 2: Exception Handling Fix
+
+**Problem**: Exceptions raised in try blocks are not caught by except handlers.
+
+**Root Cause Analysis**:
+The dispatcher doesn't properly set up exception handlers or unwind the stack when exceptions occur.
+
+**Solution Design**:
+
+```rust
+// Exception handler block structure
+struct ExceptionHandler {
+    try_start: usize,      // Bytecode offset where try begins
+    try_end: usize,        // Bytecode offset where try ends
+    handler_start: usize,  // Bytecode offset of except handler
+    exception_type: Option<PyValue>,  // Type to catch (None = catch all)
+    finally_start: Option<usize>,     // Optional finally block
+}
+
+// In dispatch.rs - main execution loop
+fn execute(&self, frame: &mut PyFrame) -> InterpreterResult<PyValue> {
+    loop {
+        match self.dispatch_opcode(frame) {
+            Ok(result) => { /* continue */ }
+            Err(exception) => {
+                // Find matching handler
+                if let Some(handler) = self.find_handler(frame.ip, &exception) {
+                    // Jump to handler, push exception on stack
+                    frame.ip = handler.handler_start;
+                    frame.push(exception.to_pyvalue());
+                } else {
+                    // No handler, propagate
+                    return Err(exception);
+                }
+            }
+        }
+    }
+}
+```
+
+**New Opcodes Required**:
+- `SETUP_EXCEPT(handler_offset)` - Push exception handler
+- `POP_EXCEPT` - Pop exception handler after successful try
+- `RERAISE` - Re-raise current exception
+- `SETUP_FINALLY(finally_offset)` - Push finally handler
+
+### Component 3: List Comprehension Fix
+
+**Problem**: List comprehensions fail with "iterator object is not callable"
+
+**Root Cause Analysis**:
+The compiler generates `CALL_FUNCTION` on the iterator instead of `GET_ITER` + `FOR_ITER`.
+
+**Solution Design**:
+
+```rust
+// Correct bytecode for [x*2 for x in range(5)]
+// 
+// BUILD_LIST 0           ; Create empty result list
+// LOAD_GLOBAL 'range'
+// LOAD_CONST 5
+// CALL_FUNCTION 1        ; Call range(5)
+// GET_ITER               ; Get iterator from range object
+// FOR_ITER end           ; Start iteration loop
+//   STORE_FAST 'x'       ; Store current item
+//   LOAD_FAST 'x'
+//   LOAD_CONST 2
+//   BINARY_MULTIPLY
+//   LIST_APPEND 1        ; Append to result list
+//   JUMP_ABSOLUTE loop
+// end:
+// ; Result list is on stack
+
+fn compile_list_comp(&mut self, comp: &ListComp) -> CompileResult<()> {
+    // Create result list
+    self.emit(Opcode::BuildList, 0);
+    
+    // Compile generators (for clauses)
+    for generator in &comp.generators {
+        // Compile iterable
+        self.compile_expr(&generator.iter)?;
+        self.emit(Opcode::GetIter, 0);
+        
+        let loop_start = self.current_offset();
+        let loop_end_placeholder = self.emit_placeholder(Opcode::ForIter);
+        
+        // Store loop variable
+        self.compile_store(&generator.target)?;
+        
+        // Compile conditions (if clauses)
+        for condition in &generator.ifs {
+            self.compile_expr(condition)?;
+            let skip_placeholder = self.emit_placeholder(Opcode::PopJumpIfFalse);
+            // Will patch to continue to next iteration
+        }
+        
+        // Compile element expression and append
+        self.compile_expr(&comp.elt)?;
+        self.emit(Opcode::ListAppend, 1);
+        
+        // Jump back to loop start
+        self.emit(Opcode::JumpAbsolute, loop_start);
+        
+        // Patch loop end
+        self.patch_jump(loop_end_placeholder);
+    }
+    
+    Ok(())
+}
+```
+
+### Component 4: Dict/Set Comprehensions
+
+**Design**: Similar to list comprehensions but with different result container opcodes.
+
+```rust
+// {k: v for k, v in items}
+fn compile_dict_comp(&mut self, comp: &DictComp) -> CompileResult<()> {
+    self.emit(Opcode::BuildMap, 0);
+    
+    // Same iteration structure as list comp
+    for generator in &comp.generators {
+        self.compile_expr(&generator.iter)?;
+        self.emit(Opcode::GetIter, 0);
+        
+        let loop_start = self.current_offset();
+        let loop_end = self.emit_placeholder(Opcode::ForIter);
+        
+        self.compile_store(&generator.target)?;
+        
+        // Compile key and value
+        self.compile_expr(&comp.key)?;
+        self.compile_expr(&comp.value)?;
+        self.emit(Opcode::MapAdd, 1);  // Different from ListAppend
+        
+        self.emit(Opcode::JumpAbsolute, loop_start);
+        self.patch_jump(loop_end);
+    }
+    
+    Ok(())
+}
+```
+
+### Component 5: JSON Module Fix
+
+**Problem**: `json.dumps` is not accessible despite json module loading.
+
+**Root Cause Analysis**:
+The `json_builtins_expanded()` function exists but the module dict isn't populated correctly during import.
+
+**Solution Design**:
+
+```rust
+// In dx-py-core/src/stdlib.rs
+pub fn json_builtins_expanded() -> Vec<PyBuiltinFunction> {
+    vec![
+        PyBuiltinFunction::new("dumps", json_dumps),
+        PyBuiltinFunction::new("loads", json_loads),
+        PyBuiltinFunction::new("dump", json_dump),
+        PyBuiltinFunction::new("load", json_load),
+    ]
+}
+
+fn json_dumps(args: &[PyValue]) -> Result<PyValue, String> {
+    let obj = args.get(0).ok_or("dumps requires 1 argument")?;
+    let indent = args.get(1);  // Optional indent parameter
+    
+    let json_str = pyvalue_to_json(obj, indent)?;
+    Ok(PyValue::Str(Arc::from(json_str)))
+}
+
+fn pyvalue_to_json(value: &PyValue, indent: Option<&PyValue>) -> Result<String, String> {
+    match value {
+        PyValue::None => Ok("null".to_string()),
+        PyValue::Bool(b) => Ok(if *b { "true" } else { "false" }.to_string()),
+        PyValue::Int(i) => Ok(i.to_string()),
+        PyValue::Float(f) => Ok(f.to_string()),
+        PyValue::Str(s) => Ok(format!("\"{}\"", escape_json_string(s))),
+        PyValue::List(list) => {
+            let items: Result<Vec<_>, _> = list.iter()
+                .map(|v| pyvalue_to_json(&v, None))
+                .collect();
+            Ok(format!("[{}]", items?.join(",")))
+        }
+        PyValue::Dict(dict) => {
+            let pairs: Result<Vec<_>, _> = dict.iter()
+                .map(|(k, v)| {
+                    let key_str = match k {
+                        PyKey::Str(s) => format!("\"{}\"", s),
+                        _ => return Err("JSON keys must be strings"),
+                    };
+                    let val_str = pyvalue_to_json(&v, None)?;
+                    Ok(format!("{}:{}", key_str, val_str))
+                })
+                .collect();
+            Ok(format!("{{{}}}", pairs?.join(",")))
+        }
+        _ => Err(format!("Object of type {} is not JSON serializable", value.type_name())),
+    }
+}
+```
+
+### Component 6: Generator Implementation
+
+**Design**: Generators require coroutine-style execution with suspend/resume.
+
+```rust
+// Generator state machine
+enum GeneratorState {
+    Created,           // Not yet started
+    Running,           // Currently executing
+    Suspended(usize),  // Suspended at bytecode offset
+    Completed,         // Finished (raised StopIteration)
+}
+
+struct PyGenerator {
+    frame: PyFrame,           // Suspended frame state
+    state: GeneratorState,
+    yielded_value: Option<PyValue>,
+}
+
+impl PyGenerator {
+    fn send(&mut self, value: PyValue) -> Result<PyValue, StopIteration> {
+        match self.state {
+            GeneratorState::Created => {
+                self.state = GeneratorState::Running;
+                self.resume()
+            }
+            GeneratorState::Suspended(offset) => {
+                self.frame.ip = offset;
+                self.frame.push(value);
+                self.state = GeneratorState::Running;
+                self.resume()
+            }
+            GeneratorState::Completed => Err(StopIteration),
+            GeneratorState::Running => Err(ValueError("generator already running")),
+        }
+    }
+    
+    fn resume(&mut self) -> Result<PyValue, StopIteration> {
+        // Execute until YIELD_VALUE or RETURN_VALUE
+        loop {
+            match self.execute_one_opcode() {
+                OpcodeResult::Continue => continue,
+                OpcodeResult::Yield(value) => {
+                    self.state = GeneratorState::Suspended(self.frame.ip);
+                    return Ok(value);
+                }
+                OpcodeResult::Return(_) => {
+                    self.state = GeneratorState::Completed;
+                    return Err(StopIteration);
+                }
+                OpcodeResult::Error(e) => {
+                    self.state = GeneratorState::Completed;
+                    return Err(e);
+                }
+            }
+        }
+    }
+}
+```
+
+### Component 7: JIT Implementation
+
+**Problem**: `compile_baseline()` and `compile_optimized()` return `None`.
+
+**Solution Design**: Implement actual Cranelift code generation.
+
+```rust
+// In dx-py-jit/src/baseline.rs
+impl BaselineCompiler {
+    pub fn compile(&mut self, func_id: FunctionId, code: &CodeObject) -> Result<*const u8, JitError> {
+        let mut ctx = self.module.make_context();
+        let mut builder_ctx = FunctionBuilderContext::new();
+        
+        // Create function signature
+        let sig = self.create_signature(code);
+        ctx.func.signature = sig;
+        
+        let mut builder = FunctionBuilder::new(&mut ctx.func, &mut builder_ctx);
+        
+        // Create entry block
+        let entry_block = builder.create_block();
+        builder.switch_to_block(entry_block);
+        builder.seal_block(entry_block);
+        
+        // Translate bytecode to Cranelift IR
+        let mut ip = 0;
+        while ip < code.code.len() {
+            let opcode = DpbOpcode::from_u8(code.code[ip]);
+            match opcode {
+                DpbOpcode::LoadConst => {
+                    let idx = read_u16(&code.code[ip+1..]);
+                    let const_val = &code.constants[idx as usize];
+                    let ir_val = self.const_to_ir(&mut builder, const_val);
+                    self.push_value(ir_val);
+                    ip += 3;
+                }
+                DpbOpcode::BinaryAdd => {
+                    let b = self.pop_value();
+                    let a = self.pop_value();
+                    let result = builder.ins().iadd(a, b);
+                    self.push_value(result);
+                    ip += 1;
+                }
+                DpbOpcode::Return => {
+                    let ret_val = self.pop_value();
+                    builder.ins().return_(&[ret_val]);
+                    ip += 1;
+                }
+                // ... other opcodes
+                _ => return Err(JitError::UnsupportedOpcode(opcode)),
+            }
+        }
+        
+        builder.finalize();
+        
+        // Compile to machine code
+        let code_id = self.module.declare_function(
+            &format!("func_{}", func_id.0),
+            Linkage::Local,
+            &ctx.func.signature,
+        )?;
+        
+        self.module.define_function(code_id, &mut ctx)?;
+        self.module.finalize_definitions()?;
+        
+        let code_ptr = self.module.get_finalized_function(code_id);
+        Ok(code_ptr)
+    }
+}
+```
+
+### Component 8: PyPI Download Implementation
+
+**Design**: HTTP client for PyPI JSON API and package downloads.
+
+```rust
+// In dx-py-package-manager/src/download/pypi.rs
+pub struct PyPiDownloader {
+    client: reqwest::Client,
     cache_dir: PathBuf,
 }
 
-impl AotCache {
-    /// Get cached compiled code for a function
-    pub fn get(&self, source_hash: &[u8; 32], func_name: &str) -> Option<CompiledCode>;
+impl PyPiDownloader {
+    pub async fn download_package(&self, name: &str, version: &str) -> Result<PathBuf> {
+        // 1. Query PyPI JSON API
+        let url = format!("https://pypi.org/pypi/{}/{}/json", name, version);
+        let metadata: PyPiPackageMetadata = self.client.get(&url).send().await?.json().await?;
+        
+        // 2. Find best wheel for platform
+        let wheel = self.select_wheel(&metadata.urls)?;
+        
+        // 3. Download wheel
+        let wheel_path = self.cache_dir.join(&wheel.filename);
+        if !wheel_path.exists() {
+            let bytes = self.client.get(&wheel.url).send().await?.bytes().await?;
+            
+            // 4. Verify SHA256
+            let hash = compute_sha256(&bytes);
+            if hash != wheel.digests.sha256 {
+                return Err(Error::HashMismatch);
+            }
+            
+            std::fs::write(&wheel_path, bytes)?;
+        }
+        
+        Ok(wheel_path)
+    }
     
-    /// Store compiled code in cache
-    pub fn put(&self, source_hash: &[u8; 32], func_name: &str, code: &CompiledCode) -> Result<()>;
-    
-    /// Invalidate cache for a source file
-    pub fn invalidate(&self, source_hash: &[u8; 32]) -> Result<()>;
+    fn select_wheel(&self, urls: &[ReleaseFile]) -> Result<&ReleaseFile> {
+        // Prefer wheels over sdist
+        // Match platform tags (cp312-cp312-win_amd64, etc.)
+        let platform = Platform::current();
+        
+        urls.iter()
+            .filter(|f| f.packagetype == "bdist_wheel")
+            .filter(|f| platform.matches_wheel_tag(&f.filename))
+            .max_by_key(|f| f.upload_time)
+            .ok_or(Error::NoCompatibleWheel)
+    }
 }
 ```
 
-### Component 4: C Extension Loader
+### Component 9: Wheel Installation
 
-**Purpose:** Load and initialize C extension modules (.pyd/.so files).
+**Design**: Extract wheel contents to site-packages.
 
-**Interface:**
 ```rust
-// runtime/dx-py-ext-loader/src/loader.rs
-
-pub struct ExtensionLoader {
-    loaded_modules: HashMap<String, LoadedExtension>,
+// In dx-py-package-manager/src/installer/wheel.rs
+pub struct WheelInstaller {
+    site_packages: PathBuf,
 }
 
-impl ExtensionLoader {
-    /// Load a C extension module
-    pub fn load(&mut self, path: &Path, name: &str) -> Result<PyModule, ExtensionError>;
-    
-    /// Check ABI compatibility
-    pub fn check_abi(&self, path: &Path) -> Result<AbiInfo, ExtensionError>;
-}
-
-/// CPython C API function table
-pub struct CApiTable {
-    pub PyObject_GetAttr: extern "C" fn(*mut PyObject, *mut PyObject) -> *mut PyObject,
-    pub PyObject_SetAttr: extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> c_int,
-    // ... 200+ more functions for NumPy compatibility
+impl WheelInstaller {
+    pub fn install(&self, wheel_path: &Path) -> Result<InstalledPackage> {
+        let wheel = WheelFile::open(wheel_path)?;
+        let metadata = wheel.parse_metadata()?;
+        
+        // Create package directory
+        let pkg_dir = self.site_packages.join(&metadata.name);
+        std::fs::create_dir_all(&pkg_dir)?;
+        
+        // Extract files
+        let mut record = Vec::new();
+        for entry in wheel.entries()? {
+            let dest = self.compute_destination(&entry)?;
+            std::fs::create_dir_all(dest.parent().unwrap())?;
+            
+            let mut file = std::fs::File::create(&dest)?;
+            std::io::copy(&mut entry.reader()?, &mut file)?;
+            
+            record.push(RecordEntry {
+                path: dest.clone(),
+                hash: compute_sha256_file(&dest)?,
+                size: std::fs::metadata(&dest)?.len(),
+            });
+        }
+        
+        // Create .dist-info directory
+        let dist_info = self.site_packages.join(format!(
+            "{}-{}.dist-info",
+            metadata.name, metadata.version
+        ));
+        std::fs::create_dir_all(&dist_info)?;
+        
+        // Write RECORD file
+        self.write_record(&dist_info.join("RECORD"), &record)?;
+        
+        // Write METADATA
+        std::fs::write(dist_info.join("METADATA"), &metadata.raw)?;
+        
+        // Create entry point scripts
+        if let Some(scripts) = &metadata.entry_points {
+            self.create_scripts(scripts)?;
+        }
+        
+        Ok(InstalledPackage {
+            name: metadata.name,
+            version: metadata.version,
+            location: pkg_dir,
+        })
+    }
 }
 ```
 
-### Component 5: Module Execution Engine
+### Component 10: Virtual Environment Support
 
-**Purpose:** Execute module code and create proper function/class objects.
-
-**Interface:**
 ```rust
-// runtime/dx-py-modules/src/executor.rs
-
-pub struct ModuleExecutor {
-    vm: Arc<VirtualMachine>,
+// In project-manager/src/venv.rs
+pub struct VenvManager {
+    base_path: PathBuf,
 }
 
-impl ModuleExecutor {
-    /// Execute module code and populate namespace
-    pub fn execute(&self, module: &mut PyModule, code: &CodeObject) -> Result<()>;
-    
-    /// Create a function object from code
-    pub fn create_function(&self, code: &CodeObject, globals: &PyDict) -> PyFunction;
-    
-    /// Create a class object from code
-    pub fn create_class(&self, name: &str, bases: &[PyObject], body: &CodeObject) -> PyClass;
+impl VenvManager {
+    pub fn create(&self, python_version: &str) -> Result<VirtualEnv> {
+        let venv_path = self.base_path.join(".venv");
+        std::fs::create_dir_all(&venv_path)?;
+        
+        // Create directory structure
+        let bin_dir = if cfg!(windows) { "Scripts" } else { "bin" };
+        std::fs::create_dir_all(venv_path.join(bin_dir))?;
+        std::fs::create_dir_all(venv_path.join("lib").join(format!("python{}", python_version)).join("site-packages"))?;
+        
+        // Write pyvenv.cfg
+        let cfg = format!(
+            "home = {}\ninclude-system-site-packages = false\nversion = {}\n",
+            std::env::current_exe()?.parent().unwrap().display(),
+            python_version
+        );
+        std::fs::write(venv_path.join("pyvenv.cfg"), cfg)?;
+        
+        // Create activation scripts
+        self.create_activation_scripts(&venv_path)?;
+        
+        Ok(VirtualEnv { path: venv_path })
+    }
 }
 ```
 
-### Component 6: Watch Mode Implementation
+### Component 11: Fixture Support
 
-**Purpose:** Monitor file system and re-run affected tests.
-
-**Interface:**
 ```rust
-// test-runner/crates/dx-py-cli/src/watch.rs
-
-pub struct WatchRunner {
-    watcher: FileWatcher,
-    dependency_graph: DependencyGraph,
-    executor: TestExecutor,
+// In test-runner/crates/dx-py-fixture/src/lib.rs
+pub struct FixtureManager {
+    fixtures: HashMap<String, FixtureDefinition>,
+    scopes: HashMap<FixtureScope, HashMap<String, PyValue>>,
 }
 
-impl WatchRunner {
-    /// Start watch mode
-    pub fn run(&mut self, root: &Path, filter: &TestFilter) -> Result<()>;
+impl FixtureManager {
+    pub fn resolve_fixtures(&mut self, test_fn: &TestFunction) -> Result<Vec<PyValue>> {
+        let mut args = Vec::new();
+        
+        for param in &test_fn.parameters {
+            if let Some(fixture) = self.fixtures.get(&param.name) {
+                let value = self.get_or_create_fixture(fixture)?;
+                args.push(value);
+            }
+        }
+        
+        Ok(args)
+    }
     
-    /// Get tests affected by a file change
-    pub fn affected_tests(&self, changed_file: &Path) -> Vec<TestId>;
-    
-    /// Re-run affected tests
-    pub fn rerun_tests(&mut self, tests: &[TestId]) -> TestResults;
+    fn get_or_create_fixture(&mut self, fixture: &FixtureDefinition) -> Result<PyValue> {
+        // Check if already created for this scope
+        if let Some(cached) = self.scopes.get(&fixture.scope).and_then(|s| s.get(&fixture.name)) {
+            return Ok(cached.clone());
+        }
+        
+        // Resolve fixture dependencies
+        let deps = self.resolve_fixture_deps(fixture)?;
+        
+        // Call fixture function
+        let value = self.call_fixture_fn(fixture, &deps)?;
+        
+        // Cache by scope
+        self.scopes
+            .entry(fixture.scope)
+            .or_default()
+            .insert(fixture.name.clone(), value.clone());
+        
+        Ok(value)
+    }
 }
 ```
 
-### Component 7: DPP Bytecode Compilation
+### Component 12: Parametrized Tests
 
-**Purpose:** Pre-compile Python files when building packages.
-
-**Interface:**
 ```rust
-// package-manager/dx-py-package-manager/src/converter/bytecode.rs
-
-pub struct BytecodeCompiler {
-    python_version: PythonVersion,
-}
-
-impl BytecodeCompiler {
-    /// Compile a Python source file to bytecode
-    pub fn compile(&self, source: &str, filename: &str) -> Result<CodeObject>;
+// In test-runner/crates/dx-py-discovery/src/parametrize.rs
+pub fn expand_parametrized_test(test: &TestFunction) -> Vec<TestCase> {
+    let mut cases = vec![TestCase::new(test, vec![], "")];
     
-    /// Serialize bytecode to DPB format
-    pub fn serialize(&self, code: &CodeObject) -> Vec<u8>;
+    for decorator in &test.decorators {
+        if decorator.name == "pytest.mark.parametrize" {
+            let param_name = &decorator.args[0];
+            let param_values: Vec<PyValue> = parse_param_values(&decorator.args[1]);
+            
+            // Expand: each existing case × each param value
+            cases = cases.into_iter()
+                .flat_map(|case| {
+                    param_values.iter().enumerate().map(|(i, val)| {
+                        let mut new_case = case.clone();
+                        new_case.params.push((param_name.clone(), val.clone()));
+                        new_case.id = format!("{}[{}]", case.id, i);
+                        new_case
+                    }).collect::<Vec<_>>()
+                })
+                .collect();
+        }
+    }
+    
+    cases
 }
 ```
 
-### Component 8: Fixture Teardown Manager
+### Component 13: Async/Await Support
 
-**Purpose:** Execute fixture teardown in correct order with proper error handling.
-
-**Interface:**
 ```rust
-// test-runner/crates/dx-py-fixture/src/teardown.rs
-
-pub struct TeardownManager {
-    pending_teardowns: Vec<PendingTeardown>,
+// Coroutine implementation (similar to generators)
+struct PyCoroutine {
+    frame: PyFrame,
+    state: CoroutineState,
+    awaiting: Option<Box<dyn Future<Output = PyValue>>>,
 }
 
-impl TeardownManager {
-    /// Register a fixture for teardown
-    pub fn register(&mut self, fixture: FixtureId, teardown_code: TeardownCode);
-    
-    /// Execute all pending teardowns in reverse order
-    pub fn execute_all(&mut self) -> Vec<TeardownResult>;
-    
-    /// Execute teardowns for a specific scope
-    pub fn execute_scope(&mut self, scope: FixtureScope) -> Vec<TeardownResult>;
+// Event loop integration
+pub struct AsyncioRuntime {
+    tasks: VecDeque<PyCoroutine>,
+    ready: VecDeque<PyCoroutine>,
+}
+
+impl AsyncioRuntime {
+    pub fn run_until_complete(&mut self, coro: PyCoroutine) -> Result<PyValue> {
+        self.tasks.push_back(coro);
+        
+        while !self.tasks.is_empty() || !self.ready.is_empty() {
+            // Process ready tasks
+            while let Some(mut task) = self.ready.pop_front() {
+                match task.resume() {
+                    CoroutineResult::Yield(awaitable) => {
+                        task.awaiting = Some(awaitable);
+                        self.tasks.push_back(task);
+                    }
+                    CoroutineResult::Return(value) => return Ok(value),
+                    CoroutineResult::Error(e) => return Err(e),
+                }
+            }
+            
+            // Poll waiting tasks
+            for task in self.tasks.drain(..).collect::<Vec<_>>() {
+                if task.awaiting.as_ref().map(|a| a.is_ready()).unwrap_or(true) {
+                    self.ready.push_back(task);
+                } else {
+                    self.tasks.push_back(task);
+                }
+            }
+        }
+        
+        Err(Error::NoTasksToRun)
+    }
 }
 ```
+
+### Component 14: Standard Library Modules
+
+Design approach: Implement as Rust builtins with Python-compatible interfaces.
+
+```rust
+// os.path module
+pub fn os_path_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        PyBuiltinFunction::new("join", |args| {
+            let parts: Vec<&str> = args.iter()
+                .map(|a| a.as_str())
+                .collect::<Result<_, _>>()?;
+            Ok(PyValue::Str(Arc::from(PathBuf::from_iter(parts).to_string_lossy().as_ref())))
+        }),
+        PyBuiltinFunction::new("exists", |args| {
+            let path = args[0].as_str()?;
+            Ok(PyValue::Bool(Path::new(path).exists()))
+        }),
+        // ... dirname, basename, etc.
+    ]
+}
+```
+
+### Component 15: CLI Expression Improvements
+
+```rust
+// In dx-py-cli/src/main.rs
+fn execute_command(code: &str) -> Result<()> {
+    // Support semicolon-separated statements
+    let statements: Vec<&str> = code.split(';')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect();
+    
+    let vm = VirtualMachine::new();
+    
+    for stmt in statements {
+        // Parse and compile each statement
+        let ast = parse_statement(stmt)?;
+        let bytecode = compile_statement(&ast)?;
+        vm.execute_bytecode(bytecode)?;
+    }
+    
+    Ok(())
+}
+```
+
+---
 
 ## Data Models
 
-### PyObject Representation
+### PyValue Enum (existing, needs extension)
 
 ```rust
-/// Core Python object representation
-#[repr(C)]
-pub struct PyObject {
-    pub ob_refcnt: isize,
-    pub ob_type: *mut PyTypeObject,
-}
-
-/// String object with inline data
-#[repr(C)]
-pub struct PyStringObject {
-    pub ob_base: PyObject,
-    pub length: usize,
-    pub hash: i64,
-    pub data: [u8; 0], // Flexible array member
-}
-
-/// Function object
-#[repr(C)]
-pub struct PyFunctionObject {
-    pub ob_base: PyObject,
-    pub code: *mut PyCodeObject,
-    pub globals: *mut PyDictObject,
-    pub defaults: *mut PyTupleObject,
-    pub closure: *mut PyTupleObject,
-    pub name: *mut PyStringObject,
+pub enum PyValue {
+    None,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(Arc<str>),
+    Bytes(Arc<[u8]>),
+    List(Arc<PyList>),
+    Tuple(Arc<PyTuple>),
+    Dict(Arc<PyDict>),
+    Set(Arc<PySet>),           // NEW
+    Function(Arc<PyFunction>),
+    Builtin(Arc<PyBuiltinFunction>),
+    Class(Arc<PyClass>),       // NEW - proper class object
+    Instance(Arc<PyInstance>), // NEW - class instance
+    Generator(Arc<PyGenerator>), // NEW
+    Coroutine(Arc<PyCoroutine>), // NEW
+    Module(Arc<PyModule>),
+    Iterator(Arc<dyn PyIterator>), // NEW - iterator protocol
 }
 ```
 
-### AOT Cache Format
+### PyClass Structure (new)
 
 ```rust
-/// AOT cache file header
-#[repr(C)]
-pub struct AotCacheHeader {
-    pub magic: [u8; 4],        // "DXAO"
-    pub version: u32,
-    pub source_hash: [u8; 32], // BLAKE3 hash of source
-    pub code_offset: u32,
-    pub code_size: u32,
-    pub reloc_offset: u32,
-    pub reloc_count: u32,
+pub struct PyClass {
+    pub name: String,
+    pub bases: Vec<Arc<PyClass>>,
+    pub mro: Vec<Arc<PyClass>>,  // Method Resolution Order
+    pub dict: PyDict,            // Class attributes and methods
+    pub metaclass: Option<Arc<PyClass>>,
+}
+
+impl PyClass {
+    pub fn get_method(&self, name: &str) -> Option<&PyFunction> {
+        // Follow MRO for method lookup
+        for cls in &self.mro {
+            if let Some(method) = cls.dict.get(name) {
+                if let PyValue::Function(f) = method {
+                    return Some(f);
+                }
+            }
+        }
+        None
+    }
+    
+    pub fn compute_mro(bases: &[Arc<PyClass>]) -> Vec<Arc<PyClass>> {
+        // C3 linearization algorithm
+        c3_merge(bases)
+    }
 }
 ```
 
-### DPP Bytecode Section
+### PyInstance Structure (new)
 
 ```rust
-/// DPP bytecode section entry
-#[repr(C)]
-pub struct DppBytecodeEntry {
-    pub path_len: u16,
-    pub path: [u8; 0],         // Variable length
-    pub bytecode_offset: u64,
-    pub bytecode_size: u64,
-    pub source_hash: [u8; 32],
+pub struct PyInstance {
+    pub class: Arc<PyClass>,
+    pub dict: PyDict,  // Instance attributes
+}
+
+impl PyInstance {
+    pub fn get_attr(&self, name: &str) -> Option<PyValue> {
+        // 1. Check instance dict
+        if let Some(val) = self.dict.get(name) {
+            return Some(val);
+        }
+        // 2. Check class (follows MRO)
+        self.class.get_method(name).map(|m| PyValue::Function(m.clone()))
+    }
+    
+    pub fn set_attr(&mut self, name: &str, value: PyValue) {
+        self.dict.set(name, value);
+    }
 }
 ```
+
+---
+
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-### Property 1: String Concatenation Correctness
+### Property 1: Class Method Compilation Produces Valid Bytecode
 
-*For any* two valid Python strings `a` and `b`, concatenating them with the `+` operator SHALL produce a string equal to CPython's result for the same operation.
+*For any* class definition with methods, the compiler SHALL produce bytecode where each method body is a valid `CodeRef` (not a string reference).
 
-**Validates: Requirements 1.1, 1.5**
+**Validates: Requirements 1.1**
 
-### Property 2: String Repetition Correctness
+### Property 2: Class Instantiation Correctly Binds Arguments
 
-*For any* valid Python string `s` and non-negative integer `n`, the operation `s * n` SHALL produce a string equal to CPython's result for the same operation.
+*For any* class with an `__init__` method that stores its arguments as instance attributes, instantiating the class with arguments SHALL result in instance attributes matching the passed arguments.
 
-**Validates: Requirements 1.2, 1.5**
+**Validates: Requirements 1.2, 1.3**
 
-### Property 3: Power Operation Correctness
+### Property 3: Method Resolution Order Follows C3 Linearization
 
-*For any* valid Python numeric values `base` and `exp`, the operation `base ** exp` SHALL produce a result equal to CPython's result for the same operation.
+*For any* class hierarchy, the computed MRO SHALL match Python's C3 linearization algorithm output.
 
-**Validates: Requirements 2.1, 2.2, 2.4, 2.5**
+**Validates: Requirements 1.4, 1.5**
 
-### Property 4: Membership Test Correctness
+### Property 4: Exception Handler Selection Is Correct
 
-*For any* valid Python container `c` and item `x`, the operation `x in c` SHALL return the same boolean result as CPython for the same operation.
+*For any* try/except block with multiple handlers, when an exception is raised, the Runtime SHALL select the first handler whose exception type matches (via isinstance check).
 
-**Validates: Requirements 3.1, 3.3, 3.4, 3.5, 3.6**
+**Validates: Requirements 2.1, 2.2**
 
-### Property 5: AOT Cache Round-Trip
+### Property 5: Finally Blocks Always Execute
 
-*For any* compiled function, storing it in the AOT cache and loading it back SHALL produce functionally equivalent code that produces identical results.
+*For any* try/finally block, the finally block SHALL execute regardless of whether an exception was raised, caught, or propagated.
 
-**Validates: Requirements 4.1, 4.2, 4.3**
+**Validates: Requirements 2.3, 2.7**
 
-### Property 6: Module Import Completeness
+### Property 6: Exception Propagation Preserves Stack Semantics
 
-*For any* valid Python module, after import, all functions and classes defined in the module SHALL be callable objects (not placeholder strings).
+*For any* nested function call where an exception is raised and not caught, the exception SHALL propagate to the caller's exception handler or terminate the program.
 
-**Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
+**Validates: Requirements 2.4, 2.5, 2.6**
 
-### Property 7: Fixture Teardown Ordering
+### Property 7: List Comprehension Equivalence
 
-*For any* set of fixtures with dependencies, teardown SHALL execute in reverse order of setup, and all teardowns SHALL execute even if some fail.
+*For any* list comprehension `[expr for x in iterable if cond]`, the result SHALL be equivalent to:
+```python
+result = []
+for x in iterable:
+    if cond:
+        result.append(expr)
+```
 
-**Validates: Requirements 9.1, 9.2, 9.3, 9.4**
+**Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5**
 
-### Property 8: Watch Mode Affected Test Detection
+### Property 8: Dict Comprehension Equivalence
 
-*For any* file change, the set of tests re-run SHALL include all tests that directly or transitively depend on the changed file.
+*For any* dict comprehension `{k: v for x in iterable if cond}`, the result SHALL be equivalent to building a dict with a for loop, where duplicate keys keep the last value.
 
-**Validates: Requirements 7.2, 7.3**
+**Validates: Requirements 4.1, 4.3, 4.5**
 
-### Property 9: DPP Bytecode Validity
+### Property 9: Set Comprehension Equivalence
 
-*For any* Python source file, the bytecode stored in a DPP package SHALL be valid and produce the same execution results as compiling the source at runtime.
+*For any* set comprehension `{expr for x in iterable if cond}`, the result SHALL be equivalent to building a set with a for loop (with automatic deduplication).
 
-**Validates: Requirements 8.1, 8.3**
+**Validates: Requirements 4.2, 4.4**
 
-### Property 10: Error Recovery
+### Property 10: JSON Round-Trip Consistency
 
-*For any* JIT compilation failure, the runtime SHALL successfully fall back to interpreter mode and produce correct results.
+*For any* JSON-serializable Python object (dict, list, str, int, float, bool, None), `json.loads(json.dumps(obj))` SHALL produce a value equal to the original object.
 
-**Validates: Requirements 11.1, 11.3**
+**Validates: Requirements 5.2, 5.3, 5.4**
+
+### Property 11: Generator Iteration Equivalence
+
+*For any* generator expression or generator function, iterating with `next()` or a for loop SHALL yield values in the same order as the equivalent list comprehension or function with return statements.
+
+**Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.6**
+
+### Property 12: Yield From Delegation
+
+*For any* generator using `yield from sub_iter`, the yielded values SHALL be exactly the values from `sub_iter` in order.
+
+**Validates: Requirements 6.5**
+
+### Property 13: JIT Compilation Threshold
+
+*For any* function called at least 100 times, the JIT compiler SHALL attempt compilation (success or recorded failure).
+
+**Validates: Requirements 7.1**
+
+### Property 14: JIT Semantic Equivalence
+
+*For any* function that compiles successfully, executing the JIT-compiled code SHALL produce the same result as interpreting the bytecode for all valid inputs.
+
+**Validates: Requirements 7.2, 7.3, 7.4, 7.5, 7.6, 7.7**
+
+### Property 15: Package Download Hash Verification
+
+*For any* downloaded package, the computed SHA256 hash SHALL match the hash provided by PyPI metadata.
+
+**Validates: Requirements 8.2**
+
+### Property 16: Dependency Resolution Completeness
+
+*For any* package with dependencies, the resolver SHALL include all transitive dependencies in the resolution, selecting the highest compatible version for each.
+
+**Validates: Requirements 8.3, 8.4**
+
+### Property 17: Wheel Installation Completeness
+
+*For any* installed wheel, all files listed in the wheel's RECORD SHALL exist in the installation directory with matching hashes.
+
+**Validates: Requirements 9.1, 9.2, 9.4, 9.6**
+
+### Property 18: Uninstall Completeness
+
+*For any* uninstalled package, all files that were installed (per RECORD) SHALL be removed from the filesystem.
+
+**Validates: Requirements 9.5**
+
+### Property 19: Virtual Environment Isolation
+
+*For any* package installed in a virtual environment, importing that package SHALL only succeed when the virtual environment is active.
+
+**Validates: Requirements 10.2, 10.3**
+
+### Property 20: Fixture Injection Correctness
+
+*For any* test function with parameters matching fixture names, the test SHALL receive the fixture values as arguments.
+
+**Validates: Requirements 11.1, 11.5**
+
+### Property 21: Fixture Scope Semantics
+
+*For any* fixture with a specified scope, the fixture function SHALL be called at most once per scope instance (once per module for module scope, once per session for session scope).
+
+**Validates: Requirements 11.2, 11.3**
+
+### Property 22: Fixture Teardown Execution
+
+*For any* fixture using `yield`, the code after yield SHALL execute after the test completes (regardless of test outcome).
+
+**Validates: Requirements 11.4**
+
+### Property 23: Parametrize Expansion
+
+*For any* test with `@pytest.mark.parametrize(name, values)`, the test SHALL run exactly `len(values)` times, once per parameter value.
+
+**Validates: Requirements 12.1, 12.4, 12.5**
+
+### Property 24: Parametrize Cartesian Product
+
+*For any* test with multiple `@pytest.mark.parametrize` decorators, the test SHALL run `product(len(v) for v in all_values)` times.
+
+**Validates: Requirements 12.2**
+
+### Property 25: Async Function Returns Coroutine
+
+*For any* `async def` function, calling it SHALL return a coroutine object (not execute the body).
+
+**Validates: Requirements 13.1**
+
+### Property 26: Asyncio.run Executes to Completion
+
+*For any* coroutine passed to `asyncio.run()`, the coroutine SHALL execute to completion and return its result.
+
+**Validates: Requirements 13.2, 13.3**
+
+### Property 27: Asyncio.gather Concurrent Execution
+
+*For any* set of coroutines passed to `asyncio.gather()`, all coroutines SHALL complete and their results SHALL be returned in the same order as the input.
+
+**Validates: Requirements 13.4**
+
+### Property 28: Standard Library Equivalence
+
+*For any* implemented stdlib function, calling it with valid arguments SHALL produce the same result as CPython's implementation.
+
+**Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7**
+
+### Property 29: CLI Multi-Statement Execution
+
+*For any* `-c` argument containing semicolon-separated statements, all statements SHALL execute in order with shared namespace.
+
+**Validates: Requirements 15.1, 15.2, 15.4**
+
+---
 
 ## Error Handling
 
-### JIT Compilation Failures
+### Compilation Errors
 
-```rust
-impl TieredJit {
-    pub fn compile_with_fallback(&mut self, func_id: FunctionId, code: &CodeObject) -> ExecutionMode {
-        match self.compile_code_object(func_id, CompilationTier::BaselineJit, code) {
-            Ok(ptr) => ExecutionMode::Jit(ptr),
-            Err(e) => {
-                // Log the error for debugging
-                log::warn!("JIT compilation failed for {:?}: {}", func_id, e);
-                // Record failure to avoid retry
-                self.record_compilation_failure(func_id, CompilationTier::BaselineJit, &e.to_string());
-                // Fall back to interpreter
-                ExecutionMode::Interpreter
-            }
-        }
-    }
-}
-```
+| Error Type | Condition | Response |
+|------------|-----------|----------|
+| SyntaxError | Invalid Python syntax | Report line/column, show context |
+| IndentationError | Incorrect indentation | Report expected vs actual indent |
+| NameError | Undefined variable at compile time | Report variable name and scope |
 
-### C Extension Loading Failures
+### Runtime Errors
 
-```rust
-impl ExtensionLoader {
-    pub fn load(&mut self, path: &Path, name: &str) -> Result<PyModule, ExtensionError> {
-        // Check ABI compatibility first
-        let abi = self.check_abi(path)?;
-        if !abi.is_compatible() {
-            return Err(ExtensionError::IncompatibleAbi {
-                expected: ABI_VERSION,
-                found: abi.version,
-                module: name.to_string(),
-            });
-        }
-        
-        // Load the shared library
-        let lib = unsafe { Library::new(path) }
-            .map_err(|e| ExtensionError::LoadFailed {
-                path: path.to_path_buf(),
-                reason: e.to_string(),
-            })?;
-        
-        // Find and call init function
-        let init_fn = self.find_init_function(&lib, name)?;
-        let module = unsafe { init_fn() };
-        
-        if module.is_null() {
-            return Err(ExtensionError::InitFailed {
-                module: name.to_string(),
-            });
-        }
-        
-        Ok(module)
-    }
-}
-```
+| Error Type | Condition | Response |
+|------------|-----------|----------|
+| TypeError | Type mismatch in operation | Show types involved, expected type |
+| ValueError | Invalid value for operation | Show value and valid range |
+| AttributeError | Missing attribute | Show object type and attribute name |
+| ImportError | Module not found | Show module name, search paths |
+| StopIteration | Iterator exhausted | Normal generator termination |
 
-### Worker Crash Recovery
+### JIT Errors
 
-```rust
-impl DaemonPool {
-    pub fn execute_with_recovery(&mut self, test: &TestCase) -> TestResult {
-        for attempt in 0..MAX_RETRIES {
-            match self.execute(test) {
-                Ok(result) => return result,
-                Err(WorkerError::Crashed { worker_id }) => {
-                    log::warn!("Worker {} crashed, restarting (attempt {})", worker_id, attempt + 1);
-                    self.restart_worker(worker_id);
-                }
-                Err(e) => return TestResult::Error(e.to_string()),
-            }
-        }
-        TestResult::Error("Worker crashed after max retries".to_string())
-    }
-}
-```
+| Error Type | Condition | Response |
+|------------|-----------|----------|
+| UnsupportedOpcode | Opcode not implemented in JIT | Fall back to interpreter |
+| TypeGuardFailure | Runtime type doesn't match speculation | Deoptimize to interpreter |
+| CompilationFailure | Cranelift error | Log error, fall back to interpreter |
+
+### Package Manager Errors
+
+| Error Type | Condition | Response |
+|------------|-----------|----------|
+| PackageNotFound | Package doesn't exist on PyPI | Clear error message with suggestions |
+| HashMismatch | Downloaded file hash doesn't match | Abort, suggest retry |
+| DependencyConflict | Unsatisfiable version constraints | Show conflict explanation |
+| NetworkError | Connection failed | Retry with backoff, then fail |
+
+---
 
 ## Testing Strategy
 
-### Unit Tests
+### Dual Testing Approach
 
-Unit tests verify individual components in isolation:
+This project uses both unit tests and property-based tests:
 
-1. **Runtime Helpers**: Test each helper function with various inputs
-2. **JIT Code Generation**: Verify generated code calls correct helpers
-3. **AOT Cache**: Test serialization/deserialization round-trips
-4. **Fixture Manager**: Test teardown ordering and error handling
+- **Unit tests**: Verify specific examples, edge cases, and error conditions
+- **Property tests**: Verify universal properties across randomly generated inputs
 
-### Property-Based Tests
+Both are complementary and necessary for comprehensive coverage.
 
-Property-based tests verify correctness properties across many generated inputs:
+### Property-Based Testing Configuration
 
-1. **String Operations**: Generate random strings, compare DX-Py vs CPython results
-2. **Power Operations**: Generate random numeric values, compare results
-3. **Membership Tests**: Generate random containers and items, compare results
-4. **Module Imports**: Generate random module structures, verify callable objects
+- **Library**: `proptest` for Rust components
+- **Minimum iterations**: 100 per property test
+- **Shrinking**: Enabled for minimal counterexamples
+- **Seed**: Configurable for reproducibility
 
-**Property Test Configuration:**
-- Minimum 100 iterations per property test
-- Use `proptest` crate for Rust property testing
-- Tag format: **Feature: dx-py-production-ready, Property {number}: {property_text}**
+### Test Tagging Format
 
-### Integration Tests
+Each property test must be tagged with:
+```rust
+// Feature: dx-py-production-ready, Property N: [Property Title]
+// Validates: Requirements X.Y, X.Z
+```
 
-Integration tests verify end-to-end functionality:
+### Test Organization
 
-1. **Flask Application**: Run a Flask hello world app
-2. **Requests Library**: Make HTTP requests
-3. **NumPy Operations**: Perform basic array operations
-4. **Click CLI**: Run a CLI application
+```
+runtime/
+  dx-py-compiler/tests/
+    class_properties.rs      # Properties 1-3
+    exception_properties.rs  # Properties 4-6
+    comprehension_properties.rs  # Properties 7-9
+  dx-py-core/tests/
+    json_properties.rs       # Property 10
+    generator_properties.rs  # Properties 11-12
+  dx-py-jit/tests/
+    jit_properties.rs        # Properties 13-14
 
-### Compatibility Tests
+package-manager/
+  dx-py-package-manager/tests/
+    download_properties.rs   # Properties 15-16
+    install_properties.rs    # Properties 17-18
+    venv_properties.rs       # Property 19
 
-Compatibility tests verify CPython equivalence:
+test-runner/
+  crates/dx-py-fixture/tests/
+    fixture_properties.rs    # Properties 20-22
+  crates/dx-py-discovery/tests/
+    parametrize_properties.rs  # Properties 23-24
+```
 
-1. Run CPython test suite subset
-2. Compare output for identical inputs
-3. Verify error messages match
+### Unit Test Focus Areas
 
-## See Also
+Unit tests should focus on:
+1. **Specific examples** that demonstrate correct behavior
+2. **Edge cases**: empty inputs, boundary values, special characters
+3. **Error conditions**: invalid inputs, resource exhaustion
+4. **Integration points**: component boundaries
 
-- [Requirements Document](requirements.md)
-- [Runtime README](../../../runtime/README.md)
-- [Package Manager README](../../../package-manager/README.md)
-- [Test Runner README](../../../test-runner/README.md)
+### Property Test Focus Areas
+
+Property tests should focus on:
+1. **Round-trip properties**: serialize/deserialize, compile/execute
+2. **Equivalence properties**: JIT vs interpreter, comprehension vs loop
+3. **Invariant properties**: MRO consistency, hash verification
+4. **Metamorphic properties**: order independence, idempotence
+
+### Test Execution
+
+```bash
+# Run all tests
+cargo test --workspace
+
+# Run property tests with more iterations
+cargo test --workspace -- --test-threads=1 PROPTEST_CASES=1000
+
+# Run specific property test
+cargo test -p dx-py-compiler class_properties
+```

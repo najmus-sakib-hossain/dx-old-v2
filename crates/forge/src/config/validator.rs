@@ -407,6 +407,7 @@ mod tests {
 mod property_tests {
     use super::*;
     use proptest::prelude::*;
+    use std::path::PathBuf;
 
     /// Generate arbitrary field names
     fn field_name_strategy() -> impl Strategy<Value = String> {

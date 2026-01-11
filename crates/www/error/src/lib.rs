@@ -7,14 +7,23 @@
 //! - Component-level isolation
 //! - Automatic retry logic
 //! - Binary error reporting
+//! - Safe mutex wrappers that recover from poisoning
+//! - Structured error types with codes and recovery suggestions
 
 // Allow dead_code for API completeness
 #![allow(dead_code)]
+#![allow(clippy::collapsible_if)]
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+pub mod safe_sync;
+pub mod structured_errors;
+
+pub use safe_sync::{LockError, SafeMutex, SafeMutexGuard, SafeRwLock, SafeRwLockReadGuard, SafeRwLockWriteGuard};
+pub use structured_errors::{AuthErrorCode, DxError, RecoveryConfig};
 
 /// Binary protocol opcodes for error handling
 pub mod opcodes {
@@ -57,13 +66,14 @@ pub enum BoundaryState {
 }
 
 /// Error boundary (tracks component failures)
+/// Uses SafeMutex to recover gracefully from poisoning instead of panicking.
 #[derive(Clone)]
 pub struct ErrorBoundary {
     component_id: u16,
-    state: Arc<Mutex<BoundaryState>>,
-    error: Arc<Mutex<Option<ComponentError>>>,
+    state: Arc<SafeMutex<BoundaryState>>,
+    error: Arc<SafeMutex<Option<ComponentError>>>,
     max_retries: u8,
-    retry_count: Arc<Mutex<u8>>,
+    retry_count: Arc<SafeMutex<u8>>,
 }
 
 impl ErrorBoundary {
@@ -71,35 +81,49 @@ impl ErrorBoundary {
     pub fn new(component_id: u16, max_retries: u8) -> Self {
         Self {
             component_id,
-            state: Arc::new(Mutex::new(BoundaryState::Normal)),
-            error: Arc::new(Mutex::new(None)),
+            state: Arc::new(SafeMutex::new(BoundaryState::Normal)),
+            error: Arc::new(SafeMutex::new(None)),
             max_retries,
-            retry_count: Arc::new(Mutex::new(0)),
+            retry_count: Arc::new(SafeMutex::new(0)),
         }
     }
 
-    /// Catch error and update state
-    pub fn catch_error(&self, error: ComponentError) {
-        let mut state = self.state.lock().unwrap();
+    /// Catch error and update state.
+    /// Returns Ok(()) on success, or Err if lock acquisition fails.
+    pub fn catch_error(&self, error: ComponentError) -> Result<(), LockError> {
+        let mut state = self.state.lock()?;
         *state = BoundaryState::Failed;
 
-        let mut error_slot = self.error.lock().unwrap();
+        let mut error_slot = self.error.lock()?;
         *error_slot = Some(error);
+        Ok(())
     }
 
-    /// Get current state
+    /// Get current state.
+    /// Returns the state, defaulting to Normal if lock fails.
     pub fn get_state(&self) -> BoundaryState {
-        self.state.lock().unwrap().clone()
+        self.state
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or(BoundaryState::Normal)
     }
 
-    /// Get current error
+    /// Get current error.
+    /// Returns None if lock fails.
     pub fn get_error(&self) -> Option<ComponentError> {
-        self.error.lock().unwrap().clone()
+        self.error
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
     }
 
-    /// Attempt recovery
+    /// Attempt recovery.
+    /// Returns true if recovery was initiated, false if max retries exceeded or lock failed.
     pub fn recover(&self) -> bool {
-        let mut retry_count = self.retry_count.lock().unwrap();
+        let mut retry_count = match self.retry_count.lock() {
+            Ok(guard) => guard,
+            Err(_) => return false,
+        };
 
         if *retry_count >= self.max_retries {
             return false;
@@ -107,71 +131,88 @@ impl ErrorBoundary {
 
         *retry_count += 1;
 
-        let mut state = self.state.lock().unwrap();
+        let mut state = match self.state.lock() {
+            Ok(guard) => guard,
+            Err(_) => return false,
+        };
         *state = BoundaryState::Recovering;
 
         true
     }
 
-    /// Reset boundary on successful recovery
-    pub fn reset(&self) {
-        let mut state = self.state.lock().unwrap();
+    /// Reset boundary on successful recovery.
+    /// Returns Ok(()) on success, or Err if lock acquisition fails.
+    pub fn reset(&self) -> Result<(), LockError> {
+        let mut state = self.state.lock()?;
         *state = BoundaryState::Normal;
 
-        let mut error = self.error.lock().unwrap();
+        let mut error = self.error.lock()?;
         *error = None;
 
-        let mut retry_count = self.retry_count.lock().unwrap();
+        let mut retry_count = self.retry_count.lock()?;
         *retry_count = 0;
+        Ok(())
     }
 
-    /// Check if boundary has failed
+    /// Check if boundary has failed.
+    /// Returns false if lock fails (conservative default).
     pub fn has_failed(&self) -> bool {
-        *self.state.lock().unwrap() == BoundaryState::Failed
+        self.state
+            .lock()
+            .map(|guard| *guard == BoundaryState::Failed)
+            .unwrap_or(false)
     }
 }
 
 /// Global error boundary registry
+/// Uses SafeMutex to recover gracefully from poisoning.
 pub struct ErrorBoundaryRegistry {
-    boundaries: Arc<Mutex<HashMap<u16, ErrorBoundary>>>,
+    boundaries: Arc<SafeMutex<HashMap<u16, ErrorBoundary>>>,
 }
 
 impl ErrorBoundaryRegistry {
     /// Create new registry
     pub fn new() -> Self {
         Self {
-            boundaries: Arc::new(Mutex::new(HashMap::new())),
+            boundaries: Arc::new(SafeMutex::new(HashMap::new())),
         }
     }
 
-    /// Register error boundary
-    pub fn register(&self, component_id: u16, max_retries: u8) {
-        let mut boundaries = self.boundaries.lock().unwrap();
+    /// Register error boundary.
+    /// Returns Ok(()) on success, or Err if lock acquisition fails.
+    pub fn register(&self, component_id: u16, max_retries: u8) -> Result<(), LockError> {
+        let mut boundaries = self.boundaries.lock()?;
         boundaries.insert(component_id, ErrorBoundary::new(component_id, max_retries));
+        Ok(())
     }
 
-    /// Get error boundary
+    /// Get error boundary.
+    /// Returns None if lock fails or boundary not found.
     pub fn get(&self, component_id: u16) -> Option<ErrorBoundary> {
-        let boundaries = self.boundaries.lock().unwrap();
-        boundaries.get(&component_id).cloned()
+        self.boundaries
+            .lock()
+            .ok()
+            .and_then(|boundaries| boundaries.get(&component_id).cloned())
     }
 
-    /// Report error for component
+    /// Report error for component.
+    /// Silently fails if lock acquisition fails (error is logged by SafeMutex).
     pub fn report_error(&self, error: ComponentError) {
-        let boundaries = self.boundaries.lock().unwrap();
-        if let Some(boundary) = boundaries.get(&error.component_id) {
-            boundary.catch_error(error);
+        if let Ok(boundaries) = self.boundaries.lock() {
+            if let Some(boundary) = boundaries.get(&error.component_id) {
+                let _ = boundary.catch_error(error);
+            }
         }
     }
 
-    /// Recover component
+    /// Recover component.
+    /// Returns false if lock fails or boundary not found.
     pub fn recover(&self, component_id: u16) -> bool {
-        let boundaries = self.boundaries.lock().unwrap();
-        if let Some(boundary) = boundaries.get(&component_id) {
-            boundary.recover()
-        } else {
-            false
-        }
+        self.boundaries
+            .lock()
+            .ok()
+            .and_then(|boundaries| boundaries.get(&component_id).map(|b| b.recover()))
+            .unwrap_or(false)
     }
 }
 
@@ -376,7 +417,7 @@ mod tests {
             "Test error",
         ).with_timestamp(12345);
 
-        boundary.catch_error(error.clone());
+        boundary.catch_error(error.clone()).unwrap();
 
         assert_eq!(boundary.get_state(), BoundaryState::Failed);
         assert!(boundary.has_failed());
@@ -397,12 +438,12 @@ mod tests {
             "Test error",
         ).with_timestamp(12345);
 
-        boundary.catch_error(error);
+        boundary.catch_error(error).unwrap();
 
         assert!(boundary.recover());
         assert_eq!(boundary.get_state(), BoundaryState::Recovering);
 
-        boundary.reset();
+        boundary.reset().unwrap();
         assert_eq!(boundary.get_state(), BoundaryState::Normal);
     }
 
@@ -417,12 +458,12 @@ mod tests {
             "Test error",
         ).with_timestamp(12345);
 
-        boundary.catch_error(error.clone());
+        boundary.catch_error(error.clone()).unwrap();
 
         assert!(boundary.recover()); // Retry 1
-        boundary.catch_error(error.clone());
+        boundary.catch_error(error.clone()).unwrap();
         assert!(boundary.recover()); // Retry 2
-        boundary.catch_error(error);
+        boundary.catch_error(error).unwrap();
         assert!(!boundary.recover()); // Max retries exceeded
     }
 
@@ -430,8 +471,8 @@ mod tests {
     fn test_registry() {
         let registry = ErrorBoundaryRegistry::new();
 
-        registry.register(1, 3);
-        registry.register(2, 5);
+        registry.register(1, 3).unwrap();
+        registry.register(2, 5).unwrap();
 
         let error = ComponentError::with_component_name(
             1,

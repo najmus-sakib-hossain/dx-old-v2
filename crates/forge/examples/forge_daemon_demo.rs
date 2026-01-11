@@ -9,7 +9,7 @@
 //! Run: cargo run --example forge_daemon_demo
 
 use anyhow::Result;
-use forge::{
+use dx_forge::{
     DaemonConfig, DaemonEvent, ForgeDaemon, LspBridge, TaskPriority, WorkerPool, WorkerTask,
 };
 use std::path::PathBuf;
@@ -212,7 +212,7 @@ async fn main() -> Result<()> {
     println!("To start the daemon in watch mode:");
     println!();
     println!("  ```rust");
-    println!("  use forge::{{ForgeDaemon, DaemonConfig}};");
+    println!("  use dx_forge::{{ForgeDaemon, DaemonConfig}};");
     println!();
     println!("  #[tokio::main]");
     println!("  async fn main() -> anyhow::Result<()> {{");

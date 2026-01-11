@@ -294,10 +294,8 @@ impl CssPropertyRegistry {
 
         for name in self.properties.keys() {
             let distance = Self::levenshtein_distance(property, name);
-            if distance <= 3 {
-                if best_match.is_none() || distance < best_match.unwrap().1 {
-                    best_match = Some((name, distance));
-                }
+            if distance <= 3 && (best_match.is_none() || distance < best_match.unwrap().1) {
+                best_match = Some((name, distance));
             }
         }
 

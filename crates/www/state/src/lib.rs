@@ -165,6 +165,28 @@ pub struct StateRegistry {
     states: Arc<HashMap<u16, StateMetadata>>,
 }
 
+/// Error type for state registry operations
+#[cfg(feature = "std")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StateRegistryError {
+    /// Cannot register while registry is shared (Arc has multiple references)
+    RegistryShared,
+}
+
+#[cfg(feature = "std")]
+impl std::fmt::Display for StateRegistryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            StateRegistryError::RegistryShared => {
+                write!(f, "Cannot register while registry is shared")
+            }
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+impl std::error::Error for StateRegistryError {}
+
 #[cfg(feature = "std")]
 impl StateRegistry {
     /// Create new registry
@@ -174,11 +196,13 @@ impl StateRegistry {
         }
     }
 
-    /// Register a state slot
-    pub fn register(&mut self, metadata: StateMetadata) {
+    /// Register a state slot.
+    /// Returns an error if the registry is currently shared (has multiple Arc references).
+    pub fn register(&mut self, metadata: StateMetadata) -> Result<(), StateRegistryError> {
         Arc::get_mut(&mut self.states)
-            .expect("Cannot register while registry is shared")
+            .ok_or(StateRegistryError::RegistryShared)?
             .insert(metadata.state_id, metadata);
+        Ok(())
     }
 
     /// Get state metadata

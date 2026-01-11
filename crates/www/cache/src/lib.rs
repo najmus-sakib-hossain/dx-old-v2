@@ -18,6 +18,8 @@
 //! 2. **Cache API** - HTTP cache for delta updates
 //! 3. **LocalStorage** - Metadata (version hashes, signatures)
 //!
+
+#![allow(clippy::collapsible_if)] // Nested if statements improve readability for async operations
 //! ## Security
 //!
 //! - Every entry signed with Ed25519
@@ -25,7 +27,6 @@
 //! - Tamper-proof - any modification = instant invalidation
 
 #![forbid(unsafe_code)]
-#![allow(clippy::collapsible_if)]
 
 pub mod crypto;
 pub mod preload;

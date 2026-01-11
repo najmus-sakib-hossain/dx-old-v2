@@ -4,7 +4,7 @@
 //! Requirements: 4.5, 2.4
 
 use anyhow::Result;
-use dx_forge::{create_platform_io, DualWatcher, FileChange, PlatformIO, WriteOp};
+use dx_forge::{create_platform_io, DualWatcher, PlatformIO, WriteOp};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -238,8 +238,9 @@ async fn stress_test_watcher_scalability() -> Result<()> {
 #[tokio::test]
 async fn stress_test_resource_cleanup() -> Result<()> {
     use dx_forge::ResourceManager;
+    use std::sync::Arc;
 
-    let manager = ResourceManager::new(100);
+    let manager = Arc::new(ResourceManager::new(100));
     let num_operations = 500;
     let barrier = Arc::new(Barrier::new(num_operations));
 
@@ -248,7 +249,7 @@ async fn stress_test_resource_cleanup() -> Result<()> {
     // Spawn many concurrent operations that acquire and release handles
     let mut handles = Vec::with_capacity(num_operations);
     for i in 0..num_operations {
-        let manager = manager.clone();
+        let manager = Arc::clone(&manager);
         let barrier = Arc::clone(&barrier);
 
         let handle = tokio::spawn(async move {
@@ -278,7 +279,7 @@ async fn stress_test_resource_cleanup() -> Result<()> {
 
     // Verify all handles were released
     assert_eq!(
-        manager.active_count(),
+        manager.active_handles(),
         0,
         "All handles should be released after operations complete"
     );
@@ -437,46 +438,46 @@ async fn test_platform_selector_always_works() -> Result<()> {
 /// Requirements: 4.6, 5.2
 #[tokio::test]
 async fn test_error_recovery() -> Result<()> {
-    use dx_forge::{with_retry, ErrorCategory, RetryPolicy};
+    use dx_forge::{with_retry, RetryPolicy};
 
     let mut attempt_count = 0;
-    let max_attempts = 3;
+    let max_attempts = 3u32;
+
+    let policy = RetryPolicy {
+        max_attempts,
+        initial_delay: Duration::from_millis(10),
+        max_delay: Duration::from_millis(100),
+        backoff_multiplier: 2.0,
+    };
 
     // Test retry with eventual success
-    let result = with_retry(
-        || {
-            attempt_count += 1;
-            if attempt_count < max_attempts {
-                Err(anyhow::anyhow!("Temporary failure"))
-            } else {
-                Ok("Success after retries")
-            }
-        },
-        RetryPolicy {
-            max_attempts,
-            initial_delay: Duration::from_millis(10),
-            max_delay: Duration::from_millis(100),
-            backoff_multiplier: 2.0,
-        },
-    );
+    let result = with_retry(&policy, || {
+        attempt_count += 1;
+        if attempt_count < max_attempts as i32 {
+            Err(anyhow::anyhow!("Temporary failure"))
+        } else {
+            Ok("Success after retries")
+        }
+    })
+    .await;
 
     assert!(result.is_ok(), "Should succeed after retries");
-    assert_eq!(attempt_count, max_attempts, "Should have attempted {} times", max_attempts);
+    assert_eq!(attempt_count, max_attempts as i32, "Should have attempted {} times", max_attempts);
 
     // Test retry exhaustion
     let mut exhaustion_count = 0;
-    let exhaustion_result = with_retry(
-        || {
-            exhaustion_count += 1;
-            Err::<(), _>(anyhow::anyhow!("Persistent failure"))
-        },
-        RetryPolicy {
-            max_attempts: 3,
-            initial_delay: Duration::from_millis(10),
-            max_delay: Duration::from_millis(100),
-            backoff_multiplier: 2.0,
-        },
-    );
+    let exhaustion_policy = RetryPolicy {
+        max_attempts: 3,
+        initial_delay: Duration::from_millis(10),
+        max_delay: Duration::from_millis(100),
+        backoff_multiplier: 2.0,
+    };
+
+    let exhaustion_result = with_retry(&exhaustion_policy, || {
+        exhaustion_count += 1;
+        Err::<(), _>(anyhow::anyhow!("Persistent failure"))
+    })
+    .await;
 
     assert!(exhaustion_result.is_err(), "Should fail after exhausting retries");
     assert_eq!(exhaustion_count, 3, "Should have attempted 3 times");

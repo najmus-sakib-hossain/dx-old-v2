@@ -1953,35 +1953,35 @@ impl SourceCompiler {
         body: &[Statement],
         decorators: &[Expression],
     ) -> CompileResult<()> {
+        // Compile decorators first (they'll be applied after class creation)
         for decorator in decorators {
             self.compile_expression(decorator)?;
         }
 
+        // Load __build_class__ builtin
         let build_class_idx = self.emitter().add_name("__build_class__");
         self.emitter().emit_arg(DpbOpcode::LoadGlobal, build_class_idx);
 
-        let class_code = CodeObject {
-            name: name.to_string(),
-            qualname: name.to_string(),
-            filename: self.filename.to_string_lossy().to_string(),
-            firstlineno: 1,
-            argcount: 0,
-            posonlyargcount: 0,
-            kwonlyargcount: 0,
-            nlocals: 0,
-            stacksize: 2,
-            flags: CodeFlags::empty(),
-            code: vec![DpbOpcode::LoadConst as u8, 0, 0, DpbOpcode::Return as u8],
-            constants: vec![Constant::None],
-            names: vec![],
-            varnames: vec![],
-            freevars: vec![],
-            cellvars: vec![],
-        };
+        // Compile the class body into a code object
+        // The class body function populates the class namespace with methods and attributes
+        let class_code = self.compile_class_body(name, body)?;
+
+        // Push qualname first, then code object (Python bytecode order)
+        let name_const_idx = self.emitter().add_constant(Constant::String(name.to_string()));
+        self.emitter().emit_arg(DpbOpcode::LoadConst, name_const_idx);
 
         let code_idx = self.emitter().add_constant(Constant::Code(Box::new(class_code)));
         self.emitter().emit_arg(DpbOpcode::LoadConst, code_idx);
 
+        // Create the class body function
+        self.emitter().emit_arg(DpbOpcode::MakeFunction, 0);
+        
+        // Push class name as second argument to __build_class__
+        self.emitter().emit_arg(DpbOpcode::LoadConst, name_const_idx);
+
+        // Compile base classes
+        for base in bases {
+     
         let name_const_idx = self.emitter().add_constant(Constant::String(name.to_string()));
         self.emitter().emit_arg(DpbOpcode::LoadConst, name_const_idx);
 

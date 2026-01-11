@@ -2,192 +2,221 @@
 
 ## Introduction
 
-This specification addresses all critical, high, and medium severity issues identified in the DX-Py production readiness assessment. The goal is to transform DX-Py from a research/benchmark project into a production-ready Python toolchain capable of running real-world Python applications including Flask, Django, NumPy, and other popular packages.
+This specification defines the requirements to make DX-Py a production-ready Python toolchain that can genuinely compete with CPython (runtime), pytest (test runner), and uv (package manager). The current codebase has solid architecture but critical functionality gaps that prevent real-world usage.
 
 ## Glossary
 
-- **JIT**: Just-In-Time compiler that translates Python bytecode to native machine code
-- **Baseline_JIT**: First tier JIT compiler (fast compilation, no optimization)
-- **Optimizing_JIT**: Second tier JIT compiler (slower compilation, type-specialized code)
-- **AOT**: Ahead-of-Time compilation for persistent code caching
-- **DPP**: DX-Py Package format (binary package format)
-- **DPL**: DX-Py Lock file format (binary lock file)
-- **Runtime**: The Python interpreter and execution engine
-- **Cranelift**: The code generation backend used by the JIT
-- **C_Extension**: Native Python extensions written in C (e.g., NumPy)
-- **Fixture**: Test setup/teardown mechanism in the test runner
-- **Watch_Mode**: File system monitoring for automatic test re-runs
+- **Runtime**: The DX-Py Python interpreter that executes Python code
+- **Bytecode_Compiler**: Component that compiles Python source to DPB bytecode
+- **Dispatcher**: The bytecode execution loop in the interpreter
+- **JIT_Compiler**: Just-In-Time compiler using Cranelift for native code generation
+- **Package_Manager**: Component for dependency resolution and package installation
+- **Test_Runner**: Component for discovering and executing Python tests
+- **PyPI**: Python Package Index, the official package repository
+- **Wheel**: Binary distribution format for Python packages
+- **Fixture**: pytest concept for test setup/teardown and dependency injection
+
+---
 
 ## Requirements
 
-### Requirement 1: JIT String Operations
+### Requirement 1: Fix Class System
 
-**User Story:** As a Python developer, I want string operations to work correctly in JIT-compiled code, so that my string manipulation code produces correct results.
-
-#### Acceptance Criteria
-
-1. WHEN the JIT compiles string concatenation (`+`), THE Baseline_JIT SHALL call a runtime helper function that performs actual string concatenation
-2. WHEN the JIT compiles string repetition (`*`), THE Baseline_JIT SHALL call a runtime helper function that repeats the string the specified number of times
-3. WHEN the JIT compiles string comparison operations, THE Baseline_JIT SHALL call a runtime helper that performs lexicographic comparison
-4. WHEN the Optimizing_JIT encounters string operations with monomorphic type feedback, THE Optimizing_JIT SHALL generate specialized string operation code
-5. FOR ALL string operations, THE Runtime SHALL return results identical to CPython for the same inputs
-
-### Requirement 2: Power Operator Implementation
-
-**User Story:** As a Python developer, I want the power operator (`**`) to work correctly, so that mathematical expressions produce correct results.
+**User Story:** As a Python developer, I want to define and instantiate classes with `__init__` methods, so that I can use object-oriented programming patterns.
 
 #### Acceptance Criteria
 
-1. WHEN the JIT compiles integer exponentiation, THE Baseline_JIT SHALL call a runtime helper that computes the correct power
-2. WHEN the JIT compiles float exponentiation, THE Baseline_JIT SHALL use the appropriate floating-point power function
-3. WHEN the exponent is a small constant (0, 1, 2), THE Optimizing_JIT SHALL generate inline specialized code
-4. IF the exponent is negative and the base is an integer, THEN THE Runtime SHALL return a float result
-5. FOR ALL power operations, THE Runtime SHALL return results identical to CPython for the same inputs
+1. WHEN a class is defined with an `__init__` method, THE Runtime SHALL compile the method body to valid bytecode
+2. WHEN a class is instantiated with arguments, THE Runtime SHALL call `__init__` with the instance as `self` and pass the arguments
+3. WHEN a method accesses `self.attribute`, THE Runtime SHALL correctly resolve instance attributes
+4. WHEN a class inherits from another class, THE Runtime SHALL follow the C3 MRO for method resolution
+5. WHEN `super()` is called in a method, THE Runtime SHALL return a proxy that delegates to the parent class
+6. IF a class definition contains syntax errors, THEN THE Runtime SHALL report a clear error message with line number
 
-### Requirement 3: Membership Test Operations
+### Requirement 2: Fix Exception Handling
 
-**User Story:** As a Python developer, I want membership tests (`in`, `not in`) to work correctly, so that container lookups and iteration work properly.
-
-#### Acceptance Criteria
-
-1. WHEN the JIT compiles `in` operator, THE Baseline_JIT SHALL call a runtime helper that invokes `__contains__` on the container
-2. WHEN the JIT compiles `not in` operator, THE Baseline_JIT SHALL call a runtime helper and negate the result
-3. WHEN the container is a list, THE Runtime SHALL perform linear search
-4. WHEN the container is a dict or set, THE Runtime SHALL perform O(1) hash lookup
-5. WHEN the container is a string, THE Runtime SHALL perform substring search
-6. FOR ALL membership tests, THE Runtime SHALL return results identical to CPython for the same inputs
-
-### Requirement 4: AOT Compilation
-
-**User Story:** As a Python developer, I want compiled code to be cached persistently, so that subsequent runs start faster without recompilation.
+**User Story:** As a Python developer, I want try/except/finally blocks to work correctly, so that I can handle errors gracefully.
 
 #### Acceptance Criteria
 
-1. WHEN a function reaches the AOT compilation threshold, THE Runtime SHALL compile it with profile-guided optimizations
-2. WHEN AOT compilation completes, THE Runtime SHALL serialize the compiled code to a cache file
-3. WHEN the Runtime starts and finds cached AOT code, THE Runtime SHALL load and use it without recompilation
-4. WHEN the source file changes, THE Runtime SHALL invalidate the cached AOT code
-5. THE AOT cache SHALL use content-addressable storage based on source hash
+1. WHEN an exception is raised inside a try block, THE Runtime SHALL check each except handler in order
+2. WHEN an except handler matches the exception type, THE Runtime SHALL execute that handler's body
+3. WHEN a finally block exists, THE Runtime SHALL execute it regardless of whether an exception occurred
+4. WHEN an exception is not caught, THE Runtime SHALL propagate it up the call stack
+5. WHEN `raise` is used without an argument inside an except block, THE Runtime SHALL re-raise the current exception
+6. WHEN `raise ExceptionType from cause` is used, THE Runtime SHALL chain the exceptions correctly
+7. IF no except handler matches, THEN THE Runtime SHALL execute the finally block before propagating
 
-### Requirement 5: C Extension Loading
+### Requirement 3: Fix List Comprehensions
 
-**User Story:** As a Python developer, I want to use C extensions like NumPy and pandas, so that I can run data science and scientific computing workloads.
-
-#### Acceptance Criteria
-
-1. WHEN a C extension module is imported, THE Runtime SHALL load the shared library (.pyd/.so)
-2. WHEN loading a C extension, THE Runtime SHALL verify ABI compatibility
-3. THE Runtime SHALL implement the CPython C API functions required by NumPy
-4. THE Runtime SHALL implement the buffer protocol for zero-copy array access
-5. IF a C extension uses an unsupported API function, THEN THE Runtime SHALL raise ImportError with a descriptive message
-6. THE Runtime SHALL pass NumPy's basic test suite
-
-### Requirement 6: Module Import System
-
-**User Story:** As a Python developer, I want imported modules to contain callable functions and classes, so that I can use them normally.
+**User Story:** As a Python developer, I want list comprehensions to work correctly, so that I can write concise data transformations.
 
 #### Acceptance Criteria
 
-1. WHEN a module is imported, THE Runtime SHALL compile and execute its code
-2. WHEN a function definition is executed, THE Runtime SHALL create a callable function object
-3. WHEN a class definition is executed, THE Runtime SHALL create a callable class object
-4. WHEN `from X import Y` is executed, THE Runtime SHALL bind the actual object, not a placeholder string
-5. FOR ALL imports, THE Runtime SHALL populate `sys.modules` with fully functional module objects
+1. WHEN a simple list comprehension `[expr for x in iterable]` is executed, THE Runtime SHALL produce a list with transformed elements
+2. WHEN a filtered comprehension `[expr for x in iterable if condition]` is executed, THE Runtime SHALL only include elements where condition is true
+3. WHEN a nested comprehension `[expr for x in iter1 for y in iter2]` is executed, THE Runtime SHALL iterate in the correct order (outer first)
+4. WHEN the iterable is a range object, THE Runtime SHALL correctly iterate over it
+5. WHEN the iterable is a list, THE Runtime SHALL correctly iterate over it
+6. IF the comprehension expression raises an exception, THEN THE Runtime SHALL propagate it correctly
 
-### Requirement 7: Test Runner Watch Mode
+### Requirement 4: Implement Dict and Set Comprehensions
 
-**User Story:** As a Python developer, I want watch mode to automatically re-run affected tests when files change, so that I get immediate feedback during development.
-
-#### Acceptance Criteria
-
-1. WHEN a Python file changes, THE Test_Runner SHALL detect the change within 100ms
-2. WHEN a test file changes, THE Test_Runner SHALL re-run tests in that file
-3. WHEN a source file changes, THE Test_Runner SHALL re-run tests that import that file
-4. WHEN tests complete, THE Test_Runner SHALL display results and continue watching
-5. WHEN the user presses Ctrl+C, THE Test_Runner SHALL exit watch mode gracefully
-
-### Requirement 8: DPP Package Format Completion
-
-**User Story:** As a package maintainer, I want packages to include pre-compiled bytecode, so that installation and startup are faster.
+**User Story:** As a Python developer, I want dict and set comprehensions to work, so that I can create dictionaries and sets concisely.
 
 #### Acceptance Criteria
 
-1. WHEN building a DPP package, THE Package_Manager SHALL compile all Python files to bytecode
-2. WHEN building a DPP package with native extensions, THE Package_Manager SHALL include the compiled extensions
-3. WHEN installing a DPP package, THE Package_Manager SHALL use the pre-compiled bytecode
-4. THE DPP format SHALL support multiple Python version targets
-5. THE DPP format SHALL include metadata for bytecode validation
+1. WHEN a dict comprehension `{k: v for x in iterable}` is executed, THE Runtime SHALL produce a dictionary
+2. WHEN a set comprehension `{expr for x in iterable}` is executed, THE Runtime SHALL produce a set
+3. WHEN a filtered dict comprehension is executed, THE Runtime SHALL only include matching key-value pairs
+4. WHEN a filtered set comprehension is executed, THE Runtime SHALL only include matching elements
+5. IF duplicate keys are produced in a dict comprehension, THEN THE Runtime SHALL keep the last value (Python semantics)
 
-### Requirement 9: Fixture Teardown
+### Requirement 5: Fix JSON Module
 
-**User Story:** As a test author, I want fixture teardown to execute reliably, so that test resources are properly cleaned up.
-
-#### Acceptance Criteria
-
-1. WHEN a yield-based fixture yields, THE Test_Runner SHALL execute the code after yield during teardown
-2. WHEN a test fails, THE Test_Runner SHALL still execute fixture teardown
-3. WHEN multiple fixtures are used, THE Test_Runner SHALL tear them down in reverse order of setup
-4. WHEN fixture teardown raises an exception, THE Test_Runner SHALL report it and continue with other teardowns
-5. THE Test_Runner SHALL respect fixture scope (function, class, module, session) for teardown timing
-
-### Requirement 10: Standard Library Completion
-
-**User Story:** As a Python developer, I want common standard library modules to be available, so that I can write typical Python applications.
+**User Story:** As a Python developer, I want to use `json.dumps()` and `json.loads()`, so that I can serialize and deserialize JSON data.
 
 #### Acceptance Criteria
 
-1. THE Runtime SHALL implement the `asyncio` module with event loop, tasks, and futures
-2. THE Runtime SHALL implement the `threading` module with Thread, Lock, and Event
-3. THE Runtime SHALL implement the `subprocess` module for process spawning
-4. THE Runtime SHALL implement the `socket` module for network I/O
-5. THE Runtime SHALL implement the `logging` module for application logging
-6. FOR ALL implemented modules, THE Runtime SHALL pass CPython compatibility tests
+1. WHEN `import json` is executed, THE Runtime SHALL load the json module with all standard functions
+2. WHEN `json.dumps(obj)` is called with a dict, THE Runtime SHALL return a valid JSON string
+3. WHEN `json.dumps(obj)` is called with a list, THE Runtime SHALL return a valid JSON array string
+4. WHEN `json.loads(string)` is called with valid JSON, THE Runtime SHALL return the corresponding Python object
+5. WHEN `json.dumps()` is called with `indent` parameter, THE Runtime SHALL format the output with indentation
+6. IF `json.loads()` receives invalid JSON, THEN THE Runtime SHALL raise a JSONDecodeError
 
-### Requirement 11: Error Handling Improvements
+### Requirement 6: Implement Generator Expressions and Functions
 
-**User Story:** As a Python developer, I want clear error messages and graceful degradation, so that I can debug issues effectively.
-
-#### Acceptance Criteria
-
-1. WHEN JIT compilation fails, THE Runtime SHALL fall back to interpreter mode without crashing
-2. WHEN a worker process crashes, THE Test_Runner SHALL restart it and report the failure
-3. WHEN an unsupported feature is used, THE Runtime SHALL raise a descriptive exception
-4. THE Runtime SHALL NOT use `unwrap()` or `expect()` in production code paths
-5. WHEN an error occurs, THE Runtime SHALL include file, line, and context information
-
-### Requirement 12: Integration Test Implementation
-
-**User Story:** As a DX-Py maintainer, I want integration tests that run real Python code, so that I can verify compatibility with real-world packages.
+**User Story:** As a Python developer, I want to use generators, so that I can work with large datasets memory-efficiently.
 
 #### Acceptance Criteria
 
-1. THE Integration_Tests SHALL execute actual Python code using the DX-Py runtime
-2. THE Integration_Tests SHALL verify Flask hello world application works
-3. THE Integration_Tests SHALL verify requests HTTP client works
-4. THE Integration_Tests SHALL verify click CLI framework works
-5. THE Integration_Tests SHALL verify basic NumPy array operations work
-6. WHEN integration tests fail, THE Test_Output SHALL include detailed error information
+1. WHEN a generator expression `(expr for x in iterable)` is created, THE Runtime SHALL return a generator object
+2. WHEN `next()` is called on a generator, THE Runtime SHALL yield the next value
+3. WHEN a function contains `yield`, THE Runtime SHALL treat it as a generator function
+4. WHEN a generator is exhausted, THE Runtime SHALL raise StopIteration
+5. WHEN `yield from iterable` is used, THE Runtime SHALL delegate to the sub-iterator
+6. WHEN a generator is used in a for loop, THE Runtime SHALL iterate until StopIteration
 
-### Requirement 13: Assertion Introspection
+### Requirement 7: Implement Working JIT Compilation
 
-**User Story:** As a test author, I want detailed assertion failure messages, so that I can quickly understand why tests fail.
-
-#### Acceptance Criteria
-
-1. WHEN an assertion fails, THE Test_Runner SHALL display the values of both sides of the comparison
-2. WHEN comparing strings, THE Test_Runner SHALL show a diff highlighting differences
-3. WHEN comparing collections, THE Test_Runner SHALL show which elements differ
-4. THE Test_Runner SHALL preserve the original assertion expression in error messages
-5. THE Test_Runner SHALL support custom assertion messages
-
-### Requirement 14: PyPI Integration Completion
-
-**User Story:** As a Python developer, I want full PyPI compatibility, so that I can install any package from PyPI.
+**User Story:** As a Python developer, I want hot functions to be JIT-compiled, so that I can get better performance for compute-intensive code.
 
 #### Acceptance Criteria
 
-1. THE Package_Manager SHALL support dependency extras (e.g., `requests[security]`)
-2. THE Package_Manager SHALL support environment markers (e.g., `python_version >= "3.8"`)
-3. THE Package_Manager SHALL support private package registries with authentication
-4. THE Package_Manager SHALL handle pre-release versions according to PEP 440
-5. THE Package_Manager SHALL resolve circular dependencies gracefully
+1. WHEN a function is called more than 100 times, THE JIT_Compiler SHALL compile it to native code
+2. WHEN JIT-compiled code is executed, THE Runtime SHALL produce the same results as interpreted execution
+3. WHEN a type guard fails in JIT code, THE Runtime SHALL deoptimize back to the interpreter
+4. WHEN JIT compilation fails, THE Runtime SHALL fall back to interpretation without crashing
+5. THE JIT_Compiler SHALL support integer arithmetic operations
+6. THE JIT_Compiler SHALL support floating-point arithmetic operations
+7. THE JIT_Compiler SHALL support function calls
+
+### Requirement 8: Package Manager - Implement PyPI Downloads
+
+**User Story:** As a Python developer, I want to install packages from PyPI, so that I can use third-party libraries.
+
+#### Acceptance Criteria
+
+1. WHEN `dx-py add requests` is executed, THE Package_Manager SHALL download the package from PyPI
+2. WHEN downloading a package, THE Package_Manager SHALL verify the SHA256 hash
+3. WHEN a package has dependencies, THE Package_Manager SHALL resolve and download them recursively
+4. WHEN multiple versions satisfy constraints, THE Package_Manager SHALL select the highest compatible version
+5. WHEN a wheel is available for the current platform, THE Package_Manager SHALL prefer it over sdist
+6. IF a package is not found on PyPI, THEN THE Package_Manager SHALL report a clear error
+
+### Requirement 9: Package Manager - Implement Wheel Installation
+
+**User Story:** As a Python developer, I want wheels to be installed correctly, so that I can import and use packages.
+
+#### Acceptance Criteria
+
+1. WHEN a wheel is downloaded, THE Package_Manager SHALL extract it to the correct location
+2. WHEN installing a wheel, THE Package_Manager SHALL create the package's .dist-info directory
+3. WHEN a wheel contains entry points, THE Package_Manager SHALL create the corresponding scripts
+4. WHEN a wheel contains data files, THE Package_Manager SHALL install them to the correct locations
+5. WHEN uninstalling a package, THE Package_Manager SHALL remove all installed files
+6. THE Package_Manager SHALL track installed packages in a RECORD file
+
+### Requirement 10: Package Manager - Virtual Environment Support
+
+**User Story:** As a Python developer, I want to create and use virtual environments, so that I can isolate project dependencies.
+
+#### Acceptance Criteria
+
+1. WHEN `dx-py init` is executed, THE Package_Manager SHALL create a virtual environment
+2. WHEN a virtual environment exists, THE Package_Manager SHALL install packages into it
+3. WHEN `dx-py run` is executed, THE Package_Manager SHALL use the virtual environment's Python
+4. THE Package_Manager SHALL create a pyvenv.cfg file with correct configuration
+5. THE Package_Manager SHALL create activation scripts for bash, PowerShell, and cmd
+
+### Requirement 11: Test Runner - Full Fixture Support
+
+**User Story:** As a Python developer, I want pytest fixtures to work correctly, so that I can write maintainable tests.
+
+#### Acceptance Criteria
+
+1. WHEN a test function has a parameter matching a fixture name, THE Test_Runner SHALL inject the fixture value
+2. WHEN a fixture has `scope="module"`, THE Test_Runner SHALL create it once per module
+3. WHEN a fixture has `scope="session"`, THE Test_Runner SHALL create it once per test session
+4. WHEN a fixture uses `yield`, THE Test_Runner SHALL execute teardown code after the test
+5. WHEN a fixture depends on another fixture, THE Test_Runner SHALL resolve the dependency chain
+6. WHEN `autouse=True` is set, THE Test_Runner SHALL automatically use the fixture for all tests in scope
+
+### Requirement 12: Test Runner - Parametrized Tests
+
+**User Story:** As a Python developer, I want `@pytest.mark.parametrize` to work, so that I can run tests with multiple inputs.
+
+#### Acceptance Criteria
+
+1. WHEN a test is decorated with `@pytest.mark.parametrize`, THE Test_Runner SHALL run it once per parameter set
+2. WHEN multiple parametrize decorators are stacked, THE Test_Runner SHALL create the cartesian product
+3. WHEN a parameter set has an id, THE Test_Runner SHALL use it in the test name
+4. WHEN a parametrized test fails, THE Test_Runner SHALL report which parameter set failed
+5. THE Test_Runner SHALL support parametrizing with lists, tuples, and pytest.param objects
+
+### Requirement 13: Implement Async/Await Support
+
+**User Story:** As a Python developer, I want to use async/await syntax, so that I can write concurrent code.
+
+#### Acceptance Criteria
+
+1. WHEN an `async def` function is called, THE Runtime SHALL return a coroutine object
+2. WHEN `await` is used on a coroutine, THE Runtime SHALL suspend execution until the coroutine completes
+3. WHEN `asyncio.run()` is called, THE Runtime SHALL execute the coroutine to completion
+4. WHEN `asyncio.gather()` is called, THE Runtime SHALL run multiple coroutines concurrently
+5. WHEN an async for loop is used, THE Runtime SHALL iterate over an async iterator
+6. WHEN an async with statement is used, THE Runtime SHALL call `__aenter__` and `__aexit__`
+
+### Requirement 14: Improve Standard Library Coverage
+
+**User Story:** As a Python developer, I want common stdlib modules to work, so that I can write practical applications.
+
+#### Acceptance Criteria
+
+1. THE Runtime SHALL implement `os.path` functions (join, exists, dirname, basename)
+2. THE Runtime SHALL implement `pathlib.Path` with basic operations
+3. THE Runtime SHALL implement `re` module for regular expressions
+4. THE Runtime SHALL implement `datetime` module for date/time operations
+5. THE Runtime SHALL implement `collections` module (defaultdict, Counter, deque)
+6. THE Runtime SHALL implement `itertools` module (chain, zip_longest, groupby)
+7. THE Runtime SHALL implement `functools` module (partial, reduce, lru_cache)
+
+### Requirement 15: CLI Expression Improvements
+
+**User Story:** As a Python developer, I want the `-c` flag to support multiple statements, so that I can run quick scripts from the command line.
+
+#### Acceptance Criteria
+
+1. WHEN `-c "stmt1; stmt2"` is used, THE Runtime SHALL execute both statements in order
+2. WHEN `-c` contains newlines, THE Runtime SHALL parse them as separate statements
+3. WHEN `-c` contains a syntax error, THE Runtime SHALL report the error with position information
+4. THE Runtime SHALL support compound statements (if, for, while) in `-c` mode
+
+---
+
+## Priority Order
+
+1. **Critical (Blocks basic usage):** Requirements 1, 2, 3, 5, 15
+2. **High (Core functionality):** Requirements 4, 6, 8, 9, 11, 12
+3. **Medium (Competitive features):** Requirements 7, 10, 13, 14

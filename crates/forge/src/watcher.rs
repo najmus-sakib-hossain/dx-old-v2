@@ -14,13 +14,13 @@
 //! - Graceful handling of directory deletion
 
 use anyhow::{Context as _, Result};
+use crossbeam::channel::{unbounded, Receiver, Sender};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{
     new_debouncer, DebounceEventResult, DebouncedEvent, Debouncer, FileIdMap,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, RwLock};
@@ -84,7 +84,7 @@ pub struct LspWatcher {
 impl LspWatcher {
     /// Create a new LSP watcher
     pub fn new() -> (Self, broadcast::Receiver<FileChange>) {
-        let (_lsp_tx, lsp_rx) = channel();
+        let (_lsp_tx, lsp_rx) = unbounded();
         let (change_tx, change_rx) = broadcast::channel(1000);
 
         (
@@ -154,7 +154,7 @@ pub struct FileWatcher {
 impl FileWatcher {
     /// Create a new file system watcher
     pub fn new() -> Result<(Self, broadcast::Receiver<FileChange>)> {
-        let (event_tx, _event_rx) = channel();
+        let (event_tx, _event_rx) = unbounded();
         let (change_tx, change_rx) = broadcast::channel(1000);
 
         let tx_clone = change_tx.clone();

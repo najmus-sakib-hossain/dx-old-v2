@@ -67,11 +67,7 @@ impl CssOutput {
     }
 
     fn ensure_marker_in_memory(buf: &[u8]) -> Option<usize> {
-        if let Some(pos) = twoway::find_bytes(buf, MANAGED_MARKER.as_bytes()) {
-            Some(pos + MANAGED_MARKER.len())
-        } else {
-            None
-        }
+        twoway::find_bytes(buf, MANAGED_MARKER.as_bytes()).map(|pos| pos + MANAGED_MARKER.len())
     }
 
     fn open_writer(path: &str) -> std::io::Result<Self> {
