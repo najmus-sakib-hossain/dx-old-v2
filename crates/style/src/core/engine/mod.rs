@@ -1,3 +1,15 @@
+//! Style Engine module
+//!
+//! The core CSS generation engine that transforms utility class names into CSS rules.
+//! Supports precompiled styles, dynamic generation, screens, states, container queries,
+//! and color theming.
+//!
+//! Key components:
+//! - `StyleEngine`: Main engine for CSS generation
+//! - `GeneratorMeta`: Metadata for dynamic CSS generators
+//! - `PropertyMeta`: CSS property definitions
+//! - `ThemeDefinition`: Theme token definitions
+
 pub mod composite;
 pub mod container_queries;
 pub mod dynamic;

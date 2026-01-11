@@ -1,3 +1,9 @@
+//! Group Registry module
+//!
+//! Manages auto-grouped classnames and their CSS generation.
+//! Provides the `GroupRegistry` for tracking group definitions,
+//! generating CSS for grouped classes, and managing group aliases.
+
 use ahash::{AHashMap, AHashSet};
 
 use crate::parser::GroupEvent;

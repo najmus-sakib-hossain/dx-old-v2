@@ -230,27 +230,27 @@ This implementation plan transforms the dx-style codebase from a working prototy
     - Target: fewer than 10 suppressions
     - _Requirements: 6.1, 6.5_
 
-- [-] 14. Update main.rs Entry Point
+- [x] 14. Update main.rs Entry Point
   - [x] 14.1 Consolidate env var reading
     - Move all `std::env::var` calls to start of main()
     - Create `RebuildConfig::from_env()` once
     - Pass config to all functions that need it
     - _Requirements: 2.4, 2.5_
 
-  - [-] 14.2 Remove unsafe env var manipulation
+  - [x] 14.2 Remove unsafe env var manipulation
     - Remove `unsafe { std::env::set_var(...) }` blocks
     - Pass configuration through function parameters instead
     - _Requirements: 2.5_
 
-- [ ] 15. Architecture Documentation
-  - [ ] 15.1 Create ARCHITECTURE.md
+- [-] 15. Architecture Documentation
+  - [x] 15.1 Create ARCHITECTURE.md
     - Create `crates/style/ARCHITECTURE.md`
     - Document module structure and responsibilities
     - Include data flow diagram (Mermaid)
     - Document pipeline phases with inputs/outputs
     - _Requirements: 9.1, 9.2, 9.4_
 
-  - [ ] 15.2 Verify module documentation
+  - [-] 15.2 Verify module documentation
     - Ensure each public module has doc comment
     - Add missing documentation where needed
     - _Requirements: 9.3_

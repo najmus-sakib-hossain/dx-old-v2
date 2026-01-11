@@ -1,3 +1,15 @@
+//! Color module for dx-style
+//!
+//! Provides comprehensive color manipulation, theming, and CSS generation.
+//! Includes Material Design 3 color science, OKLCH color space support,
+//! and automatic theme generation from source colors.
+//!
+//! Key components:
+//! - `Argb`: ARGB color representation
+//! - `Oklch`: OKLCH color space for perceptual uniformity
+//! - `ThemeBuilder`: Generate complete themes from source colors
+//! - Color CSS generation for utility classes
+
 #![allow(dead_code)] // Color module API surface is broader than current in-crate usage.
 
 use crate::core::color::color::{Argb, Oklch};
