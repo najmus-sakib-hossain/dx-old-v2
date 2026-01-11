@@ -3,7 +3,10 @@
 /// Demonstrates frequency-based auto-grouping:
 /// - Common patterns → Macros (2 bytes)
 /// - Rare patterns → Atomic (6+ bytes)
-use style::binary::*;
+use style::binary::{
+    decode_from_wire, encode_for_wire, encode_hybrid, get_macro_csstext, StyleOpcode,
+    GROUPING_THRESHOLD,
+};
 
 fn main() {
     println!("╔═══════════════════════════════════════════════════════╗");
@@ -65,6 +68,9 @@ fn main() {
     match opcode2 {
         StyleOpcode::Macro => {
             println!("  ✅ MACRO MODE");
+            if let Some(css) = get_macro_csstext(data2[0]) {
+                println!("  CSS: {}", css);
+            }
         }
         StyleOpcode::Atomic => {
             println!("  ⚛️  ATOMIC MODE (rare pattern, keep flexible)");
@@ -138,8 +144,14 @@ fn main() {
         total_bytes_hybrid,
         ((total_bytes_naive - total_bytes_hybrid) as f64 / total_bytes_naive as f64) * 100.0
     );
-    println!("│ Macro Patterns   │      -     │ {:>7}    │    -     │", macro_count);
-    println!("│ Atomic Patterns  │      -     │ {:>7}    │    -     │", atomic_count);
+    println!(
+        "│ Macro Patterns   │      -     │ {:>7}    │    -     │",
+        macro_count
+    );
+    println!(
+        "│ Atomic Patterns  │      -     │ {:>7}    │    -     │",
+        atomic_count
+    );
     println!("│ CSS File Size    │  ~50 KB    │  ~5 KB     │   90%    │");
     println!("└──────────────────┴────────────┴────────────┴──────────┘\n");
 

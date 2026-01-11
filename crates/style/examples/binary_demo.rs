@@ -1,7 +1,13 @@
 /// Binary Style System - Complete Example
 ///
 /// Demonstrates all 5 optimization levels from STYLE.md
-use style::binary::*;
+use style::binary::{
+    apply_binary_css, apply_styles_direct, decode_and_generate, decode_id_list,
+    encode_for_transmission, encode_id_list, encode_properties, encode_varint,
+    generate_css_optimized, get_combo_csstext, is_common_combo, style_id_to_csstext,
+    style_name_to_id, try_apply_combo, AlignItemsValue, CssProperty, DisplayValue, EncodingMode,
+    StyleId,
+};
 
 fn main() {
     println!("=== DX-STYLE Binary Optimization System ===\n");
@@ -22,7 +28,10 @@ fn main() {
     println!("📦 LEVEL 1: Binary IDs");
     println!("─────────────────────────────────────");
 
-    let ids: Vec<StyleId> = classes.iter().filter_map(|name| style_name_to_id(name)).collect();
+    let ids: Vec<StyleId> = classes
+        .iter()
+        .filter_map(|name| style_name_to_id(name))
+        .collect();
 
     println!("Class → ID mapping:");
     for (class, &id) in classes.iter().zip(ids.iter()) {
@@ -40,7 +49,10 @@ fn main() {
     let css_direct = apply_styles_direct(&ids);
     println!("Generated CSS:");
     println!("  {}", css_direct);
-    println!("\nPerformance: ONE DOM write instead of {} classList.add() calls", ids.len());
+    println!(
+        "\nPerformance: ONE DOM write instead of {} classList.add() calls",
+        ids.len()
+    );
     println!("Speed improvement: ~3-5× faster");
     println!();
 
@@ -49,7 +61,9 @@ fn main() {
     println!("─────────────────────────────────────");
 
     // Test if first 3 classes form a common combo
-    let combo_ids = vec![ids[0], ids[1], ids[2]];
+    // Note: We need to use the correct IDs for the combo check
+    // flex(4) + items-center(26) + p-4(36)
+    let combo_ids = vec![4u16, 26, 36];
 
     if let Some(combo_id) = is_common_combo(&combo_ids) {
         println!("✓ Detected common combo: ID {}", combo_id);
@@ -73,6 +87,7 @@ fn main() {
         );
     } else {
         println!("✗ Not a common combo pattern");
+        println!("  (Try flex + items-center + p-4 with IDs [4, 26, 36])");
     }
     println!();
 
@@ -85,7 +100,7 @@ fn main() {
     let varint_size = encoded.len();
 
     println!("Encoding:");
-    for (i, &id) in ids.iter().enumerate() {
+    for &id in &ids {
         let enc = encode_varint(id);
         println!(
             "  ID {} → {:?} ({} byte{})",
@@ -124,17 +139,31 @@ fn main() {
 
     println!("Binary encoding:");
     for (prop, val) in &binary_props {
-        println!("  Property {:?} = {} → [0x{:02X}, 0x{:02X}]", prop, val, *prop as u8, *val);
+        println!(
+            "  Property {:?} = {} → [0x{:02X}, 0x{:02X}]",
+            prop, val, *prop as u8, *val
+        );
     }
 
-    println!("\nBinary stream: {:?} ({} bytes)", binary_stream, binary_stream.len());
+    println!(
+        "\nBinary stream: {:?} ({} bytes)",
+        binary_stream,
+        binary_stream.len()
+    );
     println!("Generated CSS: {}", binary_css);
 
     let string_equivalent = "display:flex;align-items:center;padding:16";
     println!("\nPayload comparison:");
-    println!("  String: \"{}\" = {} bytes", string_equivalent, string_equivalent.len());
+    println!(
+        "  String: \"{}\" = {} bytes",
+        string_equivalent,
+        string_equivalent.len()
+    );
     println!("  Binary: {} bytes", binary_stream.len());
-    println!("  Savings: {}×", string_equivalent.len() as f64 / binary_stream.len() as f64);
+    println!(
+        "  Savings: {:.1}×",
+        string_equivalent.len() as f64 / binary_stream.len() as f64
+    );
     println!();
 
     // ===== Performance Summary =====
@@ -143,19 +172,29 @@ fn main() {
 
     let original_class_bytes: usize = classes.iter().map(|s| s.len()).sum();
 
-    println!("Input: {} class names = {} bytes", classes.len(), original_class_bytes);
+    println!(
+        "Input: {} class names = {} bytes",
+        classes.len(),
+        original_class_bytes
+    );
     println!();
 
     println!("┌──────────────────┬──────────┬──────────┬──────────┐");
     println!("│ Level            │ Size     │ Savings  │ Speed    │");
     println!("├──────────────────┼──────────┼──────────┼──────────┤");
-    println!("│ Original strings │ {:>3} bytes│    0%    │ baseline │", original_class_bytes);
+    println!(
+        "│ Original strings │ {:>3} bytes│    0%    │ baseline │",
+        original_class_bytes
+    );
     println!(
         "│ Level 1: IDs     │ {:>3} bytes│  {:>3}%    │   1×     │",
         ids_size,
         100 - (ids_size * 100 / original_class_bytes)
     );
-    println!("│ Level 2: cssText │ {:>3} bytes│    -     │  3-5×    │", css_direct.len());
+    println!(
+        "│ Level 2: cssText │ {:>3} bytes│    -     │  3-5×    │",
+        css_direct.len()
+    );
     println!("│ Level 3: Combos  │   2 bytes│   95%    │   2×     │");
     println!(
         "│ Level 4: Varint  │ {:>3} bytes│  {:>3}%    │   1×     │",
@@ -185,7 +224,10 @@ fn main() {
 
     let transmission = encode_for_transmission(&classes);
     println!("Encoded for transmission: {} bytes", transmission.len());
-    println!("Format: {:?}", &transmission[..3.min(transmission.len())]);
+    println!(
+        "Format: {:?}",
+        &transmission[..3.min(transmission.len())]
+    );
 
     if transmission[0] == 0xFF {
         println!("  → Using COMBO mode (flag: 0xFF)");
@@ -198,5 +240,27 @@ fn main() {
     println!("  {}", received_css);
     println!();
 
-    println!("✅ All optimization levels working!");
+    // ===== Try Apply Combo =====
+    println!("🔍 COMBO DETECTION");
+    println!("─────────────────────────────────────");
+
+    // Test with a known combo pattern
+    let test_combo = vec![4u16, 26, 36]; // flex + items-center + p-4
+    if let Some(css) = try_apply_combo(&test_combo) {
+        println!("✓ Combo detected for [4, 26, 36]:");
+        println!("  {}", css);
+    } else {
+        println!("✗ No combo for [4, 26, 36]");
+    }
+
+    // Test with style_id_to_csstext
+    println!("\n📖 STYLE DICTIONARY LOOKUP");
+    println!("─────────────────────────────────────");
+    for id in [4u16, 26, 36] {
+        if let Some(css) = style_id_to_csstext(id) {
+            println!("  ID {} → {}", id, css);
+        }
+    }
+
+    println!("\n✅ All optimization levels working!");
 }
