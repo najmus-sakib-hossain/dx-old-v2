@@ -105,7 +105,7 @@ pub fn decode_animation_if_pending(
             let count = pa.via.len();
             for (i, v) in pa.via.iter().enumerate() {
                 let pct = ((i + 1) as f32) / ((count + 1) as f32) * 100.0;
-                frames.push((pct as u32, resolve_animation_tokens(engine, &[v.clone()])));
+                frames.push((pct as u32, resolve_animation_tokens(engine, std::slice::from_ref(v))));
             }
         }
         frames.sort_by_key(|(p, _)| *p);

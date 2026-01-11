@@ -195,7 +195,7 @@ impl KeyColor {
         }
     }
 
-    /// Creates a key color from a [`hue`] and a [`chroma`].
+    /// Creates a key color from a `hue` and a `chroma`.
     /// The key color is the first tone, starting from T50, matching the given hue
     /// and chroma.
     ///

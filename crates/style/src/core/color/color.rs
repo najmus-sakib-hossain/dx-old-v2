@@ -703,7 +703,7 @@ fn oklab_to_oklch(oklab: Oklab) -> Oklch {
     if h < 0.0 {
         h += 360.0;
     }
-    h = h % 360.0;
+    h %= 360.0;
 
     Oklch { l: oklab.l, c, h }
 }

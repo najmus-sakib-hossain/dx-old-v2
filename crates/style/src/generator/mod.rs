@@ -9,6 +9,9 @@ pub mod arena;
 use cssparser::serialize_identifier;
 use rayon::prelude::*;
 
+#[cfg(feature = "arena-alloc")]
+use arena::generate_css_batch_arena;
+
 use crate::core::{
     group::GroupRegistry, properties_layer_present, set_properties_layer_present, AppState,
 };
@@ -40,7 +43,7 @@ fn generate_css_into_regular<'a, I>(buf: &mut Vec<u8>, classes: I, groups: &mut 
 where
     I: IntoIterator<Item = &'a String>,
 {
-    let engine_opt = std::panic::catch_unwind(|| AppState::engine()).ok();
+    let engine_opt = std::panic::catch_unwind(AppState::engine).ok();
     if let Some(engine) = engine_opt {
         let collected: Vec<&String> = classes.into_iter().collect();
         if buf.is_empty() && !properties_layer_present() {
@@ -50,7 +53,7 @@ where
                 set_properties_layer_present();
             }
             let (root_vars, dark_vars) =
-                engine.generate_color_vars_for(collected.iter().map(|s| *s));
+                engine.generate_color_vars_for(collected.iter().copied());
             if !root_vars.is_empty() {
                 buf.extend_from_slice(root_vars.as_bytes());
             }
@@ -182,7 +185,7 @@ fn generate_class_rules_only_regular<'a, I>(
     I: IntoIterator<Item = &'a String>,
 {
     use cssparser::serialize_identifier;
-    let engine_opt = std::panic::catch_unwind(|| AppState::engine()).ok();
+    let engine_opt = std::panic::catch_unwind(AppState::engine).ok();
     if let Some(engine) = engine_opt {
         let collected: Vec<&String> = classes.into_iter().collect();
 

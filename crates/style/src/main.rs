@@ -1,4 +1,15 @@
-use serde_json;
+// Clippy suppressions for binary - these match lib.rs suppressions
+#![allow(clippy::module_inception)]
+#![allow(clippy::doc_overindented_list_items)]
+#![allow(clippy::wrong_self_convention)]
+#![allow(clippy::too_many_arguments)]
+#![allow(clippy::should_implement_trait)]
+#![allow(clippy::double_must_use)]
+#![allow(clippy::needless_range_loop)]
+#![allow(clippy::manual_is_multiple_of)]
+#![allow(clippy::manual_slice_size_calculation)]
+#![allow(clippy::redundant_pattern_matching)]
+
 use std::fs::File;
 use std::hash::Hasher;
 use std::path::{Path, PathBuf};
@@ -289,7 +300,7 @@ fn main() -> Result<(), MainError> {
             "html_hash": s.html_hash,
             "class_cache_len": s.class_cache.len()
         });
-        println!("{}", dump.to_string());
+        println!("{}", dump);
         return Ok(());
     }
 
@@ -361,7 +372,7 @@ fn start_css_validator(state: Arc<Mutex<AppState>>, validator_log: bool, base_co
                         j += 1;
                     }
                     let name = &text[i + 7..j];
-                    if layer_names.iter().any(|ln| *ln == name) {
+                    if layer_names.contains(&name) {
                         while j < bytes.len() && bytes[j] != b'{' {
                             j += 1;
                         }

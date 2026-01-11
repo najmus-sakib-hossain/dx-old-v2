@@ -10,6 +10,7 @@ use crate::core::group::GroupRegistry;
 use crate::parser::GroupEvent;
 
 /// Result of HTML parsing phase
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct ExtractedContent {
     /// Set of unique class names found
@@ -21,6 +22,7 @@ pub struct ExtractedContent {
 }
 
 /// Result of group analysis phase
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct GroupAnalysis {
     /// The group registry with analyzed groups
@@ -32,6 +34,7 @@ pub struct GroupAnalysis {
 }
 
 /// Plan for HTML rewriting
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct RewritePlan {
     /// The rewritten HTML bytes
@@ -43,6 +46,7 @@ pub struct RewritePlan {
 }
 
 /// Information about a group
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct GroupInfo {
     /// The alias name for the group
@@ -52,6 +56,7 @@ pub struct GroupInfo {
 }
 
 /// Result of CSS generation phase
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct GeneratedCss {
     /// The generated CSS rules
@@ -61,6 +66,7 @@ pub struct GeneratedCss {
 }
 
 /// A single CSS rule
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct CssRule {
     /// The class name (selector)
@@ -70,6 +76,7 @@ pub struct CssRule {
 }
 
 /// Format status indicating what happened during a format operation
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormatStatus {
     /// CSS was rewritten
@@ -80,6 +87,7 @@ pub enum FormatStatus {
     NotFormatted,
 }
 
+#[allow(dead_code)]
 impl FormatStatus {
     /// Convert to string representation (for compatibility with external tools)
     pub fn as_str(&self) -> &'static str {
@@ -92,6 +100,7 @@ impl FormatStatus {
 }
 
 /// Result of the entire rebuild operation
+#[allow(dead_code)]
 #[derive(Debug)]
 pub struct RebuildResult {
     /// Whether HTML was modified during this rebuild
@@ -107,6 +116,7 @@ pub struct RebuildResult {
 }
 
 /// Statistics from rebuild operation
+#[allow(dead_code)]
 #[derive(Debug, Default, Clone)]
 pub struct RebuildStats {
     /// Time spent computing content hash
@@ -122,6 +132,7 @@ pub struct RebuildStats {
 }
 
 /// Mode for writing CSS output
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum WriteMode {
     /// Full rebuild - write all CSS

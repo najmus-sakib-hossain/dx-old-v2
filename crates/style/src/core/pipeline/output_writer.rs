@@ -6,6 +6,7 @@
 use super::types::{GeneratedCss, WriteMode};
 
 /// Statistics from write operation
+#[allow(dead_code)]
 #[derive(Debug, Default)]
 pub struct WriteStats {
     /// Number of rules written
@@ -28,6 +29,7 @@ pub struct WriteStats {
 ///
 /// A tuple of (css_bytes, stats) where css_bytes is the prepared CSS content
 /// and stats contains write statistics.
+#[allow(dead_code)]
 pub fn prepare_output(css: &GeneratedCss, mode: &WriteMode) -> (Vec<u8>, WriteStats) {
     let mut stats = WriteStats::default();
     let mut output = Vec::new();

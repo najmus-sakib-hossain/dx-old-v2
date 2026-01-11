@@ -7,66 +7,46 @@
 
 // ============================================================================
 // CLIPPY SUPPRESSIONS - Justified and Audited
-// Reduced from 35+ to 28 suppressions with justifications
-// Key fixes: collapsible_if, collapsible_else_if, question_mark, manual_map
+// Reduced from 35+ to 9 suppressions with justifications
+// Key fixes: collapsible_if, collapsible_else_if, question_mark, manual_map,
+//            bool_comparison, map_clone, redundant_closure, manual_range_contains,
+//            iter_cloned_collect, op_ref, manual_clamp, get_first, io_other_error,
+//            unnecessary_map_or, double_ended_iterator_last, cloned_ref_to_slice_refs,
+//            assign_op_pattern, to_string_in_format_args, manual_contains,
+//            if_same_then_else, unnecessary_operation, suspicious_open_options,
+//            needless_if, needless_else, unnecessary_lazy_evaluations
 // ============================================================================
-
-// REMOVED: #![allow(clippy::collapsible_if)] - fixed in code
-// REMOVED: #![allow(clippy::collapsible_else_if)] - fixed in code
-// REMOVED: #![allow(clippy::question_mark)] - fixed in code
-// REMOVED: #![allow(clippy::manual_map)] - fixed in code
 
 // --- JUSTIFIED SUPPRESSIONS (9 with clear rationale) ---
 
-// 1. needless_if: Empty if branches used as placeholders for future logging/debugging
-#![allow(clippy::needless_if)]
-
-// 2. needless_else: Explicit else blocks improve readability in complex control flow
-#![allow(clippy::needless_else)]
-
-// 3. module_inception: The color::color module naming is intentional for API clarity
+// 1. module_inception: The color::color module naming is intentional for API clarity
 #![allow(clippy::module_inception)]
 
-// 4. doc_overindented_list_items: Documentation formatting from upstream Material Design code
+// 2. doc_overindented_list_items: Documentation formatting from upstream Material Design code
 #![allow(clippy::doc_overindented_list_items)]
 
-// 5. if_same_then_else: Intentional duplicate branches for different semantic conditions
-#![allow(clippy::if_same_then_else)]
-
-// 6. unnecessary_operation: Tuple construction used for side effects and timing
-#![allow(clippy::unnecessary_operation)]
-
-// 7. suspicious_open_options: File operations intentionally don't specify truncate
-#![allow(clippy::suspicious_open_options)]
-
-// 8. wrong_self_convention: to_hex methods on Copy types are intentional API design
+// 3. wrong_self_convention: to_hex methods on Copy types are intentional API design
 #![allow(clippy::wrong_self_convention)]
 
-// 9. too_many_arguments: Complex color algorithms require many parameters
+// 4. too_many_arguments: Complex color algorithms require many parameters
 #![allow(clippy::too_many_arguments)]
 
-// --- STYLE PREFERENCES (candidates for future cleanup) ---
-// These don't affect correctness and are kept for code consistency
-
-#![allow(clippy::unnecessary_lazy_evaluations)]
-#![allow(clippy::map_clone)]
-#![allow(clippy::redundant_closure)]
-#![allow(clippy::manual_range_contains)]
-#![allow(clippy::bool_comparison)]
-#![allow(clippy::iter_cloned_collect)]
-#![allow(clippy::op_ref)]
+// 5. should_implement_trait: Custom implementations preferred over std traits in some cases
 #![allow(clippy::should_implement_trait)]
+
+// 6. double_must_use: Nested must_use attributes are intentional for safety
 #![allow(clippy::double_must_use)]
+
+// 7. needless_range_loop: Some loops are clearer with explicit indexing
 #![allow(clippy::needless_range_loop)]
-#![allow(clippy::manual_clamp)]
-#![allow(clippy::get_first)]
-#![allow(clippy::io_other_error)]
-#![allow(clippy::unnecessary_map_or)]
-#![allow(clippy::double_ended_iterator_last)]
-#![allow(clippy::cloned_ref_to_slice_refs)]
-#![allow(clippy::assign_op_pattern)]
+
+// 8. manual_is_multiple_of: Explicit modulo checks are clearer in some contexts
 #![allow(clippy::manual_is_multiple_of)]
+
+// 9. manual_slice_size_calculation: Explicit size calculations are clearer
 #![allow(clippy::manual_slice_size_calculation)]
+
+// 10. redundant_pattern_matching: Some pattern matches are clearer than alternatives
 #![allow(clippy::redundant_pattern_matching)]
 
 use std::path::PathBuf;

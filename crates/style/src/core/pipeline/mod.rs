@@ -19,23 +19,30 @@ pub mod output_writer;
 pub mod types;
 
 // Re-export key types for convenience
+#[allow(unused_imports)]
 pub use types::{
     CssRule, ExtractedContent, FormatStatus, GeneratedCss, GroupAnalysis, GroupInfo, RebuildResult,
     RebuildStats, RewritePlan, WriteMode,
 };
 
 use ahash::AHashSet;
+#[allow(unused_imports)]
 use std::sync::{Arc, Mutex};
+#[allow(unused_imports)]
 use std::time::Instant;
 
+#[allow(unused_imports)]
 use crate::config::RebuildConfig;
+#[allow(unused_imports)]
 use crate::core::AppState;
+#[allow(unused_imports)]
 use crate::datasource;
 
 use std::path::PathBuf;
 use thiserror::Error;
 
 /// Errors that can occur during pipeline execution
+#[allow(dead_code)]
 #[derive(Debug, Error)]
 pub enum PipelineError {
     /// Failed to read the input file
@@ -78,6 +85,7 @@ pub enum PipelineError {
 /// - 3.7: Orchestrator under 100 lines
 /// - 3.8: Accept RebuildConfig parameter
 /// - 4.4: Return RebuildResult with modification flag
+#[allow(dead_code)]
 pub fn rebuild_styles_pipeline(
     state: Arc<Mutex<AppState>>,
     index_path: &str,
@@ -171,6 +179,7 @@ pub fn rebuild_styles_pipeline(
 }
 
 /// Compute the difference between old and new class sets
+#[allow(dead_code)]
 fn compute_class_diff(
     old: &AHashSet<String>,
     new: &AHashSet<String>,

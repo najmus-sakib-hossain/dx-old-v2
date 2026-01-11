@@ -177,16 +177,17 @@ fn dxs_to_json(dxs: &str) -> String {
             let key = line[..eq_pos].trim().trim_matches('"');
             let value = line[eq_pos + 1..].trim();
 
-            let json_value = if value.starts_with('"') && value.ends_with('"') {
-                value.to_string()
-            } else if value == "true" || value == "false" {
-                value.to_string()
-            } else if value.parse::<f64>().is_ok() {
-                value.to_string()
-            } else if value.starts_with('[') && value.ends_with(']') {
-                value.to_string()
-            } else {
+            // Determine if value needs quoting - only quote plain strings
+            let needs_quoting = !(value.starts_with('"') && value.ends_with('"'))
+                && value != "true"
+                && value != "false"
+                && value.parse::<f64>().is_err()
+                && !(value.starts_with('[') && value.ends_with(']'));
+
+            let json_value = if needs_quoting {
                 format!("\"{}\"", value)
+            } else {
+                value.to_string()
             };
 
             if in_section {

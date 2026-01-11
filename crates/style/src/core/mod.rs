@@ -39,6 +39,7 @@ use std::time::Instant;
 use mutex_ext::MutexExt;
 
 // Re-export the new pipeline orchestrator for callers who want to use the decomposed pipeline
+#[allow(unused_imports)]
 pub use pipeline::{rebuild_styles_pipeline, PipelineError, RebuildResult, RebuildStats};
 
 fn iter_class_attributes(html: &str) -> Vec<(String, String)> {
@@ -105,9 +106,9 @@ fn find_grouped_calls_in_text(html: &str) -> Vec<(String, String)> {
             let mut j = i + 1;
             while j < bytes.len() {
                 let c = bytes[j];
-                if (c >= b'A' && c <= b'Z')
-                    || (c >= b'a' && c <= b'z')
-                    || (c >= b'0' && c <= b'9')
+                if c.is_ascii_uppercase()
+                    || c.is_ascii_lowercase()
+                    || c.is_ascii_digit()
                     || c == b'_'
                     || c == b'-'
                 {
@@ -308,10 +309,13 @@ pub struct AppState {
     /// Incremental parser for efficient re-parsing of changed content.
     pub incremental_parser: IncrementalParser,
     /// Whether the base layer has been written (moved from global static)
+    #[allow(dead_code)]
     pub base_layer_present: bool,
     /// Whether the properties layer has been written (moved from global static)
+    #[allow(dead_code)]
     pub properties_layer_present: bool,
     /// Whether the first log message has been printed (moved from global static)
+    #[allow(dead_code)]
     pub first_log_done: bool,
 }
 
@@ -794,7 +798,7 @@ pub fn rebuild_styles(
                     Some(AppState::engine()),
                 );
                 let prev_registry2 = { state.lock_or_recover()?.group_registry.clone() };
-                if prev_registry2.is_empty() == false && group_registry.is_empty() {
+                if !prev_registry2.is_empty() && group_registry.is_empty() {
                     group_registry.merge_preserve(&prev_registry2);
                 }
                 all_classes = all_classes2;
@@ -803,7 +807,7 @@ pub fn rebuild_styles(
     }
     {
         let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
-        if prev_registry.is_empty() == false && group_registry.is_empty() {
+        if !prev_registry.is_empty() && group_registry.is_empty() {
             group_registry.merge_preserve(&prev_registry);
         }
     }
@@ -842,7 +846,7 @@ pub fn rebuild_styles(
                     Some(AppState::engine()),
                 );
                 let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
-                if prev_registry.is_empty() == false && group_registry.is_empty() {
+                if !prev_registry.is_empty() && group_registry.is_empty() {
                     group_registry.merge_preserve(&prev_registry);
                 }
                 all_classes = all_classes2;
@@ -908,7 +912,7 @@ pub fn rebuild_styles(
                 Some(AppState::engine()),
             );
             let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
-            if prev_registry.is_empty() == false && group_registry.is_empty() {
+            if !prev_registry.is_empty() && group_registry.is_empty() {
                 group_registry.merge_preserve(&prev_registry);
             }
             group_registry.remove_utility_members_from(&mut all_classes2);
@@ -1020,7 +1024,7 @@ pub fn rebuild_styles(
                         Some(AppState::engine()),
                     );
                     let prev_registry = { state.lock_or_recover()?.group_registry.clone() };
-                    if prev_registry.is_empty() == false && group_registry.is_empty() {
+                    if !prev_registry.is_empty() && group_registry.is_empty() {
                         group_registry.merge_preserve(&prev_registry);
                     }
                     group_registry.remove_utility_members_from(&mut all_classes2);
@@ -1238,7 +1242,7 @@ pub fn rebuild_styles(
             let (root_vars, dark_vars) = {
                 let engine = AppState::engine();
                 engine.generate_color_vars_for(
-                    class_vec.iter().collect::<Vec<_>>().iter().map(|s| *s),
+                    class_vec.iter().collect::<Vec<_>>().iter().copied(),
                 )
             };
             let mut theme_body = String::new();
@@ -1375,11 +1379,8 @@ pub fn rebuild_styles(
             let fragment_len = fragment_vec.len();
             let utilities_offset = state_guard.utilities_offset;
             let mut wrote = false;
-            if state_guard.last_css_hash != frag_hash {
-                state_guard.css_out.replace(&fragment_vec)?;
-                state_guard.last_css_hash = frag_hash;
-                wrote = true;
-            } else if config.force_full {
+            // Write if hash changed OR if force_full is set
+            if state_guard.last_css_hash != frag_hash || config.force_full {
                 state_guard.css_out.replace(&fragment_vec)?;
                 state_guard.last_css_hash = frag_hash;
                 wrote = true;
@@ -1398,21 +1399,7 @@ pub fn rebuild_styles(
                 || utilities_offset + 2 > fragment_len
             {
                 state_guard.css_out.flush_now()?;
-                let flush_time = flush_start.elapsed();
-                (
-                    css_write_timer.elapsed(),
-                    WriteStats {
-                        mode: "full",
-                        classes_written: class_vec.len(),
-                        bytes_written: fragment_vec.len(),
-                        sub1_label: "layers+gen",
-                        sub1: gen_layers_utils,
-                        sub2_label: Some("utilities"),
-                        sub2: Some(build_utilities),
-                        sub3_label: Some("flush"),
-                        sub3: Some(flush_time),
-                    },
-                );
+                // Note: WriteStats tuple removed - was unused dead code
             }
             let body_slice: &[u8] = if utilities_offset + 2 <= fragment_len {
                 &fragment_vec[utilities_offset..fragment_len - 2]

@@ -292,13 +292,7 @@ fn split_components(input: &str) -> Vec<&str> {
 }
 
 fn clamp01(value: f64) -> f64 {
-    if value <= 0.0 {
-        0.0
-    } else if value >= 1.0 {
-        1.0
-    } else {
-        value
-    }
+    value.clamp(0.0, 1.0)
 }
 
 fn parse_alpha_component(value: &str) -> Option<f64> {
@@ -470,7 +464,7 @@ fn parse_rgb_function(value: &str) -> Option<Argb> {
         1.0
     };
 
-    let red = parse_rgb_component(components.get(0)?.trim())?;
+    let red = parse_rgb_component(components.first()?.trim())?;
     let green = parse_rgb_component(components.get(1)?.trim())?;
     let blue = parse_rgb_component(components.get(2)?.trim())?;
 

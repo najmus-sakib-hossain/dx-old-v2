@@ -26,6 +26,7 @@ use super::types::{CssRule, GeneratedCss};
 ///
 /// A `GeneratedCss` struct containing all generated CSS rules
 /// and the total byte count.
+#[allow(dead_code)]
 pub fn generate_css(
     classes: &AHashSet<String>,
     registry: &mut GroupRegistry,

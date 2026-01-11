@@ -10,7 +10,7 @@ use std::io::{self, Read, Write};
 /// Encode a single u16 as varint
 ///
 /// # Returns
-/// * Vec<u8> containing 1-2 bytes
+/// * `Vec<u8>` containing 1-2 bytes
 pub fn encode_varint(value: u16) -> Vec<u8> {
     if value < 128 {
         // Single byte: 0xxxxxxx

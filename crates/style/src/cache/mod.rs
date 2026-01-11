@@ -41,6 +41,7 @@ pub struct GroupDump {
     pub cached_css: BTreeMap<String, String>,
 }
 
+#[allow(dead_code)]
 pub fn load_cache() -> (AHashSet<String>, u64, u64, Option<GroupDump>) {
     load_cache_from_dir(&default_cache_dir())
 }

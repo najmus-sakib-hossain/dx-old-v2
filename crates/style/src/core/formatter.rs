@@ -9,8 +9,8 @@ fn add_leading_zero_to_fractions(code: &str) -> String {
         if b == b'.' {
             let prev = out.last().copied();
             let next = bytes.get(i + 1).copied();
-            let prev_is_digit = prev.map_or(false, |ch| ch.is_ascii_digit());
-            let next_is_digit = next.map_or(false, |ch| ch.is_ascii_digit());
+            let prev_is_digit = prev.is_some_and(|ch| ch.is_ascii_digit());
+            let next_is_digit = next.is_some_and(|ch| ch.is_ascii_digit());
             if !prev_is_digit && next_is_digit {
                 out.push(b'0');
             }

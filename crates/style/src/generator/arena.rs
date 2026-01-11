@@ -49,7 +49,7 @@ impl<'arena> ArenaCssGenerator<'arena> {
     {
         self.buffer.clear();
 
-        let engine_opt = std::panic::catch_unwind(|| AppState::engine()).ok();
+        let engine_opt = std::panic::catch_unwind(AppState::engine).ok();
         let Some(engine) = engine_opt else {
             return self.buffer.as_slice();
         };
@@ -115,7 +115,7 @@ impl<'arena> ArenaCssGenerator<'arena> {
     pub fn generate_single(&mut self, class: &str, groups: &mut GroupRegistry) -> Option<&[u8]> {
         self.buffer.clear();
 
-        let engine_opt = std::panic::catch_unwind(|| AppState::engine()).ok();
+        let engine_opt = std::panic::catch_unwind(AppState::engine).ok();
         let engine = engine_opt?;
 
         if groups.is_internal_token(class) {

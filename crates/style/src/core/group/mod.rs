@@ -113,7 +113,7 @@ impl GroupRegistry {
     }
 
     pub fn set_dev_selectors(&mut self, selectors: AHashMap<String, String>) {
-        if !selectors.is_empty() {}
+        // Note: selectors.is_empty() check removed - placeholder for future logging
         let old_selectors = std::mem::replace(&mut self.dev_selectors, selectors);
 
         if old_selectors.is_empty() {
@@ -168,8 +168,8 @@ impl GroupRegistry {
                 if let Some(prev_def) = prev.definitions.get(k) {
                     if current_def.utilities == prev_def.utilities {
                         self.cached_css.entry(k.clone()).or_insert_with(|| v.clone());
-                    } else {
                     }
+                    // Note: empty else removed - utilities differ, skip caching
                     continue;
                 }
             }
@@ -601,7 +601,7 @@ impl GroupRegistry {
         let mut simple_block = String::new();
         if !simple_bodies.is_empty() {
             let selector_output =
-                combined_selector.as_deref().unwrap_or_else(|| alias_selector.as_str());
+                combined_selector.as_deref().unwrap_or(alias_selector.as_str());
             simple_block.push_str(selector_output);
             simple_block.push_str(" {\n");
             for body in &simple_bodies {
@@ -639,11 +639,11 @@ impl GroupRegistry {
         }
 
         if accumulated.trim().is_empty() {
-            if !missing_utils.is_empty() {}
+            // Note: missing_utils check removed - placeholder for future logging
             return None;
         }
 
-        let existing_clone = self.cached_css.get(class).map(|s| s.clone());
+        let existing_clone = self.cached_css.get(class).cloned();
         if let Some(ref old) = existing_clone {
             if old == &accumulated {
                 return Some(self.cached_css.get(class).unwrap().as_str());

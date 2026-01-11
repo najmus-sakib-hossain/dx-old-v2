@@ -22,6 +22,7 @@ use super::types::{GroupAnalysis, GroupInfo, RewritePlan};
 ///
 /// An `Option<RewritePlan>` containing the rewritten HTML if changes were made,
 /// or `None` if no changes are needed.
+#[allow(dead_code)]
 pub fn rewrite_html(
     html_bytes: &[u8],
     analysis: &GroupAnalysis,

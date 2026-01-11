@@ -37,7 +37,7 @@ impl GroupCollector {
             return;
         }
         self.events.push(GroupEvent {
-            stack: stack.iter().cloned().collect(),
+            stack: stack.to_vec(),
             token: token.to_string(),
             had_plus,
             full_class: full_class.to_string(),
@@ -1003,7 +1003,7 @@ fn classes_match(a: &ClassOccurrence, b: &ClassOccurrence, html_bytes: &[u8]) ->
         if range_a.len() != range_b.len() {
             return false;
         }
-        if &a_slice[range_a.clone()] != &b_slice[range_b.clone()] {
+        if a_slice[range_a.clone()] != b_slice[range_b.clone()] {
             return false;
         }
     }

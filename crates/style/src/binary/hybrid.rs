@@ -109,7 +109,7 @@ pub fn get_macro_csstext(macro_id: MacroId) -> Option<&'static str> {
 
 /// Encode style using hybrid approach
 ///
-/// Returns (opcode, data) where data is either a MacroId or Vec<StyleId>
+/// Returns (opcode, data) where data is either a MacroId or `Vec<StyleId>`
 pub fn encode_hybrid(ids: &[StyleId]) -> (StyleOpcode, Vec<u16>) {
     // Try macro first (most frequent patterns)
     if let Some(macro_id) = should_use_macro(ids) {

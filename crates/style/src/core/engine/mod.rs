@@ -211,7 +211,7 @@ impl StyleEngine {
     pub fn empty() -> Self {
         let override_path = std::env::var("DX_STYLE_DXM").ok();
         let default_path = override_path.as_deref().unwrap_or(".dx/style/style.dxm");
-        let file = File::options().read(true).write(false).create(true).open(default_path).ok();
+        let file = File::options().read(true).write(false).open(default_path).ok();
         let mmap = file.and_then(|f| unsafe { Mmap::map(&f).ok() });
         fn anon_read_only_mmap() -> Mmap {
             let anon = MmapOptions::new().len(1).map_anon().expect("failed to map anon page");
@@ -221,7 +221,7 @@ impl StyleEngine {
             precompiled: AHashMap::new(),
             _mmap: Arc::new(mmap.unwrap_or_else(|| {
                 let file =
-                    File::options().read(true).write(false).create(true).open(default_path).ok();
+                    File::options().read(true).write(false).open(default_path).ok();
                 if let Some(file) = file {
                     unsafe { Mmap::map(&file).unwrap_or_else(|_| anon_read_only_mmap()) }
                 } else {
@@ -369,8 +369,8 @@ impl StyleEngine {
             let mut iter = normalized.chars().peekable();
             while let Some(ch) = iter.next() {
                 if ch == '.' {
-                    let prev_is_digit = prev.map_or(false, |p| p.is_ascii_digit());
-                    let next_is_digit = iter.peek().map_or(false, |n| n.is_ascii_digit());
+                    let prev_is_digit = prev.is_some_and(|p| p.is_ascii_digit());
+                    let next_is_digit = iter.peek().is_some_and(|n| n.is_ascii_digit());
                     if !prev_is_digit && next_is_digit {
                         out.push('0');
                     }

@@ -12,13 +12,13 @@ use std::time::{Duration, SystemTime};
 /// Remote style reference parsed from class name
 #[derive(Debug, Clone, PartialEq)]
 pub enum RemoteRef {
-    /// @username:stylename[@version]
+    /// `@username:stylename[@version]`
     DxRegistry {
         username: String,
         stylename: String,
         version: Option<String>,
     },
-    /// @github:owner/repo:path[@ref]
+    /// `@github:owner/repo:path[@ref]`
     GitHub {
         owner: String,
         repo: String,

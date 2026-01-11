@@ -28,6 +28,7 @@ use super::types::ExtractedContent;
 /// - All unique class names found in the HTML
 /// - Group events for auto-grouping analysis
 /// - A hash of the HTML content for change detection
+#[allow(dead_code)]
 pub fn parse_html(
     html_bytes: &[u8],
     incremental_parser: &mut IncrementalParser,

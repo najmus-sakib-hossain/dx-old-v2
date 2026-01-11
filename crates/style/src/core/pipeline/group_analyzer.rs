@@ -28,6 +28,7 @@ use super::types::{ExtractedContent, GroupAnalysis};
 /// - The group registry with analyzed groups
 /// - Processed classes after group analysis
 /// - Suggested renames for group optimization
+#[allow(dead_code)]
 pub fn analyze_groups(
     content: &ExtractedContent,
     engine: &StyleEngine,
@@ -61,6 +62,7 @@ pub fn analyze_groups(
 /// # Returns
 ///
 /// A vector of (old_name, new_name) pairs for suggested renames
+#[allow(dead_code)]
 pub fn compute_suggested_renames(
     registry: &GroupRegistry,
     threshold: f64,

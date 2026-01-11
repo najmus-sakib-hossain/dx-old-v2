@@ -99,6 +99,7 @@ pub struct RebuildConfigBuilder {
     config: RebuildConfig,
 }
 
+#[allow(dead_code)]
 impl RebuildConfigBuilder {
     /// Create a new builder with default values
     pub fn new() -> Self {

@@ -5,6 +5,7 @@ use std::hash::Hasher;
 use std::io::Write;
 
 /// Get the default cache directory path
+#[allow(dead_code)]
 fn default_cache_dir() -> String {
     ".dx/cache".to_string()
 }
@@ -15,6 +16,7 @@ fn snapshot_path(cache_dir: &str) -> String {
 const MAGIC: u32 = 0x44585334;
 const VERSION: u16 = 4;
 
+#[allow(dead_code)]
 pub fn load_snapshot() -> Option<(AHashSet<String>, u64, u64)> {
     load_snapshot_from_dir(&default_cache_dir())
 }
@@ -60,6 +62,7 @@ pub fn load_snapshot_from_dir(cache_dir: &str) -> Option<(AHashSet<String>, u64,
     Some((set, html_hash, stored_checksum))
 }
 
+#[allow(dead_code)]
 pub fn save_snapshot(cache: &AHashSet<String>, html_hash: u64) {
     save_snapshot_to_dir(cache, html_hash, &default_cache_dir())
 }

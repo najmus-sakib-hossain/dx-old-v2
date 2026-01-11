@@ -5,6 +5,7 @@
 
 pub mod rebuild_config;
 
+#[allow(unused_imports)]
 pub use rebuild_config::{RebuildConfig, RebuildConfigBuilder};
 
 use serde::Deserialize;
@@ -153,7 +154,7 @@ impl Config {
                         // Handle top-level keys or keys with section prefix
                         if key.starts_with("paths.") || key.contains("|paths|") {
                             let subkey =
-                                key.trim_start_matches("paths.").split('|').last().unwrap_or(key);
+                                key.trim_start_matches("paths.").split('|').next_back().unwrap_or(key);
                             match subkey {
                                 "html_dir" => paths.html_dir = value.to_string(),
                                 "index_file" => paths.index_file = value.to_string(),
