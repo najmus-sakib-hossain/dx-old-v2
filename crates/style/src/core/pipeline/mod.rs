@@ -20,7 +20,7 @@ pub mod types;
 
 // Re-export key types for convenience
 pub use types::{
-    CssRule, ExtractedContent, GeneratedCss, GroupAnalysis, GroupInfo, RebuildResult,
+    CssRule, ExtractedContent, FormatStatus, GeneratedCss, GroupAnalysis, GroupInfo, RebuildResult,
     RebuildStats, RewritePlan, WriteMode,
 };
 
@@ -111,6 +111,7 @@ pub fn rebuild_styles_pipeline(
                 classes_added: 0,
                 classes_removed: 0,
                 stats,
+                format_status: types::FormatStatus::NotFormatted,
             });
         }
     }
@@ -165,6 +166,7 @@ pub fn rebuild_styles_pipeline(
         classes_added: added.len(),
         classes_removed: removed.len(),
         stats,
+        format_status: types::FormatStatus::NotFormatted, // Set by caller after CSS write
     })
 }
 
@@ -255,6 +257,7 @@ mod proptests {
                 classes_added,
                 classes_removed,
                 stats: RebuildStats::default(),
+                format_status: types::FormatStatus::NotFormatted,
             };
 
             // The html_modified flag should match what was set

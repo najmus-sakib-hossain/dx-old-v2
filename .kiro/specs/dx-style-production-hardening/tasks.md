@@ -230,14 +230,14 @@ This implementation plan transforms the dx-style codebase from a working prototy
     - Target: fewer than 10 suppressions
     - _Requirements: 6.1, 6.5_
 
-- [ ] 14. Update main.rs Entry Point
-  - [ ] 14.1 Consolidate env var reading
+- [-] 14. Update main.rs Entry Point
+  - [x] 14.1 Consolidate env var reading
     - Move all `std::env::var` calls to start of main()
     - Create `RebuildConfig::from_env()` once
     - Pass config to all functions that need it
     - _Requirements: 2.4, 2.5_
 
-  - [ ] 14.2 Remove unsafe env var manipulation
+  - [-] 14.2 Remove unsafe env var manipulation
     - Remove `unsafe { std::env::set_var(...) }` blocks
     - Pass configuration through function parameters instead
     - _Requirements: 2.5_

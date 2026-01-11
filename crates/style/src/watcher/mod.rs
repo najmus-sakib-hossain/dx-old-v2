@@ -4,6 +4,7 @@
 //! Supports debounced events, polling mode, and raw event mode for different
 //! performance characteristics.
 
+use crate::config::RebuildConfig;
 use crate::core::{rebuild_styles, AppState};
 use colored::Colorize;
 use notify::RecursiveMode;
@@ -18,6 +19,7 @@ use crate::config::Config;
 pub fn start(
     state: Arc<Mutex<AppState>>,
     config: Config,
+    rebuild_config: RebuildConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if let Ok(poll_ms_str) = std::env::var("DX_WATCH_POLL_MS") {
         if let Ok(interval_ms) = poll_ms_str.parse::<u64>() {
@@ -32,7 +34,7 @@ pub fn start(
                         if last_mtime.map(|t| t != modified).unwrap_or(true) {
                             last_mtime = Some(modified);
                             if let Err(e) =
-                                rebuild_styles(state.clone(), &config.paths.index_file, false)
+                                rebuild_styles(state.clone(), &config.paths.index_file, false, &rebuild_config)
                             {
                                 eprintln!("{} {}", "Error rebuilding styles:".red(), e);
                             }
@@ -64,7 +66,7 @@ pub fn start(
                     if relevant && last_trigger.elapsed() >= min_gap {
                         last_trigger = Instant::now();
                         if let Err(e) =
-                            rebuild_styles(state.clone(), &config.paths.index_file, false)
+                            rebuild_styles(state.clone(), &config.paths.index_file, false, &rebuild_config)
                         {
                             eprintln!("{} {}", "Error rebuilding styles:".red(), e);
                         }
@@ -106,7 +108,7 @@ pub fn start(
                     }
                 }
                 if relevant {
-                    if let Err(e) = rebuild_styles(state.clone(), &config.paths.index_file, false) {
+                    if let Err(e) = rebuild_styles(state.clone(), &config.paths.index_file, false, &rebuild_config) {
                         eprintln!("{} {}", "Error rebuilding styles:".red(), e);
                     }
                 }

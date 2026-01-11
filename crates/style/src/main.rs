@@ -14,7 +14,7 @@ mod serializer;
 mod telemetry;
 mod watcher;
 
-use crate::config::Config;
+use crate::config::{Config, RebuildConfig};
 use core::{rebuild_styles, set_base_layer_present, set_properties_layer_present, AppState};
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 use std::thread;
@@ -50,6 +50,7 @@ fn start_delayed_formatter(
     interval_ms: u64,
     debounce_ms: u64,
     force_write: bool,
+    base_config: RebuildConfig,
 ) {
     if interval_ms == 0 {
         return;
@@ -90,21 +91,20 @@ fn start_delayed_formatter(
             last_run = Instant::now();
             last_classes_checksum = current_checksum;
             let start = Instant::now();
-            unsafe {
-                std::env::set_var("DX_FORCE_FORMAT", "1");
-                std::env::set_var("DX_SILENT_FORMAT", "1");
-                if force_write {
-                    std::env::set_var("DX_FORCE_FULL", "1");
-                }
-            }
-            let _ = rebuild_styles(state.clone(), &index_path, false);
-            unsafe {
-                std::env::remove_var("DX_FORCE_FORMAT");
-                std::env::remove_var("DX_SILENT_FORMAT");
-                if force_write {
-                    std::env::remove_var("DX_FORCE_FULL");
-                }
-            }
+            
+            // Create a config for this formatter run with force_format and silent enabled
+            let formatter_config = RebuildConfig::builder()
+                .force_format(true)
+                .silent(true)
+                .force_full(force_write || base_config.force_full)
+                .debug(base_config.debug)
+                .disable_incremental(base_config.disable_incremental)
+                .group_rename_threshold(base_config.group_rename_threshold)
+                .aggressive_rewrite(base_config.aggressive_rewrite)
+                .utility_overlap_threshold(base_config.utility_overlap_threshold)
+                .build();
+            
+            let _ = rebuild_styles(state.clone(), &index_path, false, &formatter_config);
             let _dur = start.elapsed();
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -114,11 +114,21 @@ fn start_delayed_formatter(
 fn main() -> Result<(), MainError> {
     let config = Config::load().unwrap_or_else(|_| Config::default());
 
-    unsafe {
-        std::env::set_var("DX_CACHE_DIR", config.resolved_cache_dir());
-        let style_bin = format!("{}/style.bin", config.resolved_style_dir());
-        std::env::set_var("DX_STYLE_BIN", style_bin);
-    }
+    // Consolidate all environment variable reading at the start of main()
+    // Create RebuildConfig once from environment variables with explicit paths (Requirements 2.4, 2.5)
+    let cache_dir = config.resolved_cache_dir().to_string();
+    let style_bin = format!("{}/style.bin", config.resolved_style_dir());
+    let rebuild_config = RebuildConfig::from_env_with_paths(cache_dir.clone(), style_bin.clone());
+    
+    // Read additional env vars needed for initialization
+    let mmap_threshold = std::env::var("DX_MMAP_THRESHOLD")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok());
+    let dump_state_on_start = std::env::var("DX_DUMP_STATE_ON_START").is_ok();
+    let validator_log = std::env::var("DX_VALIDATOR_LOG")
+        .ok()
+        .map(|v| v == "1")
+        .unwrap_or(false);
 
     if !Path::new(&config.paths.css_file).exists() {
         File::create(&config.paths.css_file).map_err(|e| MainError::FileCreateError {
@@ -133,10 +143,8 @@ fn main() -> Result<(), MainError> {
         })?;
     }
 
-    if let Ok(val) = std::env::var("DX_MMAP_THRESHOLD") {
-        if let Ok(parsed) = val.parse::<u64>() {
-            core::output::set_mmap_threshold(parsed);
-        }
+    if let Some(threshold) = mmap_threshold {
+        core::output::set_mmap_threshold(threshold);
     }
     let css_out = core::output::CssOutput::open(&config.paths.css_file).map_err(|e| {
         MainError::CssOutputError {
@@ -146,7 +154,7 @@ fn main() -> Result<(), MainError> {
     })?;
 
     let (preloaded_cache, preloaded_hash, preloaded_checksum, preloaded_groups) =
-        cache::load_cache();
+        cache::load_cache_from_dir(&cache_dir);
 
     let existing_css_hash = {
         use ahash::AHasher;
@@ -275,7 +283,7 @@ fn main() -> Result<(), MainError> {
         first_log_done: false,
     }));
 
-    if std::env::var("DX_DUMP_STATE_ON_START").is_ok() {
+    if dump_state_on_start {
         let s = app_state.lock().unwrap();
         let dump = serde_json::json!({
             "html_hash": s.html_hash,
@@ -285,7 +293,7 @@ fn main() -> Result<(), MainError> {
         return Ok(());
     }
 
-    rebuild_styles(app_state.clone(), &config.paths.index_file, true)?;
+    rebuild_styles(app_state.clone(), &config.paths.index_file, true, &rebuild_config)?;
     start_delayed_formatter(
         app_state.clone(),
         config.paths.index_file.clone(),
@@ -293,16 +301,17 @@ fn main() -> Result<(), MainError> {
         config.format_interval_ms(),
         config.format_debounce_ms(),
         config.format_force_write(),
+        rebuild_config.clone(),
     );
 
-    start_css_validator(app_state.clone());
+    start_css_validator(app_state.clone(), validator_log, rebuild_config.clone());
 
-    watcher::start(app_state, config).map_err(MainError::WatcherError)?;
+    watcher::start(app_state, config, rebuild_config).map_err(MainError::WatcherError)?;
 
     Ok(())
 }
 
-fn start_css_validator(state: Arc<Mutex<AppState>>) {
+fn start_css_validator(state: Arc<Mutex<AppState>>, validator_log: bool, base_config: RebuildConfig) {
     const INTERVAL: Duration = Duration::from_millis(1500);
     thread::spawn(move || {
         let mut last_check = Instant::now() - INTERVAL;
@@ -380,8 +389,6 @@ fn start_css_validator(state: Arc<Mutex<AppState>>) {
                 }
                 i += 1;
             }
-            let validator_log =
-                std::env::var("DX_VALIDATOR_LOG").ok().map(|v| v == "1").unwrap_or(false);
             if strict_ok {
                 if let Some((_, last_end)) = layer_ranges.iter().max_by_key(|r| r.1) {
                     let trailing = &text[*last_end..];
@@ -397,18 +404,22 @@ fn start_css_validator(state: Arc<Mutex<AppState>>) {
                 if validator_log {
                     eprintln!("[validator] generator error -> forcing rebuild");
                 }
-                unsafe {
-                    std::env::set_var("DX_FORCE_FORMAT", "1");
-                }
+                // Create a config for the validator rebuild with force_format enabled
+                let validator_config = RebuildConfig::builder()
+                    .force_format(true)
+                    .debug(base_config.debug)
+                    .disable_incremental(base_config.disable_incremental)
+                    .group_rename_threshold(base_config.group_rename_threshold)
+                    .aggressive_rewrite(base_config.aggressive_rewrite)
+                    .utility_overlap_threshold(base_config.utility_overlap_threshold)
+                    .build();
+                
                 let index_file = if let Ok(cfg) = crate::config::Config::load() {
                     cfg.paths.index_file
                 } else {
                     "index.html".to_string()
                 };
-                let _ = rebuild_styles(state.clone(), &index_file, true);
-                unsafe {
-                    std::env::remove_var("DX_FORCE_FORMAT");
-                }
+                let _ = rebuild_styles(state.clone(), &index_file, true, &validator_config);
             } else {
                 if validator_log {
                     eprintln!("[validator] user manual error -> commenting out invalid part");

@@ -22,6 +22,10 @@ pub struct RebuildConfig {
     pub aggressive_rewrite: bool,
     /// Utility overlap threshold for group rewriting
     pub utility_overlap_threshold: f64,
+    /// Cache directory path (passed explicitly instead of via env var)
+    pub cache_dir: String,
+    /// Style binary path (passed explicitly instead of via env var)
+    pub style_bin_path: String,
 }
 
 impl Default for RebuildConfig {
@@ -35,6 +39,8 @@ impl Default for RebuildConfig {
             group_rename_threshold: 0.6,
             aggressive_rewrite: false,
             utility_overlap_threshold: 0.5,
+            cache_dir: ".dx/cache".to_string(),
+            style_bin_path: ".dx/style/style.bin".to_string(),
         }
     }
 }
@@ -68,7 +74,21 @@ impl RebuildConfig {
                 .ok()
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(0.5),
+            // These will be set by the caller after loading Config
+            cache_dir: ".dx/cache".to_string(),
+            style_bin_path: ".dx/style/style.bin".to_string(),
         }
+    }
+
+    /// Create RebuildConfig from environment variables with explicit paths
+    ///
+    /// This is the preferred method for CLI entry points as it allows
+    /// passing paths explicitly rather than through environment variables.
+    pub fn from_env_with_paths(cache_dir: String, style_bin_path: String) -> Self {
+        let mut config = Self::from_env();
+        config.cache_dir = cache_dir;
+        config.style_bin_path = style_bin_path;
+        config
     }
 }
 
@@ -130,6 +150,18 @@ impl RebuildConfigBuilder {
     /// Set utility overlap threshold for group rewriting (0.0 - 1.0)
     pub fn utility_overlap_threshold(mut self, value: f64) -> Self {
         self.config.utility_overlap_threshold = value.clamp(0.0, 1.0);
+        self
+    }
+
+    /// Set cache directory path
+    pub fn cache_dir(mut self, value: impl Into<String>) -> Self {
+        self.config.cache_dir = value.into();
+        self
+    }
+
+    /// Set style binary path
+    pub fn style_bin_path(mut self, value: impl Into<String>) -> Self {
+        self.config.style_bin_path = value.into();
         self
     }
 

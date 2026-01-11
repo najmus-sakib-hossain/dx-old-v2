@@ -356,6 +356,7 @@ pub fn rebuild_styles(
     state: Arc<Mutex<AppState>>,
     index_path: &str,
     is_initial_run: bool,
+    config: &crate::config::RebuildConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Check if we should suppress logging for this run (set by previous HTML grouping rewrite)
     let suppress_this_run = SUPPRESS_NEXT_LOG.swap(false, Ordering::Relaxed);
@@ -396,8 +397,7 @@ pub fn rebuild_styles(
     };
     let hash_duration = hash_timer.elapsed();
 
-    let force_full = std::env::var("DX_FORCE_FULL").ok().as_deref() == Some("1")
-        || std::env::var("DX_FORCE_FORMAT").ok().as_deref() == Some("1");
+    let force_full = config.force_full || config.force_format;
     {
         let state_guard = state.lock_or_recover()?;
         let html_same = state_guard.html_hash == new_html_hash;
@@ -420,7 +420,7 @@ pub fn rebuild_styles(
     let parse_extract_duration = parse_timer.elapsed();
 
     // Log incremental parsing stats if enabled
-    if std::env::var("DX_DEBUG").ok().as_deref() == Some("1") {
+    if config.debug {
         let stats = {
             let state_guard = state.lock_or_recover()?;
             state_guard.incremental_parser.stats().clone()
@@ -477,10 +477,7 @@ pub fn rebuild_styles(
             }
         }
         if !current_defs_norm.is_empty() {
-            let threshold: f64 = std::env::var("DX_GROUP_RENAME_SIMILARITY")
-                .ok()
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(0.6);
+            let threshold: f64 = config.group_rename_threshold;
             let mut html_out = html_string_in.clone();
             let mut modified = false;
             let grouped_calls = find_grouped_calls_in_text(&html_string_in);
@@ -531,7 +528,7 @@ pub fn rebuild_styles(
                     if let Some(exact_alias) = current_defs_map.get(&sig) {
                         best_alias = Some(exact_alias.clone());
                         best_score = 1.0;
-                        if std::env::var("DX_DEBUG").ok().as_deref() == Some("1") {
+                        if config.debug {
                             eprintln!(
                                 "[dx-style-debug] exact-match fallback for @{} -> {} sig='{}'",
                                 old_name, exact_alias, sig
@@ -663,17 +660,13 @@ pub fn rebuild_styles(
                         best_alias = Some(cand_alias.clone());
                     }
                 }
-                let threshold: f64 = std::env::var("DX_GROUP_RENAME_SIMILARITY")
-                    .ok()
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(0.6);
-                let allow_aggressive_env =
-                    std::env::var("DX_GROUP_AGGRESSIVE_REWRITE").ok().as_deref() == Some("1");
+                let threshold: f64 = config.group_rename_threshold;
+                let allow_aggressive_env = config.aggressive_rewrite;
                 if let Some(new_name) = best_alias {
                     if (best_score >= threshold && new_name.as_str() != old_name.as_str())
                         || allow_aggressive_env
                     {
-                        if std::env::var("DX_DEBUG").ok().as_deref() == Some("1") {
+                        if config.debug {
                             eprintln!(
                                 "[dx-style-debug] candidate rename: {} -> {} score={} threshold={} allow_aggressive={}",
                                 old_name, new_name, best_score, threshold, allow_aggressive_env
@@ -715,11 +708,7 @@ pub fn rebuild_styles(
                             modified = true;
                         }
 
-                        let overlap_threshold: f64 =
-                            std::env::var("DX_GROUP_REWRITE_UTILITY_OVERLAP")
-                                .ok()
-                                .and_then(|s| s.parse().ok())
-                                .unwrap_or(0.5);
+                        let overlap_threshold: f64 = config.utility_overlap_threshold;
                         let mut prev_set: AHashSet<String> = AHashSet::default();
                         if let Some(prev_def) =
                             prev_registry.definitions().find(|(n, _)| *n == old_name)
@@ -738,7 +727,7 @@ pub fn rebuild_styles(
                             }
                         }
                         if !prev_set.is_empty() {
-                            if std::env::var("DX_DEBUG").ok().as_deref() == Some("1") {
+                            if config.debug {
                                 eprintln!(
                                     "[dx-style-debug] prev_set for '{}' = {:?}",
                                     old_name, prev_set
@@ -759,7 +748,7 @@ pub fn rebuild_styles(
                                 }
                                 let overlap = (match_count as f64) / (total as f64);
                                 if overlap >= overlap_threshold && match_count > 0 {
-                                    if std::env::var("DX_DEBUG").ok().as_deref() == Some("1") {
+                                    if config.debug {
                                         eprintln!(
                                             "[dx-style-debug] class attr '{}' total={} match_count={} overlap={} -> will replace",
                                             classes_str, total, match_count, overlap
@@ -928,8 +917,7 @@ pub fn rebuild_styles(
     }
 
     {
-        let aggressive_env =
-            std::env::var("DX_GROUP_AGGRESSIVE_REWRITE").ok().as_deref() == Some("1");
+        let aggressive_env = config.aggressive_rewrite;
         if aggressive_env {
             let mut group_sets: Vec<(String, AHashSet<String>)> = Vec::new();
             let mut alias_names: AHashSet<String> = AHashSet::default();
@@ -957,10 +945,7 @@ pub fn rebuild_styles(
             }
 
             if !group_sets.is_empty() {
-                let overlap_threshold: f64 = std::env::var("DX_GROUP_REWRITE_UTILITY_OVERLAP")
-                    .ok()
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(0.5);
+                let overlap_threshold: f64 = config.utility_overlap_threshold;
                 let html_string = String::from_utf8_lossy(&html_bytes).to_string();
                 let original_html_string = html_string.clone();
                 let mut new_html = html_string.clone();
@@ -1013,7 +998,7 @@ pub fn rebuild_styles(
                                 let new_attr = format!("class=\"{}\"", out_items.join(" "));
                                 new_html = new_html.replacen(&full, &new_attr, 1);
                                 any_mod = true;
-                                if std::env::var("DX_DEBUG").ok().as_deref() == Some("1") {
+                                if config.debug {
                                     eprintln!(
                                         "[dx-style-debug] aggressive replaced '{}' -> {}",
                                         full, new_attr
@@ -1124,7 +1109,7 @@ pub fn rebuild_styles(
         let s = state.lock_or_recover()?;
         s.css_index.len() != s.class_cache.len()
     };
-    let force_format = std::env::var("DX_FORCE_FORMAT").ok().as_deref() == Some("1");
+    let force_format = config.force_format;
     if !force_format && added.is_empty() && removed.is_empty() && !css_incomplete {
         let mut state_guard = state.lock_or_recover()?;
         let mut h = AHasher::default();
@@ -1394,19 +1379,18 @@ pub fn rebuild_styles(
                 state_guard.css_out.replace(&fragment_vec)?;
                 state_guard.last_css_hash = frag_hash;
                 wrote = true;
-            } else if std::env::var("DX_FORCE_FULL").ok().as_deref() == Some("1") {
+            } else if config.force_full {
                 state_guard.css_out.replace(&fragment_vec)?;
                 state_guard.last_css_hash = frag_hash;
                 wrote = true;
             }
             if force_format {
-                unsafe {
-                    if wrote {
-                        std::env::set_var("DX_FORMAT_STATUS", "rewritten");
-                    } else {
-                        std::env::set_var("DX_FORMAT_STATUS", "unchanged");
-                    }
-                }
+                // Format status is now tracked internally rather than via env var
+                // External tools should check the CSS file modification time or use
+                // the RebuildResult.format_status field when using the pipeline API
+                let _format_status = if wrote { "rewritten" } else { "unchanged" };
+                // Note: Previously this set DX_FORMAT_STATUS env var, but that was
+                // removed as part of eliminating unsafe env var manipulation (Req 2.5)
             }
             state_guard.css_index.clear();
             if utilities_offset >= fragment_len
@@ -1662,7 +1646,7 @@ pub fn rebuild_styles(
     // Suppress logging if:
     // 1. HTML was rewritten by grouping feature in THIS run (html_was_rewritten)
     // 2. This run was triggered by a previous HTML grouping rewrite (suppress_this_run)
-    let silent_format = std::env::var("DX_SILENT_FORMAT").ok().as_deref() == Some("1");
+    let silent_format = config.silent;
     let suppress_log = html_was_rewritten || suppress_this_run;
 
     if !suppress_log && !silent_format && !FIRST_LOG_DONE.load(Ordering::Relaxed) {

@@ -69,6 +69,28 @@ pub struct CssRule {
     pub css: String,
 }
 
+/// Format status indicating what happened during a format operation
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormatStatus {
+    /// CSS was rewritten
+    Rewritten,
+    /// CSS was unchanged
+    Unchanged,
+    /// No format operation was performed
+    NotFormatted,
+}
+
+impl FormatStatus {
+    /// Convert to string representation (for compatibility with external tools)
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            FormatStatus::Rewritten => "rewritten",
+            FormatStatus::Unchanged => "unchanged",
+            FormatStatus::NotFormatted => "not_formatted",
+        }
+    }
+}
+
 /// Result of the entire rebuild operation
 #[derive(Debug)]
 pub struct RebuildResult {
@@ -80,6 +102,8 @@ pub struct RebuildResult {
     pub classes_removed: usize,
     /// Processing statistics
     pub stats: RebuildStats,
+    /// Format status (replaces DX_FORMAT_STATUS env var)
+    pub format_status: FormatStatus,
 }
 
 /// Statistics from rebuild operation

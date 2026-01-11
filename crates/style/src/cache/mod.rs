@@ -11,12 +11,13 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 
-fn cache_dir() -> String {
-    std::env::var("DX_CACHE_DIR").unwrap_or_else(|_| ".dx/cache".to_string())
+/// Get the default cache directory path
+pub fn default_cache_dir() -> String {
+    ".dx/cache".to_string()
 }
 
-fn cache_file_path() -> String {
-    format!("{}/cache.json", cache_dir())
+fn cache_file_path(cache_dir: &str) -> String {
+    format!("{}/cache.json", cache_dir)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -41,10 +42,15 @@ pub struct GroupDump {
 }
 
 pub fn load_cache() -> (AHashSet<String>, u64, u64, Option<GroupDump>) {
-    if let Some((set, html_hash, checksum)) = snapshot::load_snapshot() {
+    load_cache_from_dir(&default_cache_dir())
+}
+
+/// Load cache from a specific directory
+pub fn load_cache_from_dir(cache_dir: &str) -> (AHashSet<String>, u64, u64, Option<GroupDump>) {
+    if let Some((set, html_hash, checksum)) = snapshot::load_snapshot_from_dir(cache_dir) {
         return (set, html_hash, checksum, None);
     }
-    if let Ok(mut f) = File::open(cache_file_path()) {
+    if let Ok(mut f) = File::open(cache_file_path(cache_dir)) {
         let mut buf = String::new();
         if f.read_to_string(&mut buf).is_ok() {
             if let Ok(dump) = serde_json::from_str::<CacheDump>(&buf) {
@@ -70,17 +76,27 @@ pub fn save_cache(
     html_hash: u64,
     groups: Option<&GroupDump>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    save_cache_to_dir(cache, html_hash, groups, &default_cache_dir())
+}
+
+/// Save cache to a specific directory
+pub fn save_cache_to_dir(
+    cache: &AHashSet<String>,
+    html_hash: u64,
+    groups: Option<&GroupDump>,
+    cache_dir: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let dump = CacheDump {
         classes: cache.iter().cloned().collect(),
         html_hash,
         groups: groups.cloned(),
     };
     let bytes = serde_json::to_string(&dump)?.into_bytes();
-    if let Err(e) = fs::create_dir_all(cache_dir()) {
+    if let Err(e) = fs::create_dir_all(cache_dir) {
         return Err(Box::new(e));
     }
-    let mut f = File::create(cache_file_path())?;
+    let mut f = File::create(cache_file_path(cache_dir))?;
     f.write_all(&bytes)?;
-    snapshot::save_snapshot(cache, html_hash);
+    snapshot::save_snapshot_to_dir(cache, html_hash, cache_dir);
     Ok(())
 }
