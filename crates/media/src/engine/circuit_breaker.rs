@@ -142,23 +142,66 @@ impl CircuitBreaker {
     /// Record a failed request.
     ///
     /// Increments the failure count and opens the circuit if the threshold is reached.
+    ///
+    /// # Lock Poisoning Recovery
+    ///
+    /// If the internal lock is poisoned, this method recovers by extracting
+    /// the inner state and continuing with the failure recording logic.
     pub fn record_failure(&self) {
         let count = self.failure_count.fetch_add(1, Ordering::Relaxed) + 1;
         self.last_failure.store(Self::current_timestamp(), Ordering::Relaxed);
 
-        let current_state = *self.state.read().unwrap();
+        let current_state = match self.state.read() {
+            Ok(guard) => *guard,
+            Err(poisoned) => {
+                warn!(
+                    "Circuit breaker lock was poisoned during record_failure read, recovering state"
+                );
+                *poisoned.into_inner()
+            }
+        };
+        
         if current_state == CircuitState::HalfOpen {
             // Failed during half-open test, go back to open
-            *self.state.write().unwrap() = CircuitState::Open;
+            match self.state.write() {
+                Ok(mut guard) => *guard = CircuitState::Open,
+                Err(poisoned) => {
+                    warn!(
+                        "Circuit breaker lock was poisoned during record_failure write, recovering to Open"
+                    );
+                    *poisoned.into_inner() = CircuitState::Open;
+                }
+            }
         } else if count >= self.failure_threshold {
-            *self.state.write().unwrap() = CircuitState::Open;
+            match self.state.write() {
+                Ok(mut guard) => *guard = CircuitState::Open,
+                Err(poisoned) => {
+                    warn!(
+                        "Circuit breaker lock was poisoned during threshold check, recovering to Open"
+                    );
+                    *poisoned.into_inner() = CircuitState::Open;
+                }
+            }
         }
     }
 
     /// Get the current state of the circuit breaker.
+    ///
+    /// # Lock Poisoning Recovery
+    ///
+    /// If the internal lock is poisoned, this method recovers by extracting
+    /// the inner state and returning it.
     #[must_use]
     pub fn state(&self) -> CircuitState {
-        *self.state.read().unwrap()
+        match self.state.read() {
+            Ok(guard) => *guard,
+            Err(poisoned) => {
+                warn!(
+                    "Circuit breaker lock was poisoned during state read, recovering"
+                );
+                *poisoned.into_inner()
+            }
+        }
     }
 
     /// Get the current failure count.
@@ -168,10 +211,23 @@ impl CircuitBreaker {
     }
 
     /// Reset the circuit breaker to its initial state.
+    ///
+    /// # Lock Poisoning Recovery
+    ///
+    /// If the internal lock is poisoned, this method recovers by extracting
+    /// the inner state and resetting it to Closed.
     pub fn reset(&self) {
         self.failure_count.store(0, Ordering::Relaxed);
         self.last_failure.store(0, Ordering::Relaxed);
-        *self.state.write().unwrap() = CircuitState::Closed;
+        match self.state.write() {
+            Ok(mut guard) => *guard = CircuitState::Closed,
+            Err(poisoned) => {
+                warn!(
+                    "Circuit breaker lock was poisoned during reset, recovering to Closed state"
+                );
+                *poisoned.into_inner() = CircuitState::Closed;
+            }
+        }
     }
 
     /// Get the current Unix timestamp in seconds.

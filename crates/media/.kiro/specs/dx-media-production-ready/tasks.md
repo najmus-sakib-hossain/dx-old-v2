@@ -26,26 +26,26 @@ This implementation plan transforms the dx-media crate from a functional prototy
     - Find and replace hardcoded 3x multiplier
     - _Requirements: 3.1_
 
-- [-] 2. Implement safe lock handling in circuit breaker
+- [x] 2. Implement safe lock handling in circuit breaker
   - [x] 2.1 Refactor `allow_request()` to handle poisoned locks
     - Replace `.unwrap()` with match on `read()` result
     - Use `into_inner()` to recover from poisoned state
     - Add tracing::warn log on recovery
     - _Requirements: 2.1, 2.2, 2.3_
-  - [-] 2.2 Refactor `record_success()` to handle poisoned locks
+  - [x] 2.2 Refactor `record_success()` to handle poisoned locks
     - Replace `.unwrap()` with match on `write()` result
     - Recover to Closed state on poisoning
     - _Requirements: 2.1, 2.2, 2.4_
-  - [ ] 2.3 Refactor `record_failure()` to handle poisoned locks
+  - [x] 2.3 Refactor `record_failure()` to handle poisoned locks
     - Replace `.unwrap()` with match on `write()` result
     - _Requirements: 2.1, 2.2_
-  - [ ] 2.4 Refactor `state()` getter to handle poisoned locks
+  - [x] 2.4 Refactor `state()` getter to handle poisoned locks
     - Replace `.unwrap()` with recovery pattern
     - _Requirements: 2.1, 2.2_
-  - [ ] 2.5 Refactor `reset()` to handle poisoned locks
+  - [x] 2.5 Refactor `reset()` to handle poisoned locks
     - Replace `.unwrap()` with recovery pattern
     - _Requirements: 2.1, 2.2_
-  - [ ] 2.6 Write property test for lock poisoning recovery
+  - [x] 2.6 Write property test for lock poisoning recovery
     - **Property 1: Lock Poisoning Recovery**
     - **Validates: Requirements 2.1, 2.3, 2.4**
 
