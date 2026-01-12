@@ -6,7 +6,7 @@
 
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use dx_www_packet::{SlotDef, SlotType, Template};
-use dx_www_server::ssr::{inflate_html, inflate_page, StateData};
+use dx_www_server::{inflate_html, inflate_page, StateData};
 
 /// Generate a template with the given number of slots
 fn generate_template(num_slots: usize) -> Template {

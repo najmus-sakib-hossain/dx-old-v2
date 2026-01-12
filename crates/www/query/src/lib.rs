@@ -708,8 +708,7 @@ pub mod sql_safety {
         input
             .replace('\'', "''")
             .replace('\\', "\\\\")
-            .replace('\0', "")
-            .replace(';', "")
+            .replace(['\0', ';'], "")
     }
 }
 

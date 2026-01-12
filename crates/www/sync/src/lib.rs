@@ -279,7 +279,7 @@ impl WebSocketConnection {
         let jitter_range = (capped as f64 * config.jitter) as u64;
         let jitter = if jitter_range > 0 {
             // Simple deterministic jitter based on connection id
-            (self.id % jitter_range) as u64
+            self.id % jitter_range
         } else {
             0
         };
