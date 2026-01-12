@@ -11,6 +11,10 @@ categories = ["wasm", "no-std"]
 
 [lib]
 crate-type = ["cdylib"]
+# Disable tests for this crate - it only runs in WASM environment
+# Tests for WASM client functionality are in the tests/ crate with mock host functions
+test = false
+doctest = false
 
 [dependencies]
 # ZERO dependencies - pure NO_STD

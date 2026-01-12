@@ -53,7 +53,7 @@ fn test_hbtp_full_request_response_cycle() {
     let mut protocol = HbtpProtocol::new();
 
     // Register a handler for RPC calls
-    protocol.route(HbtpOpcode::RpcCall, |header, payload| {
+    protocol.route(HbtpOpcode::RpcCall, |_header, payload| {
         // Echo the payload back
         Ok(payload.to_vec())
     });

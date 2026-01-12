@@ -323,16 +323,27 @@ impl ErrorHandler {
 
     /// Remove file paths from a message.
     fn remove_file_paths(&self, message: &str) -> String {
-        // Simple heuristic: replace anything that looks like a file path
+        use once_cell::sync::Lazy;
+        
+        // Compile regex patterns once and reuse
+        static UNIX_PATH_PATTERN: Lazy<Option<regex_lite::Regex>> = Lazy::new(|| {
+            regex_lite::Regex::new(r"/[a-zA-Z0-9_\-/]+\.[a-zA-Z]+").ok()
+        });
+        static WINDOWS_PATH_PATTERN: Lazy<Option<regex_lite::Regex>> = Lazy::new(|| {
+            regex_lite::Regex::new(r"[A-Za-z]:\\[a-zA-Z0-9_\-\\/]+\.[a-zA-Z]+").ok()
+        });
+        
         let mut result = message.to_string();
         
         // Unix-style paths (e.g., /home/user/file.txt)
-        let unix_path_pattern = regex_lite::Regex::new(r"/[a-zA-Z0-9_\-/]+\.[a-zA-Z]+").unwrap();
-        result = unix_path_pattern.replace_all(&result, "[path]").to_string();
+        if let Some(ref pattern) = *UNIX_PATH_PATTERN {
+            result = pattern.replace_all(&result, "[path]").to_string();
+        }
         
         // Windows-style paths (e.g., C:\Users\admin\file.txt)
-        let windows_path_pattern = regex_lite::Regex::new(r"[A-Za-z]:\\[a-zA-Z0-9_\-\\/]+\.[a-zA-Z]+").unwrap();
-        result = windows_path_pattern.replace_all(&result, "[path]").to_string();
+        if let Some(ref pattern) = *WINDOWS_PATH_PATTERN {
+            result = pattern.replace_all(&result, "[path]").to_string();
+        }
         
         result
     }

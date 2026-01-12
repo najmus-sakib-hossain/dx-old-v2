@@ -530,7 +530,7 @@ mod tests {
         let source = "function App() {\n  eval('code');\n}";
         let err = DxError::security_violation("test.tsx", "eval", Some(source));
         
-        if let DxError::SecurityViolation { line, column, suggestion, .. } = &err {
+        if let DxError::SecurityViolation { line, suggestion, .. } = &err {
             assert_eq!(*line, Some(2));
             assert!(suggestion.contains("JSON.parse"));
         } else {

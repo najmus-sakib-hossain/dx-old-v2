@@ -311,7 +311,7 @@ mod tests {
     fn test_increment_patch_size() {
         // Simulate an increment counter update
         // Target: 2 bytes, Op: 1 byte, Len: 1 byte, Value: 4 bytes (u32)
-        let (patch, value) = BinaryPatch::set_text(1, "42");
+        let (patch, _value) = BinaryPatch::set_text(1, "42");
         let total = patch.total_size();
         // Header (4) + "42" (2) = 6 bytes
         assert!(total <= 8, "Increment patch should be ~8 bytes or less");

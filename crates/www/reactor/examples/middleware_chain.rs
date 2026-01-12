@@ -5,7 +5,7 @@
 
 use dx_reactor::dx_middleware;
 use dx_reactor::middleware::{
-    reset_thread_rate_limit, AuthMiddleware, RateLimitMiddleware, Request, Response,
+    reset_thread_rate_limit, RateLimitMiddleware, Request, Response,
     TimingMiddleware,
 };
 

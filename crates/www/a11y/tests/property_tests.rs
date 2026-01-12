@@ -3,7 +3,7 @@
 //! These tests verify the correctness of accessibility rule detection
 //! and error report completeness using property-based testing.
 
-use dx_www_a11y::{A11yIssue, A11yReport, A11ySeverity, ASTAnalyzer};
+use dx_www_a11y::{A11yReport, A11ySeverity, ASTAnalyzer};
 use proptest::prelude::*;
 
 // ============================================================================
@@ -411,7 +411,7 @@ proptest! {
             source1.push_str(&gen_img_tag(false, ""));
         }
         analyzer.analyze(&source1);
-        let first_count = analyzer.issues().len();
+        let _first_count = analyzer.issues().len();
 
         // Clear and reuse
         analyzer.clear();

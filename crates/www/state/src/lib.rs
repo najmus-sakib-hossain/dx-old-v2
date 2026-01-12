@@ -408,7 +408,7 @@ mod tests {
             field_count: 2,
         };
 
-        registry.register(metadata.clone());
+        let _ = registry.register(metadata.clone());
         assert_eq!(registry.get_offset(1), Some(0));
         assert_eq!(registry.get(1).unwrap().size, 16);
     }

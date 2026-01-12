@@ -81,6 +81,7 @@ fn generate_class_toggle_op(node_id: u16, class: &[u8], enable: bool) -> Vec<u8>
 }
 
 /// Generate a remove opcode
+#[allow(dead_code)]
 fn generate_remove_op(node_id: u16) -> Vec<u8> {
     let mut data = vec![OP_REMOVE];
     data.extend_from_slice(&node_id.to_le_bytes());

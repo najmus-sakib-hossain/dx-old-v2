@@ -1504,3 +1504,212 @@ proptest! {
         prop_assert!(cb.allow_request(), "Should allow requests after reset");
     }
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 3: Builder Error Message Specificity
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-media-production-ready, Property 3: Builder Error Message Specificity
+    ///
+    /// *For any* MediaAssetBuilder with missing required fields, the error message
+    /// SHALL specifically identify which field is missing. The error field name
+    /// SHALL match exactly one of: "id", "provider", "media_type", "title",
+    /// "download_url", or "source_url".
+    ///
+    /// **Validates: Requirements 6.4**
+    #[test]
+    fn prop_builder_error_identifies_missing_field(
+        // Generate random values for all fields
+        id in proptest::option::of(arb_non_empty_string()),
+        provider in proptest::option::of(arb_non_empty_string()),
+        media_type in proptest::option::of(arb_media_type()),
+        title in proptest::option::of(arb_non_empty_string()),
+        download_url in proptest::option::of(arb_url()),
+        source_url in proptest::option::of(arb_url()),
+    ) {
+        // Build with whatever fields are present
+        let mut builder = MediaAsset::builder();
+        
+        if let Some(ref v) = id {
+            builder = builder.id(v.clone());
+        }
+        if let Some(ref v) = provider {
+            builder = builder.provider(v.clone());
+        }
+        if let Some(v) = media_type {
+            builder = builder.media_type(v);
+        }
+        if let Some(ref v) = title {
+            builder = builder.title(v.clone());
+        }
+        if let Some(ref v) = download_url {
+            builder = builder.download_url(v.clone());
+        }
+        if let Some(ref v) = source_url {
+            builder = builder.source_url(v.clone());
+        }
+
+        let result = builder.build();
+
+        // Determine expected outcome
+        let all_present = id.is_some() 
+            && provider.is_some() 
+            && media_type.is_some() 
+            && title.is_some() 
+            && download_url.is_some() 
+            && source_url.is_some();
+
+        if all_present {
+            // Should succeed
+            prop_assert!(result.is_ok(), "Builder with all fields should succeed");
+        } else {
+            // Should fail with specific field name
+            match result {
+                Err(DxError::BuilderValidation { field }) => {
+                    // The field should be one of the required fields
+                    let valid_fields = ["id", "provider", "media_type", "title", "download_url", "source_url"];
+                    prop_assert!(
+                        valid_fields.contains(&field),
+                        "Error field '{}' should be one of the required fields", field
+                    );
+
+                    // The field should be one that was actually missing
+                    // (checked in order: id, provider, media_type, title, download_url, source_url)
+                    let expected_field = if id.is_none() {
+                        "id"
+                    } else if provider.is_none() {
+                        "provider"
+                    } else if media_type.is_none() {
+                        "media_type"
+                    } else if title.is_none() {
+                        "title"
+                    } else if download_url.is_none() {
+                        "download_url"
+                    } else {
+                        "source_url"
+                    };
+
+                    prop_assert_eq!(
+                        field, expected_field,
+                        "Error should identify the first missing field"
+                    );
+                }
+                Ok(_) => {
+                    prop_assert!(false, "Builder with missing fields should fail");
+                }
+                Err(e) => {
+                    prop_assert!(false, "Expected BuilderValidation error, got: {:?}", e);
+                }
+            }
+        }
+    }
+
+    /// Property 3 (error field is non-empty): Error field name is never empty.
+    ///
+    /// **Validates: Requirements 6.4**
+    #[test]
+    fn prop_builder_error_field_is_non_empty(
+        // Generate a builder missing at least one field
+        has_id in proptest::bool::ANY,
+        has_provider in proptest::bool::ANY,
+        has_media_type in proptest::bool::ANY,
+        has_title in proptest::bool::ANY,
+        has_download_url in proptest::bool::ANY,
+        has_source_url in proptest::bool::ANY,
+    ) {
+        // Ensure at least one field is missing
+        let missing_count = [!has_id, !has_provider, !has_media_type, !has_title, !has_download_url, !has_source_url]
+            .iter()
+            .filter(|&&x| x)
+            .count();
+
+        if missing_count == 0 {
+            // All fields present, skip this case
+            return Ok(());
+        }
+
+        let mut builder = MediaAsset::builder();
+        
+        if has_id {
+            builder = builder.id("test-id");
+        }
+        if has_provider {
+            builder = builder.provider("test-provider");
+        }
+        if has_media_type {
+            builder = builder.media_type(MediaType::Image);
+        }
+        if has_title {
+            builder = builder.title("Test Title");
+        }
+        if has_download_url {
+            builder = builder.download_url("https://example.com/image.jpg");
+        }
+        if has_source_url {
+            builder = builder.source_url("https://example.com");
+        }
+
+        let result = builder.build();
+
+        match result {
+            Err(DxError::BuilderValidation { field }) => {
+                prop_assert!(!field.is_empty(), "Error field name should not be empty");
+                prop_assert!(field.len() <= 20, "Error field name should be reasonable length");
+            }
+            Ok(_) => {
+                prop_assert!(false, "Builder with missing fields should fail");
+            }
+            Err(e) => {
+                prop_assert!(false, "Expected BuilderValidation error, got: {:?}", e);
+            }
+        }
+    }
+
+    /// Property 3 (build_or_log returns None for missing fields): build_or_log() returns None
+    /// when required fields are missing.
+    ///
+    /// **Validates: Requirements 6.3**
+    #[test]
+    fn prop_build_or_log_returns_none_for_missing_fields(
+        has_id in proptest::bool::ANY,
+        has_provider in proptest::bool::ANY,
+        has_media_type in proptest::bool::ANY,
+        has_title in proptest::bool::ANY,
+        has_download_url in proptest::bool::ANY,
+        has_source_url in proptest::bool::ANY,
+    ) {
+        let mut builder = MediaAsset::builder();
+        
+        if has_id {
+            builder = builder.id("test-id");
+        }
+        if has_provider {
+            builder = builder.provider("test-provider");
+        }
+        if has_media_type {
+            builder = builder.media_type(MediaType::Image);
+        }
+        if has_title {
+            builder = builder.title("Test Title");
+        }
+        if has_download_url {
+            builder = builder.download_url("https://example.com/image.jpg");
+        }
+        if has_source_url {
+            builder = builder.source_url("https://example.com");
+        }
+
+        let all_present = has_id && has_provider && has_media_type && has_title && has_download_url && has_source_url;
+        let result = builder.build_or_log();
+
+        if all_present {
+            prop_assert!(result.is_some(), "build_or_log with all fields should return Some");
+        } else {
+            prop_assert!(result.is_none(), "build_or_log with missing fields should return None");
+        }
+    }
+}

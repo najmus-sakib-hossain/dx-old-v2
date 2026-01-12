@@ -426,9 +426,81 @@ impl MediaAssetBuilder {
     /// Build the media asset, returning None if required fields are missing.
     ///
     /// This is useful in iterator chains where you want to silently skip invalid assets.
+    ///
+    /// # Deprecated
+    ///
+    /// This method is deprecated. Use [`build()`](Self::build) for explicit error handling
+    /// or [`build_or_log()`](Self::build_or_log) for logging failures at debug level.
+    #[deprecated(
+        since = "1.0.0",
+        note = "Use `build()` for explicit error handling or `build_or_log()` for logging failures"
+    )]
     #[must_use]
     pub fn try_build(self) -> Option<MediaAsset> {
-        self.build().ok()
+        match self.build() {
+            Ok(asset) => Some(asset),
+            Err(DxError::BuilderValidation { field }) => {
+                tracing::warn!(
+                    missing_field = %field,
+                    "MediaAssetBuilder.try_build() failed: missing required field"
+                );
+                None
+            }
+            Err(e) => {
+                tracing::warn!(
+                    error = %e,
+                    "MediaAssetBuilder.try_build() failed"
+                );
+                None
+            }
+        }
+    }
+
+    /// Build the media asset, logging at debug level if required fields are missing.
+    ///
+    /// This is useful in iterator chains where you want to skip invalid assets
+    /// while still having visibility into failures via debug logs.
+    ///
+    /// # Returns
+    ///
+    /// - `Some(MediaAsset)` if all required fields are set
+    /// - `None` if any required field is missing (logs at debug level)
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use dx_media::types::{MediaAsset, MediaType};
+    ///
+    /// let asset = MediaAsset::builder()
+    ///     .id("123")
+    ///     .provider("test")
+    ///     .media_type(MediaType::Image)
+    ///     .title("Test")
+    ///     .download_url("https://example.com/image.jpg")
+    ///     .source_url("https://example.com")
+    ///     .build_or_log();
+    ///
+    /// assert!(asset.is_some());
+    /// ```
+    #[must_use]
+    pub fn build_or_log(self) -> Option<MediaAsset> {
+        match self.build() {
+            Ok(asset) => Some(asset),
+            Err(DxError::BuilderValidation { field }) => {
+                tracing::debug!(
+                    missing_field = %field,
+                    "MediaAssetBuilder.build_or_log() skipping asset: missing required field"
+                );
+                None
+            }
+            Err(e) => {
+                tracing::debug!(
+                    error = %e,
+                    "MediaAssetBuilder.build_or_log() skipping asset"
+                );
+                None
+            }
+        }
     }
 
     /// Build the media asset, panicking if required fields are missing.

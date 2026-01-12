@@ -702,6 +702,7 @@ mod props {
     }
 
     impl TestState {
+        #[allow(dead_code)]
         fn new(component_id: u32) -> Self {
             Self {
                 dirty_mask: AtomicDirtyMask::new(),

@@ -106,12 +106,10 @@ impl SlidingWindowCounter {
 
     /// Get time until the oldest request expires (for Retry-After)
     fn time_until_slot_available(&self, now: Instant) -> u64 {
-        if self.timestamps.is_empty() {
-            return 0;
-        }
-
         // Find the oldest timestamp
-        let oldest = self.timestamps.iter().map(|ts| ts.time).min().unwrap();
+        let Some(oldest) = self.timestamps.iter().map(|ts| ts.time).min() else {
+            return 0;
+        };
         let expires_at = oldest + self.window;
 
         if expires_at > now {
@@ -453,16 +451,14 @@ where
                 Ok(RateLimitResult::Allowed { remaining }) => {
                     let mut response = inner.call(req).await?;
 
-                    // Add rate limit headers
+                    // Add rate limit headers (use from_static for numeric values to avoid unwrap)
                     let limit = limiter.get_limit(category);
-                    response.headers_mut().insert(
-                        "x-ratelimit-limit",
-                        HeaderValue::from_str(&limit.max_requests.to_string()).unwrap(),
-                    );
-                    response.headers_mut().insert(
-                        "x-ratelimit-remaining",
-                        HeaderValue::from_str(&remaining.to_string()).unwrap(),
-                    );
+                    if let Ok(limit_val) = HeaderValue::from_str(&limit.max_requests.to_string()) {
+                        response.headers_mut().insert("x-ratelimit-limit", limit_val);
+                    }
+                    if let Ok(remaining_val) = HeaderValue::from_str(&remaining.to_string()) {
+                        response.headers_mut().insert("x-ratelimit-remaining", remaining_val);
+                    }
 
                     Ok(response)
                 }
@@ -470,16 +466,14 @@ where
                     let mut response = Response::new(Body::from("Too Many Requests"));
                     *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
 
-                    response.headers_mut().insert(
-                        "retry-after",
-                        HeaderValue::from_str(&retry_after.to_string()).unwrap(),
-                    );
+                    if let Ok(retry_val) = HeaderValue::from_str(&retry_after.to_string()) {
+                        response.headers_mut().insert("retry-after", retry_val);
+                    }
 
                     let limit = limiter.get_limit(category);
-                    response.headers_mut().insert(
-                        "x-ratelimit-limit",
-                        HeaderValue::from_str(&limit.max_requests.to_string()).unwrap(),
-                    );
+                    if let Ok(limit_val) = HeaderValue::from_str(&limit.max_requests.to_string()) {
+                        response.headers_mut().insert("x-ratelimit-limit", limit_val);
+                    }
                     response.headers_mut().insert(
                         "x-ratelimit-remaining",
                         HeaderValue::from_static("0"),
@@ -511,14 +505,12 @@ pub async fn rate_limit_middleware(
             let mut response = next.run(req).await;
 
             let limit = limiter.get_limit(category);
-            response.headers_mut().insert(
-                "x-ratelimit-limit",
-                HeaderValue::from_str(&limit.max_requests.to_string()).unwrap(),
-            );
-            response.headers_mut().insert(
-                "x-ratelimit-remaining",
-                HeaderValue::from_str(&remaining.to_string()).unwrap(),
-            );
+            if let Ok(limit_val) = HeaderValue::from_str(&limit.max_requests.to_string()) {
+                response.headers_mut().insert("x-ratelimit-limit", limit_val);
+            }
+            if let Ok(remaining_val) = HeaderValue::from_str(&remaining.to_string()) {
+                response.headers_mut().insert("x-ratelimit-remaining", remaining_val);
+            }
 
             response
         }
@@ -526,10 +518,9 @@ pub async fn rate_limit_middleware(
             let mut response = Response::new(Body::from("Too Many Requests"));
             *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
 
-            response.headers_mut().insert(
-                "retry-after",
-                HeaderValue::from_str(&retry_after.to_string()).unwrap(),
-            );
+            if let Ok(retry_val) = HeaderValue::from_str(&retry_after.to_string()) {
+                response.headers_mut().insert("retry-after", retry_val);
+            }
 
             response
         }

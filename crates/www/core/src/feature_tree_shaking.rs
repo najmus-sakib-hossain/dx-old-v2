@@ -888,7 +888,7 @@ function App() {
                     .unwrap_or(&(&[] as &[&str]));
 
                 // At least one module pattern should be in the output
-                let has_import = modules.iter().any(|module| {
+                let has_import = modules.iter().any(|_module| {
                     let import_pattern = format!("from 'dx/{}'", feature);
                     result.output.contains(&import_pattern)
                 });
@@ -1208,9 +1208,7 @@ mod usage_graph_property_tests {
             let mut graph = UsageGraph::new();
 
             // Add all symbols
-            let mut total_bytes = 0usize;
             for symbol in &symbols {
-                total_bytes += symbol.byte_size;
                 graph.add_symbol(symbol.clone());
             }
 
@@ -1265,7 +1263,7 @@ mod usage_graph_property_tests {
 
             // First shake
             let mut graph1 = graph.clone();
-            let stats1 = graph1.shake();
+            let _stats1 = graph1.shake();
 
             // Second shake
             let stats2 = graph1.shake();

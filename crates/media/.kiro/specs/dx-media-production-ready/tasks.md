@@ -49,23 +49,23 @@ This implementation plan transforms the dx-media crate from a functional prototy
     - **Property 1: Lock Poisoning Recovery**
     - **Validates: Requirements 2.1, 2.3, 2.4**
 
-- [ ] 3. Update User-Agent to honest identification
-  - [ ] 3.1 Update USER_AGENT constant in lib.rs
+- [x] 3. Update User-Agent to honest identification
+  - [x] 3.1 Update USER_AGENT constant in lib.rs
     - Change from Chrome impersonation to `dx-media/VERSION (repo-url)`
     - Use `concat!` macro with `env!("CARGO_PKG_VERSION")`
     - _Requirements: 4.1, 4.2, 4.3_
 
-- [ ] 4. Improve builder error handling
-  - [ ] 4.1 Add `#[deprecated]` attribute to `try_build()` method
+- [x] 4. Improve builder error handling
+  - [x] 4.1 Add `#[deprecated]` attribute to `try_build()` method
     - Add deprecation message pointing to `build()` or `build_or_log()`
     - _Requirements: 6.1_
-  - [ ] 4.2 Update `try_build()` to log warnings on failure
+  - [x] 4.2 Update `try_build()` to log warnings on failure
     - Add tracing::warn with missing field information
     - _Requirements: 6.2_
-  - [ ] 4.3 Add `build_or_log()` method to MediaAssetBuilder
+  - [x] 4.3 Add `build_or_log()` method to MediaAssetBuilder
     - Log at debug level before returning None
     - _Requirements: 6.3_
-  - [ ] 4.4 Write property test for builder error specificity
+  - [x] 4.4 Write property test for builder error specificity
     - **Property 3: Builder Error Message Specificity**
     - **Validates: Requirements 6.4**
 
