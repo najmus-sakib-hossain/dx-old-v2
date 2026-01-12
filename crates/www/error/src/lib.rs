@@ -33,9 +33,7 @@ pub mod opcodes {
 }
 
 /// Error severity levels
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, bincode::Encode, bincode::Decode,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ErrorSeverity {
     Warning,
     Error,
@@ -43,7 +41,7 @@ pub enum ErrorSeverity {
 }
 
 /// Component error information
-#[derive(Debug, Clone, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ComponentError {
     pub component_id: u16,
     pub component_name: Option<String>,
@@ -254,9 +252,8 @@ pub mod binary {
         let mut buf = Vec::new();
         buf.push(opcodes::ERROR_REPORT);
 
-        // Serialize error to binary
-        let error_bytes =
-            bincode::encode_to_vec(error, bincode::config::standard()).unwrap_or_default();
+        // Serialize error to JSON (compact, no bincode dependency)
+        let error_bytes = serde_json::to_vec(error).unwrap_or_default();
         buf.extend_from_slice(&(error_bytes.len() as u32).to_le_bytes());
         buf.extend_from_slice(&error_bytes);
 
@@ -274,9 +271,7 @@ pub mod binary {
             return None;
         }
 
-        bincode::decode_from_slice(&data[5..5 + len], bincode::config::standard())
-            .ok()
-            .map(|(v, _)| v)
+        serde_json::from_slice(&data[5..5 + len]).ok()
     }
 }
 

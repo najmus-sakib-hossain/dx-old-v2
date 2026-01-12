@@ -4,7 +4,6 @@
 //!
 //! This runs in the dx build tool, not in the browser.
 
-use bincode::config;
 use ed25519_dalek::SigningKey;
 
 use crate::{
@@ -155,10 +154,8 @@ impl HtipWriter {
             operations: self.operations,
         };
 
-        // Serialize payload
-        let config = config::standard();
-        let payload_bytes = bincode::encode_to_vec(&payload, config)
-            .map_err(|e| DxBinaryError::BincodeError(e.to_string()))?;
+        // Serialize payload using DX codec
+        let payload_bytes = payload.encode();
 
         // Sign the payload
         let signature = sign_payload(&payload_bytes, signing_key);
@@ -173,7 +170,7 @@ impl HtipWriter {
         header.signature = signature.to_bytes();
         header.template_count = self.template_dict.len() as u16;
         header.string_count = self.string_table.len() as u32;
-        header.total_templates_size = 0; // Updated below
+        header.total_templates_size = 0;
         header.total_opcodes_size = payload_bytes.len() as u32;
         header.checksum = checksum;
 
@@ -212,10 +209,7 @@ mod tests {
 
         let binary = writer.finish_unsigned().unwrap();
 
-        // Should have header + payload
         assert!(binary.len() > HtipHeader::SIZE);
-
-        // Check magic bytes
         assert_eq!(&binary[0..4], b"DXB1");
     }
 
@@ -226,7 +220,7 @@ mod tests {
         let id1 = writer.add_string("test");
         let id2 = writer.add_string("test");
 
-        assert_eq!(id1, id2); // Should be same ID
+        assert_eq!(id1, id2);
     }
 
     #[test]

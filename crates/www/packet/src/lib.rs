@@ -290,10 +290,7 @@ use serde::{Deserialize, Serialize};
 
 /// Template definition for static HTML structure
 /// Used by Compiler (Writer) and Server (Reader)
-#[cfg_attr(
-    feature = "std",
-    derive(Serialize, Deserialize, bincode::Encode, bincode::Decode)
-)]
+#[cfg_attr(feature = "std", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone)]
 pub struct Template {
     pub id: u32,
@@ -303,10 +300,7 @@ pub struct Template {
 }
 
 /// Slot definition for dynamic content
-#[cfg_attr(
-    feature = "std",
-    derive(Serialize, Deserialize, bincode::Encode, bincode::Decode)
-)]
+#[cfg_attr(feature = "std", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone)]
 pub struct SlotDef {
     pub slot_id: u32,
@@ -314,10 +308,7 @@ pub struct SlotDef {
     pub path: alloc::vec::Vec<u32>, // DOM path
 }
 
-#[cfg_attr(
-    feature = "std",
-    derive(Serialize, Deserialize, bincode::Encode, bincode::Decode)
-)]
+#[cfg_attr(feature = "std", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone)]
 pub enum SlotType {
     Text,      // Text node content
@@ -327,10 +318,7 @@ pub enum SlotType {
 }
 
 /// .dxb file structure container
-#[cfg_attr(
-    feature = "std",
-    derive(Serialize, Deserialize, bincode::Encode, bincode::Decode)
-)]
+#[cfg_attr(feature = "std", derive(Serialize, Deserialize))]
 #[derive(Debug)]
 pub struct DxbArtifact {
     pub version: u8,
@@ -475,10 +463,7 @@ impl PatchHeader {
 // ============================================================================
 
 /// Capabilities manifest for security
-#[cfg_attr(
-    feature = "std",
-    derive(Serialize, Deserialize, bincode::Encode, bincode::Decode)
-)]
+#[cfg_attr(feature = "std", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, Default)]
 pub struct CapabilitiesManifest {
     pub network: bool,

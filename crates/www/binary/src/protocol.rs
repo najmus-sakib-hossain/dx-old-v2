@@ -2,11 +2,12 @@
 //!
 //! The exact binary layout of an HTIP stream.
 
-use bincode::{Decode, Encode};
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
-use crate::{MAGIC_BYTES, VERSION};
+use crate::codec::{BinaryDecoder, BinaryEncoder};
+use crate::opcodes::{Operation, TemplateDef};
+use crate::{Result, MAGIC_BYTES, VERSION};
 
 /// HTIP v1 Header (92 bytes fixed)
 #[repr(C)]
@@ -14,39 +15,29 @@ use crate::{MAGIC_BYTES, VERSION};
 pub struct HtipHeader {
     /// Magic bytes: b"DXB1"
     pub magic: [u8; 4],
-
     /// Version: 1
     pub version: u8,
-
     /// Reserved (alignment)
     pub _reserved: [u8; 3],
-
     /// Ed25519 signature (64 bytes)
     pub signature: [u8; 64],
-
     /// Number of templates in dictionary
     pub template_count: u16,
-
     /// Alignment padding
     pub _padding: [u8; 2],
-
     /// Number of strings in string table
     pub string_count: u32,
-
     /// Total size of templates section (bytes)
     pub total_templates_size: u32,
-
     /// Total size of opcodes section (bytes)
     pub total_opcodes_size: u32,
-
     /// CRC32 checksum of payload (after header)
     pub checksum: u32,
 }
 
 impl HtipHeader {
-    pub const SIZE: usize = 92; // 88 bytes + 4 bytes for CRC32 checksum
+    pub const SIZE: usize = 92;
 
-    /// Create a new header
     pub fn new() -> Self {
         Self {
             magic: *MAGIC_BYTES,
@@ -62,16 +53,13 @@ impl HtipHeader {
         }
     }
 
-    /// Verify magic bytes and version
     pub fn verify(&self) -> crate::Result<()> {
         if &self.magic != MAGIC_BYTES {
             return Err(crate::DxBinaryError::InvalidMagic);
         }
-
         if self.version != VERSION {
             return Err(crate::DxBinaryError::UnsupportedVersion(self.version));
         }
-
         Ok(())
     }
 }
@@ -83,20 +71,14 @@ impl Default for HtipHeader {
 }
 
 /// Complete HTIP payload structure
-#[derive(Debug, Clone, Serialize, Deserialize, Encode, Decode)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HtipPayload {
-    /// String table (deduplicated strings)
     pub strings: Vec<String>,
-
-    /// Template definitions
-    pub templates: Vec<crate::opcodes::TemplateDef>,
-
-    /// Operations stream
-    pub operations: Vec<crate::opcodes::Operation>,
+    pub templates: Vec<TemplateDef>,
+    pub operations: Vec<Operation>,
 }
 
 impl HtipPayload {
-    /// Create empty payload
     pub fn new() -> Self {
         Self {
             strings: Vec::new(),
@@ -105,12 +87,57 @@ impl HtipPayload {
         }
     }
 
-    /// Calculate total size estimate
+    /// Encode payload to binary using DX codec
+    pub fn encode(&self) -> Vec<u8> {
+        let mut encoder = BinaryEncoder::new(self.estimate_size());
+
+        // Encode strings
+        encoder.write_string_array(&self.strings);
+
+        // Encode templates
+        encoder.write_u32(self.templates.len() as u32);
+        for template in &self.templates {
+            template.encode(&mut encoder);
+        }
+
+        // Encode operations
+        encoder.write_u32(self.operations.len() as u32);
+        for op in &self.operations {
+            op.encode(&mut encoder);
+        }
+
+        encoder.finish()
+    }
+
+    /// Decode payload from binary using DX codec
+    pub fn decode(data: &[u8]) -> Result<Self> {
+        let mut decoder = BinaryDecoder::new(data);
+
+        // Decode strings
+        let strings = decoder.read_string_array()?;
+
+        // Decode templates
+        let template_count = decoder.read_u32()? as usize;
+        let mut templates = Vec::with_capacity(template_count);
+        for _ in 0..template_count {
+            templates.push(TemplateDef::decode(&mut decoder)?);
+        }
+
+        // Decode operations
+        let op_count = decoder.read_u32()? as usize;
+        let mut operations = Vec::with_capacity(op_count);
+        for _ in 0..op_count {
+            operations.push(Operation::decode(&mut decoder)?);
+        }
+
+        Ok(Self { strings, templates, operations })
+    }
+
     pub fn estimate_size(&self) -> usize {
         let string_size: usize = self.strings.iter().map(|s| s.len() + 4).sum();
-        let template_size = self.templates.len() * 128; // Rough estimate
-        let op_size = self.operations.len() * 32; // Rough estimate
-        string_size + template_size + op_size
+        let template_size = self.templates.len() * 128;
+        let op_size = self.operations.len() * 32;
+        string_size + template_size + op_size + 12
     }
 }
 
@@ -123,6 +150,7 @@ impl Default for HtipPayload {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::opcodes::{Binding, BindingType, Instantiate};
 
     #[test]
     fn test_header_size() {
@@ -131,7 +159,6 @@ mod tests {
 
     #[test]
     fn test_header_alignment() {
-        // Ensure proper alignment for zero-copy (at least 4 bytes)
         assert!(std::mem::align_of::<HtipHeader>() >= 4);
     }
 
@@ -145,12 +172,39 @@ mod tests {
 
     #[test]
     fn test_header_pod() {
-        // Verify we can cast to/from bytes
         let header = HtipHeader::new();
         let bytes: &[u8] = bytemuck::bytes_of(&header);
         assert_eq!(bytes.len(), HtipHeader::SIZE);
 
         let parsed: &HtipHeader = bytemuck::from_bytes(&bytes[..HtipHeader::SIZE]);
         assert_eq!(&parsed.magic, MAGIC_BYTES);
+    }
+
+    #[test]
+    fn test_payload_roundtrip() {
+        let payload = HtipPayload {
+            strings: vec!["hello".to_string(), "world".to_string()],
+            templates: vec![TemplateDef {
+                id: 0,
+                html_string_id: 0,
+                bindings: vec![Binding {
+                    slot_id: 0,
+                    binding_type: BindingType::Text,
+                    path: vec![0, 1],
+                }],
+            }],
+            operations: vec![Operation::Instantiate(Instantiate {
+                instance_id: 1,
+                template_id: 0,
+                parent_id: 0,
+            })],
+        };
+
+        let encoded = payload.encode();
+        let decoded = HtipPayload::decode(&encoded).unwrap();
+
+        assert_eq!(decoded.strings, payload.strings);
+        assert_eq!(decoded.templates.len(), payload.templates.len());
+        assert_eq!(decoded.operations.len(), payload.operations.len());
     }
 }

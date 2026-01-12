@@ -123,34 +123,34 @@ This implementation plan transforms the dx-media crate from a functional prototy
     - Test that rate limiter delays requests appropriately
     - _Requirements: 5.5_
 
-- [-] 10. Update documentation for production
-  - [ ] 10.1 Update README.md with external dependencies section
+- [x] 10. Update documentation for production
+  - [x] 10.1 Update README.md with external dependencies section
     - Document FFmpeg, ImageMagick requirements
     - Specify minimum versions
     - Indicate which features require which tools
     - _Requirements: 9.1, 9.3, 9.4_
-  - [ ] 10.2 Add Dockerfile or Docker example to documentation
+  - [x] 10.2 Add Dockerfile or Docker example to documentation
     - Include all external dependencies
     - _Requirements: 9.2_
-  - [ ] 10.3 Add troubleshooting section to README.md
+  - [x] 10.3 Add troubleshooting section to README.md
     - Common deployment issues and solutions
     - _Requirements: 9.5_
-  - [ ] 10.4 Update CHANGELOG.md with all changes
+  - [x] 10.4 Update CHANGELOG.md with all changes
     - Follow Keep a Changelog format
     - Document breaking changes (try_build deprecation)
     - _Requirements: 8.2, 8.3_
-  - [ ] 10.5 Remove "alpha" or "WIP" disclaimers from README.md
+  - [x] 10.5 Remove "alpha" or "WIP" disclaimers from README.md
     - _Requirements: 8.4_
 
-- [ ] 11. Final version bump and release preparation
-  - [ ] 11.1 Update version to 1.0.0 in Cargo.toml
+- [x] 11. Final version bump and release preparation
+  - [x] 11.1 Update version to 1.0.0 in Cargo.toml
     - _Requirements: 8.1_
-  - [ ] 11.2 Final verification
+  - [x] 11.2 Final verification
     - Run full test suite
     - Run clippy
     - Verify documentation builds
 
-- [ ] 12. Final checkpoint
+- [-] 12. Final checkpoint
   - Ensure all tests pass, ask the user if questions arise.
   - Verify `cargo clippy -- -D warnings` passes
   - Verify `cargo doc` builds without warnings

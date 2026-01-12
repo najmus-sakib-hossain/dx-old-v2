@@ -4,11 +4,10 @@
 //!
 //! This runs in the browser WASM runtime.
 
-use bincode::config;
 use ed25519_dalek::{Signature, VerifyingKey};
 
 use crate::{
-    opcodes::Operation,
+    opcodes::{Operation, TemplateDef},
     protocol::{HtipHeader, HtipPayload},
     signature::verify_payload,
     DxBinaryError, Result,
@@ -55,10 +54,8 @@ impl HtipStream {
             return Err(DxBinaryError::SignatureVerificationFailed);
         }
 
-        // Deserialize payload
-        let config = config::standard();
-        let (payload, _): (HtipPayload, usize) = bincode::decode_from_slice(payload_bytes, config)
-            .map_err(|e| DxBinaryError::BincodeError(e.to_string()))?;
+        // Deserialize payload using DX codec
+        let payload = HtipPayload::decode(payload_bytes)?;
 
         Ok(Self {
             payload,
@@ -94,7 +91,7 @@ impl HtipStream {
     }
 
     /// Get template by ID
-    pub fn get_template(&self, id: u16) -> Option<&crate::opcodes::TemplateDef> {
+    pub fn get_template(&self, id: u16) -> Option<&TemplateDef> {
         self.payload.templates.iter().find(|t| t.id == id)
     }
 
@@ -126,7 +123,7 @@ impl BatchProcessor {
         Self { stream, batch_size }
     }
 
-    /// Process next batch (returns indices instead of references to avoid lifetime issues)
+    /// Process next batch (returns indices instead of references)
     pub fn next_batch(&mut self) -> Vec<usize> {
         let mut batch = Vec::with_capacity(self.batch_size);
 
@@ -161,7 +158,6 @@ mod tests {
 
     #[test]
     fn test_deserializer_basic() {
-        // Create binary
         let mut writer = HtipWriter::new();
         writer.write_template(0, "<div>Hello</div>", vec![]);
         writer.write_instantiate(1, 0, 0);
@@ -169,18 +165,14 @@ mod tests {
         let signing_key = SigningKey::from_bytes(&[0u8; 32]);
         let binary = writer.finish_and_sign(&signing_key).unwrap();
 
-        // Parse binary
         let verifying_key = signing_key.verifying_key();
         let stream = HtipStream::new(&binary, &verifying_key).unwrap();
 
         assert!(stream.is_verified());
         assert_eq!(stream.remaining(), 2);
 
-        // Read operations
         let ops = stream.operations();
         assert_eq!(ops.len(), 2);
-
-        // Verify operation types
         assert!(matches!(&ops[0], Operation::TemplateDef(_)));
         assert!(matches!(&ops[1], Operation::Instantiate(_)));
     }
@@ -209,7 +201,6 @@ mod tests {
         let signing_key = SigningKey::from_bytes(&[0u8; 32]);
         let binary = writer.finish_and_sign(&signing_key).unwrap();
 
-        // Use different key for verification
         let wrong_key = SigningKey::from_bytes(&[1u8; 32]);
         let verifying_key = wrong_key.verifying_key();
 
@@ -226,7 +217,6 @@ mod tests {
         let signing_key = SigningKey::from_bytes(&[0u8; 32]);
         let mut binary = writer.finish_and_sign(&signing_key).unwrap();
 
-        // Corrupt a byte in the payload (after header)
         if binary.len() > HtipHeader::SIZE + 1 {
             binary[HtipHeader::SIZE + 1] ^= 0xFF;
         }
@@ -259,8 +249,6 @@ mod tests {
         assert_eq!(batch2.len(), 3);
 
         assert!(processor.has_more());
-
-        // Can access operations via processor.get_operation(index)
         assert!(processor.get_operation(0).is_some());
     }
 }

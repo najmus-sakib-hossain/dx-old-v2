@@ -12,11 +12,10 @@ categories = ["wasm", "encoding"]
 # No dependencies - this is the contract between server and client
 [features]
 default = []
-std = ["serde", "bincode"]
+std = ["serde"]
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"], optional = true }
-bincode = { version = "2.0.0-rc.3", features = ["serde"], optional = true }
 
 [dev-dependencies]
 proptest = { workspace = true }

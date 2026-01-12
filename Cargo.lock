@@ -2590,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "dx-media"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2785,7 +2785,6 @@ dependencies = [
 name = "dx-www-binary"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "blake3",
  "bytemuck",
  "console_error_panic_hook",
@@ -2808,7 +2807,6 @@ dependencies = [
 name = "dx-www-cache"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "blake3",
  "console_error_panic_hook",
  "dx-www-binary",
@@ -2842,7 +2840,6 @@ name = "dx-www-compiler"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "bincode 2.0.1",
  "blake3",
  "chrono",
  "clap",
@@ -2952,10 +2949,10 @@ dependencies = [
 name = "dx-www-error"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "console_error_panic_hook",
  "proptest",
  "serde",
+ "serde_json",
  "thiserror 1.0.69",
  "tracing",
 ]
@@ -3021,7 +3018,6 @@ dependencies = [
 name = "dx-www-packet"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "proptest",
  "serde",
 ]

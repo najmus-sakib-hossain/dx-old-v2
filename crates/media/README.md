@@ -10,7 +10,7 @@
 
 DX Media is a blazing-fast CLI tool and Rust library for searching and downloading royalty-free media assets from 30+ providers. Search images, videos, audio, 3D models, GIFs, and documents—all from a single unified interface.
 
-## 🏆 Production Ready (December 2025)
+## 🏆 Production Ready (January 2026)
 
 - ✅ **51 property-based tests** - Formal correctness guarantees
 - ✅ **240+ unit tests** - Comprehensive coverage
@@ -271,50 +271,97 @@ cargo install --path .
 
 ## 🔧 External Dependencies
 
-DX Media includes 60+ media processing tools that require external binaries. The library gracefully handles missing dependencies by returning descriptive errors with installation hints.
+DX Media includes 60+ media processing tools. The core search and download functionality works without any external dependencies. Media processing tools require external binaries, and the library gracefully handles missing dependencies by returning descriptive errors with installation hints.
 
-### Required Dependencies by Tool
+### Dependency Matrix
 
-| Dependency | Tools | Description |
-|------------|-------|-------------|
-| **FFmpeg** | Video transcoding, trimming, thumbnails, GIF creation, audio conversion | Universal media processing |
-| **ImageMagick** | Image conversion, resizing, compression, watermarks, filters | Image manipulation |
-| **Tesseract** | OCR text extraction | Optical character recognition |
-| **ExifTool** | EXIF metadata reading/writing | Image metadata |
-| **Ghostscript** | PDF compression, PDF to image | PDF processing |
-| **7-Zip** | 7z archive creation/extraction | Archive handling |
-| **UnRAR** | RAR archive extraction | Archive handling |
+| Dependency | Min Version | Required For | Optional? |
+|------------|-------------|--------------|-----------|
+| **FFmpeg** | 4.4+ | Video transcoding, trimming, thumbnails, GIF creation, audio conversion, effects, normalization | Yes |
+| **ImageMagick** | 7.0+ | Advanced image filters, format conversion beyond native support | Yes |
+| **Tesseract** | 4.0+ | OCR text extraction from images | Yes |
+| **ExifTool** | 12.0+ | EXIF metadata reading/writing | Yes |
+| **Ghostscript** | 9.50+ | PDF compression, PDF to image conversion | Yes |
+| **7-Zip** | 21.0+ | 7z archive creation/extraction | Yes |
+| **UnRAR** | 6.0+ | RAR archive extraction | Yes |
+| **wkhtmltopdf** | 0.12+ | HTML to PDF conversion | Yes |
+| **Pandoc** | 2.0+ | Universal document conversion | Yes |
+
+### Features by Dependency
+
+#### No External Dependencies Required (33 tools)
+- **Search & Download**: All provider searches, asset downloads
+- **Image**: Resize, crop, rotate, convert (PNG/JPEG/WebP/GIF), compress, grayscale, thumbnail, watermark, QR code, palette extraction
+- **Archive**: ZIP, TAR, GZIP creation/extraction, encrypted ZIP, split archives
+- **Utility**: Hash, base64, URL encode/decode, JSON format, CSV/YAML convert, diff, UUID
+- **Document**: Markdown to HTML, text extraction, word count
+- **Audio**: Metadata reading (via lofty)
+
+#### FFmpeg Required (19 tools)
+- **Video**: Transcode, trim, extract audio, thumbnails, GIF creation, scale, concatenate, mute, watermark, subtitles
+- **Audio**: Convert, trim, merge, normalize, volume, effects, spectrum visualization, split, transcribe
+
+#### Other Dependencies
+- **ImageMagick**: Advanced filters, ICO generation
+- **Tesseract**: OCR text extraction
+- **Ghostscript**: PDF compression, PDF to image
+- **7-Zip/UnRAR**: 7z and RAR archive support
 
 ### Installation
 
 #### macOS (Homebrew)
 ```bash
-# Core dependencies
-brew install ffmpeg imagemagick tesseract
+# Core dependencies (recommended)
+brew install ffmpeg imagemagick
 
 # Optional dependencies
-brew install exiftool ghostscript p7zip unrar
+brew install tesseract exiftool ghostscript p7zip unrar wkhtmltopdf pandoc
 ```
 
 #### Ubuntu/Debian
 ```bash
-# Core dependencies
-sudo apt install ffmpeg imagemagick tesseract-ocr
+# Core dependencies (recommended)
+sudo apt install ffmpeg imagemagick
 
 # Optional dependencies
-sudo apt install libimage-exiftool-perl ghostscript p7zip-full unrar
+sudo apt install tesseract-ocr libimage-exiftool-perl ghostscript p7zip-full unrar wkhtmltopdf pandoc
 ```
 
 #### Windows (Chocolatey)
 ```bash
-# Core dependencies
-choco install ffmpeg imagemagick tesseract
+# Core dependencies (recommended)
+choco install ffmpeg imagemagick
 
 # Optional dependencies
-choco install exiftool ghostscript 7zip unrar
+choco install tesseract exiftool ghostscript 7zip unrar wkhtmltopdf pandoc
 ```
 
-### Checking Dependencies
+#### Windows (winget)
+```bash
+# Core dependencies (recommended)
+winget install FFmpeg
+winget install ImageMagick.ImageMagick
+
+# Optional dependencies
+winget install 7zip.7zip
+```
+
+### Verifying Installation
+
+Check that dependencies are installed correctly:
+
+```bash
+# Check FFmpeg
+ffmpeg -version
+
+# Check ImageMagick
+magick -version
+
+# Check Tesseract
+tesseract --version
+```
+
+### Checking Dependencies Programmatically
 
 Use the built-in dependency checker:
 
@@ -354,6 +401,86 @@ match transcode_video("input.mkv", "output.mp4", options) {
 }
 ```
 
+### Docker Deployment
+
+For containerized deployments, use this Dockerfile as a starting point:
+
+```dockerfile
+# Dockerfile for dx-media with all dependencies
+FROM rust:1.85-bookworm AS builder
+
+WORKDIR /app
+COPY . .
+RUN cargo build --release
+
+FROM debian:bookworm-slim
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    ffmpeg \
+    imagemagick \
+    tesseract-ocr \
+    libimage-exiftool-perl \
+    ghostscript \
+    p7zip-full \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy the binary
+COPY --from=builder /app/target/release/dx /usr/local/bin/dx
+
+# Create non-root user
+RUN useradd -m -s /bin/bash dxuser
+USER dxuser
+WORKDIR /home/dxuser
+
+ENTRYPOINT ["dx"]
+```
+
+Build and run:
+
+```bash
+# Build the image
+docker build -t dx-media .
+
+# Run a search
+docker run --rm dx-media search "sunset mountains"
+
+# Run with volume mount for downloads
+docker run --rm -v $(pwd)/downloads:/home/dxuser/downloads dx-media search "cat" --download -o /home/dxuser/downloads
+
+# Run with API keys
+docker run --rm \
+    -e PIXABAY_API_KEY="your-key" \
+    -e UNSPLASH_ACCESS_KEY="your-key" \
+    dx-media search "nature"
+```
+
+#### Minimal Docker Image (Search/Download Only)
+
+If you only need search and download functionality without media processing:
+
+```dockerfile
+FROM rust:1.85-alpine AS builder
+
+RUN apk add --no-cache musl-dev
+WORKDIR /app
+COPY . .
+RUN cargo build --release
+
+FROM alpine:3.19
+
+RUN apk add --no-cache ca-certificates
+COPY --from=builder /app/target/release/dx /usr/local/bin/dx
+
+RUN adduser -D dxuser
+USER dxuser
+
+ENTRYPOINT ["dx"]
+```
+
+This produces a ~15MB image suitable for search and download operations.
+
 ## 📈 Performance
 
 | Mode | Typical Time | Use Case |
@@ -372,6 +499,98 @@ match transcode_video("input.mkv", "output.mp4", options) {
 ## 📝 License
 
 MIT License - see [LICENSE](LICENSE) for details.
+
+## 🔧 Troubleshooting
+
+### Common Issues
+
+#### "FFmpeg not found" Error
+
+**Problem**: Video or audio tools fail with "FFmpeg not found" error.
+
+**Solution**:
+1. Install FFmpeg using your package manager (see [External Dependencies](#-external-dependencies))
+2. Verify installation: `ffmpeg -version`
+3. Ensure FFmpeg is in your PATH
+4. On Windows, you may need to restart your terminal after installation
+
+#### "Rate limit exceeded" Errors
+
+**Problem**: Provider returns rate limit errors.
+
+**Solution**:
+- Use Quality mode (`-m quality`) which has built-in rate limiting
+- Reduce concurrent requests by searching fewer providers
+- Wait a few minutes before retrying
+- For premium providers, check your API quota
+
+#### Slow Search Performance
+
+**Problem**: Searches take longer than expected.
+
+**Solution**:
+- Use Quantity mode (default) for faster results
+- Specify a single provider with `-P provider_name`
+- Reduce result count with `-n 10`
+- Check your network connection
+
+#### Downloads Fail with "Content-Type Mismatch"
+
+**Problem**: Downloads fail with content verification errors.
+
+**Solution**:
+- This is a security feature preventing malicious file downloads
+- The provider may be returning incorrect content
+- Try a different provider or asset
+
+#### "Circuit breaker open" Messages
+
+**Problem**: Provider requests are being rejected.
+
+**Solution**:
+- The circuit breaker protects against cascading failures
+- Wait 60 seconds for the circuit to reset
+- Check if the provider's API is experiencing issues
+- The circuit will automatically close after successful requests
+
+#### ImageMagick Policy Errors
+
+**Problem**: ImageMagick operations fail with "not authorized" errors.
+
+**Solution**:
+On some systems, ImageMagick has restrictive security policies. Edit `/etc/ImageMagick-7/policy.xml`:
+
+```xml
+<!-- Change from: -->
+<policy domain="coder" rights="none" pattern="PDF" />
+<!-- To: -->
+<policy domain="coder" rights="read|write" pattern="PDF" />
+```
+
+#### Docker Permission Issues
+
+**Problem**: Downloads fail in Docker with permission errors.
+
+**Solution**:
+- Ensure the volume mount has correct permissions
+- Run with `--user $(id -u):$(id -g)` to match host user
+- Or use the non-root user in the Dockerfile
+
+#### API Key Not Working
+
+**Problem**: Premium provider returns authentication errors.
+
+**Solution**:
+1. Verify the environment variable is set: `echo $PIXABAY_API_KEY`
+2. Check for typos in the key
+3. Ensure the key has the required permissions
+4. Some providers require account verification
+
+### Getting Help
+
+- Check the [Issue Tracker](https://github.com/anthropics/dx-media/issues) for known issues
+- Enable debug logging: `RUST_LOG=debug dx search "query"`
+- Include the full error message when reporting issues
 
 ## 🤝 Contributing
 

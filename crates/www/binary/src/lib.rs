@@ -98,6 +98,7 @@
 //! }
 //! ```
 
+pub mod codec;
 pub mod delta;
 pub mod deserializer;
 pub mod htip_bridge;

@@ -6,11 +6,10 @@
 //! ## Format Specification
 //! - **Header:** `MAGIC_BYTES ("DX")` + `VERSION (1)`
 //! - **Section 1:** Capabilities Manifest (Signed)
-//! - **Section 2:** Template Dictionary (Gzipped Bincode)
+//! - **Section 2:** Template Dictionary (Gzipped JSON)
 //! - **Section 3:** WASM Blob (Optimized)
 
 use anyhow::{Context, Result};
-use bincode::config;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use std::fs::{self, File};
@@ -55,10 +54,9 @@ pub fn pack_dxb(
         wasm_size: wasm_bytes.len() as u32,
     };
 
-    // Serialize to bincode
-    let config = config::standard();
+    // Serialize to JSON (replacing bincode)
     let artifact_bytes =
-        bincode::encode_to_vec(&artifact, config).context("Failed to serialize artifact")?;
+        serde_json::to_vec(&artifact).context("Failed to serialize artifact")?;
 
     // Compress templates section
     let mut compressed_templates = Vec::new();
@@ -207,10 +205,9 @@ pub fn unpack_dxb(dxb_path: &Path) -> Result<(DxbArtifact, Vec<u8>)> {
             .context("Failed to decompress artifact")?;
     }
 
-    // Deserialize artifact
-    let config = config::standard();
-    let (artifact, _): (DxbArtifact, usize) = bincode::decode_from_slice(&decompressed, config)
-        .context("Failed to deserialize artifact")?;
+    // Deserialize artifact from JSON
+    let artifact: DxbArtifact =
+        serde_json::from_slice(&decompressed).context("Failed to deserialize artifact")?;
 
     // Extract WASM
     let wasm_bytes = bytes[7 + artifact_size..].to_vec();
