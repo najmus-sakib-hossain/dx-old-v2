@@ -29,6 +29,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 futures = "0.3"
 chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
 
 # Internal Dependencies
 dx-www-binary = { path = "../binary" }
@@ -55,6 +56,15 @@ mimalloc = "0.1" # Fast allocator
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# Async traits
+async-trait = "0.1"
+
+# Error handling
+thiserror = "1.0"
+
+# Pin projection for futures
+pin-project = "1.1"
+
 # File watching
 notify = "6.1"
 
@@ -72,3 +82,4 @@ fallback = ["dx-www-fallback"]
 reqwest = { version = "0.11", features = ["blocking"] }
 axum-test = "14"
 tokio-test = "0.4"
+proptest = "1.4"

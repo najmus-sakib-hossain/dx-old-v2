@@ -293,6 +293,140 @@ fn property_7_error_isolation_concurrent() {
     assert!(guard.is_ok(), "Mutex should still be usable after thread panic");
 }
 
+/// Feature: production-readiness, Property 7: Error Isolation (ErrorBoundary components)
+///
+/// *For any* component failure within an ErrorBoundary, other components
+/// outside that boundary SHALL continue to operate normally.
+#[test]
+fn property_7_error_boundary_isolation() {
+    use dx_www_error::{ErrorBoundaryRegistry, ComponentError, ErrorSeverity, BoundaryState};
+    
+    // Create a registry with multiple components
+    let registry = ErrorBoundaryRegistry::new();
+    
+    // Register multiple independent components
+    registry.register(1, 3).expect("register component 1");
+    registry.register(2, 3).expect("register component 2");
+    registry.register(3, 3).expect("register component 3");
+    
+    // Simulate failure in component 1
+    let error = ComponentError::new(
+        1,
+        500,
+        ErrorSeverity::Critical,
+        "Component 1 failed catastrophically",
+    ).with_timestamp(12345);
+    
+    registry.report_error(error);
+    
+    // Component 1 should be in failed state
+    let boundary1 = registry.get(1).expect("component 1 should exist");
+    assert!(boundary1.has_failed(), "Component 1 should be in failed state");
+    assert_eq!(boundary1.get_state(), BoundaryState::Failed);
+    
+    // Components 2 and 3 should be completely unaffected
+    let boundary2 = registry.get(2).expect("component 2 should exist");
+    let boundary3 = registry.get(3).expect("component 3 should exist");
+    
+    assert!(!boundary2.has_failed(), "Component 2 should NOT be affected by component 1's failure");
+    assert!(!boundary3.has_failed(), "Component 3 should NOT be affected by component 1's failure");
+    assert_eq!(boundary2.get_state(), BoundaryState::Normal);
+    assert_eq!(boundary3.get_state(), BoundaryState::Normal);
+    
+    // Component 2 should still be able to catch its own errors independently
+    let error2 = ComponentError::new(
+        2,
+        404,
+        ErrorSeverity::Warning,
+        "Component 2 had a minor issue",
+    ).with_timestamp(12346);
+    
+    registry.report_error(error2);
+    
+    // Now component 2 is failed, but component 3 is still normal
+    let boundary2_after = registry.get(2).expect("component 2 should exist");
+    let boundary3_after = registry.get(3).expect("component 3 should exist");
+    
+    assert!(boundary2_after.has_failed(), "Component 2 should now be failed");
+    assert!(!boundary3_after.has_failed(), "Component 3 should still be normal");
+    
+    // Component 1 can recover independently
+    assert!(boundary1.recover(), "Component 1 should be able to recover");
+    assert_eq!(boundary1.get_state(), BoundaryState::Recovering);
+    
+    // Reset component 1
+    boundary1.reset().expect("reset should succeed");
+    assert_eq!(boundary1.get_state(), BoundaryState::Normal);
+    assert!(!boundary1.has_failed(), "Component 1 should be back to normal");
+    
+    // Component 2 is still failed (independent state)
+    let boundary2_final = registry.get(2).expect("component 2 should exist");
+    assert!(boundary2_final.has_failed(), "Component 2 should still be failed");
+}
+
+proptest! {
+    /// Feature: production-readiness, Property 7: Error Isolation (property-based)
+    ///
+    /// For any set of component IDs and any subset that fails, the non-failing
+    /// components should remain in Normal state.
+    #[test]
+    fn property_7_error_isolation_property_based(
+        component_count in 2usize..10,
+        failing_indices in proptest::collection::vec(0usize..10, 1..5)
+    ) {
+        use dx_www_error::{ErrorBoundaryRegistry, ComponentError, ErrorSeverity, BoundaryState};
+        
+        let registry = ErrorBoundaryRegistry::new();
+        
+        // Register all components
+        for i in 0..component_count {
+            registry.register(i as u16, 3).expect("register should succeed");
+        }
+        
+        // Determine which components will fail (normalize indices to valid range)
+        let failing_set: std::collections::HashSet<usize> = failing_indices
+            .iter()
+            .map(|&i| i % component_count)
+            .collect();
+        
+        // Report errors for failing components
+        for &failing_idx in &failing_set {
+            let error = ComponentError::new(
+                failing_idx as u16,
+                500,
+                ErrorSeverity::Error,
+                format!("Component {} failed", failing_idx),
+            ).with_timestamp(failing_idx as i64);
+            
+            registry.report_error(error);
+        }
+        
+        // Verify isolation: each component's state should be independent
+        for i in 0..component_count {
+            let boundary = registry.get(i as u16);
+            prop_assert!(boundary.is_some(), "Component {} should exist", i);
+            
+            let boundary = boundary.unwrap();
+            let should_be_failed = failing_set.contains(&i);
+            
+            prop_assert_eq!(
+                boundary.has_failed(),
+                should_be_failed,
+                "Component {} isolation violated: expected failed={}, got failed={}",
+                i,
+                should_be_failed,
+                boundary.has_failed()
+            );
+            
+            if should_be_failed {
+                prop_assert_eq!(boundary.get_state(), BoundaryState::Failed);
+            } else {
+                prop_assert_eq!(boundary.get_state(), BoundaryState::Normal);
+            }
+        }
+    }
+}
+
 // ============================================================================
 // Recovery Config Properties
 // ============================================================================

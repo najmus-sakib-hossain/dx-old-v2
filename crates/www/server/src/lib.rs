@@ -36,9 +36,12 @@
 //! └──────────────┘
 //! ```
 
+pub mod csrf;
 pub mod delta;
 mod handlers;
 pub mod memory_optimized;
+pub mod rate_limiter;
+pub mod security_headers;
 mod ssr;
 pub mod stream;
 
@@ -276,7 +279,10 @@ pub fn build_router(state: ServerState) -> Router {
     #[cfg(feature = "auth")]
     {
         use axum::routing::post;
-        router = router.route("/api/auth/login", post(auth_middleware::handle_login));
+        router = router
+            .route("/api/auth/login", post(auth_middleware::handle_login))
+            .route("/api/auth/refresh", post(auth_middleware::handle_refresh))
+            .route("/api/auth/logout", post(auth_middleware::handle_logout));
     }
 
     #[cfg(feature = "sync")]

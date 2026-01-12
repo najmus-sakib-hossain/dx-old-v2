@@ -6,7 +6,7 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
 
 ## Tasks
 
-- [-] 1. Foundational Error Handling
+- [x] 1. Foundational Error Handling
   - [x] 1.1 Create SafeMutex wrapper in error crate
     - Implement `SafeMutex<T>` that recovers from poisoning
     - Add `SafeRwLock<T>` for read-write scenarios
@@ -23,92 +23,92 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
   - [x] 1.4 Write property test for error structure completeness
     - **Property 8: Structured Error Completeness**
     - **Validates: Requirements 2.5**
-  - [-] 1.5 Replace .lock().unwrap() calls throughout codebase
+  - [x] 1.5 Replace .lock().unwrap() calls throughout codebase
     - Update error/src/lib.rs (10+ instances)
     - Update state/src/lib.rs
     - Update server/src/handlers.rs
     - Replace Arc::get_mut().expect() with Result
     - _Requirements: 2.2, 2.6_
-  - [ ] 1.6 Write property test for error isolation
+  - [x] 1.6 Write property test for error isolation
     - **Property 7: Error Isolation**
     - **Validates: Requirements 2.4**
 
-- [ ] 2. Checkpoint - Error Handling Complete
+- [x] 2. Checkpoint - Error Handling Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Authentication System Hardening
-  - [ ] 3.1 Implement production TokenGenerator in auth crate
+- [x] 3. Authentication System Hardening
+  - [x] 3.1 Implement production TokenGenerator in auth crate
     - Create `AuthToken` struct with jti, sub, iat, exp, typ, sig fields
     - Implement Ed25519 signing using existing auth infrastructure
     - Add configurable TTL for access and refresh tokens
     - _Requirements: 1.2_
-  - [ ] 3.2 Write property test for token signature integrity
+  - [x] 3.2 Write property test for token signature integrity
     - **Property 2: Token Signature Integrity**
     - **Validates: Requirements 1.2, 1.3, 1.5**
-  - [ ] 3.3 Implement PasswordHasher with Argon2id
+  - [x] 3.3 Implement PasswordHasher with Argon2id
     - Create `PasswordHasher` struct with configurable parameters
     - Implement hash() and verify() methods
     - Use secure defaults (Argon2id, memory=64MB, iterations=3)
     - _Requirements: 1.1_
-  - [ ] 3.4 Write property test for password hash round-trip
+  - [x] 3.4 Write property test for password hash round-trip
     - **Property 1: Password Hash Round-Trip**
     - **Validates: Requirements 1.1**
-  - [ ] 3.5 Implement CredentialStore trait and in-memory implementation
+  - [x] 3.5 Implement CredentialStore trait and in-memory implementation
     - Define async trait for credential storage
     - Implement in-memory store for testing
     - Add methods for password hash lookup and token revocation
     - _Requirements: 1.1, 1.7_
-  - [ ] 3.6 Update auth_middleware.rs with real verification
+  - [x] 3.6 Update auth_middleware.rs with real verification
     - Replace placeholder verify_credentials with PasswordHasher
     - Implement proper token verification with signature check
     - Add token expiration validation
     - Return proper HTTP 401 with error details
     - _Requirements: 1.1, 1.3, 1.4_
-  - [ ] 3.7 Write property test for token expiration enforcement
+  - [x] 3.7 Write property test for token expiration enforcement
     - **Property 3: Token Expiration Enforcement**
     - **Validates: Requirements 1.3, 1.4**
-  - [ ] 3.8 Implement token refresh endpoint
+  - [x] 3.8 Implement token refresh endpoint
     - Add /auth/refresh endpoint
     - Validate refresh token and issue new access token
     - Implement grace period logic
     - _Requirements: 1.6_
-  - [ ] 3.9 Write property test for token refresh validity
+  - [x] 3.9 Write property test for token refresh validity
     - **Property 4: Token Refresh Validity**
     - **Validates: Requirements 1.6**
-  - [ ] 3.10 Implement token revocation
+  - [x] 3.10 Implement token revocation
     - Add revoked token storage to CredentialStore
     - Check revocation status during token verification
     - Add /auth/logout endpoint
     - _Requirements: 1.7_
-  - [ ] 3.11 Write property test for token revocation effectiveness
+  - [x] 3.11 Write property test for token revocation effectiveness
     - **Property 5: Token Revocation Effectiveness**
     - **Validates: Requirements 1.7**
 
-- [ ] 4. Checkpoint - Authentication Complete
+- [x] 4. Checkpoint - Authentication Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. Security Middleware
-  - [ ] 5.1 Create security headers middleware in server crate
+- [-] 5. Security Middleware
+  - [x] 5.1 Create security headers middleware in server crate
     - Implement `SecurityConfig` struct with all header options
     - Create middleware that adds headers to all responses
     - Support production and development configurations
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
-  - [ ] 5.2 Write property test for security headers presence
+  - [x] 5.2 Write property test for security headers presence
     - **Property 12: Security Headers Presence**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6**
-  - [ ] 5.3 Implement rate limiter in server crate
+  - [x] 5.3 Implement rate limiter in server crate
     - Create `RateLimiter` struct with sliding window algorithm
     - Implement `RateLimitStore` trait with in-memory backend
     - Support different limits per endpoint category
     - Add Retry-After header on 429 responses
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
-  - [ ] 5.4 Write property test for rate limit counting accuracy
+  - [x] 5.4 Write property test for rate limit counting accuracy
     - **Property 13: Rate Limit Counting Accuracy**
     - **Validates: Requirements 5.1**
-  - [ ] 5.5 Write property test for rate limit enforcement
+  - [x] 5.5 Write property test for rate limit enforcement
     - **Property 14: Rate Limit Enforcement**
     - **Validates: Requirements 5.2, 5.3**
-  - [ ] 5.6 Write property test for sliding window correctness
+  - [x] 5.6 Write property test for sliding window correctness
     - **Property 15: Sliding Window Correctness**
     - **Validates: Requirements 5.5**
   - [ ] 5.7 Implement CSRF protection in server crate
