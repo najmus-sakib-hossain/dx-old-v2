@@ -25,7 +25,6 @@ parking_lot = { version = "0.12", optional = true }
 
 # Serialization
 serde = { version = "1.0", features = ["derive"] }
-bincode = "2.0.0-rc.3"
 
 # Internal
 dx-www-packet = { workspace = true, features = ["std"], optional = true }

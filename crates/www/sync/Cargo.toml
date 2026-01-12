@@ -13,7 +13,6 @@ categories = ["wasm", "web-programming", "network-programming"]
 path = "src/lib.rs"
 
 [dependencies]
-bincode = "2.0.0-rc.3"
 serde = { version = "1.0", features = ["derive"] }
 dashmap = "6.0"
 flume = "0.11"

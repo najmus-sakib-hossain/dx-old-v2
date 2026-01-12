@@ -5,6 +5,22 @@ All notable changes to the dx-www framework will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-01-13
+
+### Changed
+
+- **Replaced bincode with DX Binary Codec**
+  - Removed unmaintained `bincode` dependency (RUSTSEC-2025-0141)
+  - Implemented custom binary codec in `dx-www-binary/src/codec.rs`
+  - Zero-copy length-prefixed encoding for strings and arrays
+  - All 79 binary crate tests pass with new codec
+  - Eliminates cargo audit warning for unmaintained dependency
+
+### Security
+
+- Removed `bincode 2.0.1` which was flagged as unmaintained
+- Custom codec provides full control over binary format
+
 ## [1.0.1] - 2026-01-13
 
 ### Fixed
@@ -203,6 +219,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Release Date | Highlights |
 |---------|--------------|------------|
+| 1.0.2   | 2026-01-13   | Replaced bincode with DX Binary Codec, eliminated unmaintained dependency |
 | 1.0.1   | 2026-01-13   | Stream reader validation, token revocation, improved error handling |
 | 1.0.0   | 2026-01-13   | Production-ready release with hardened error handling |
 | 0.1.0   | 2026-01-08   | Initial release with core framework, runtime, and tooling |

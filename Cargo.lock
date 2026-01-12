@@ -2769,7 +2769,6 @@ dependencies = [
  "argon2",
  "async-trait",
  "base64 0.22.1",
- "bincode 2.0.1",
  "chrono",
  "dx-www-packet",
  "ed25519-dalek",
@@ -2894,7 +2893,6 @@ dependencies = [
 name = "dx-www-db"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "bytes",
  "deadpool-postgres 0.12.1",
  "dx-www-packet",
@@ -2968,7 +2966,6 @@ dependencies = [
 name = "dx-www-form"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "bitflags 2.10.0",
  "criterion",
  "dx-www-packet",
@@ -3008,7 +3005,6 @@ dependencies = [
 name = "dx-www-offline"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "indexed_db_futures",
  "serde",
  "yrs 0.18.8",
@@ -3033,7 +3029,6 @@ dependencies = [
 name = "dx-www-query"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "dashmap 6.1.0",
  "dx-www-packet",
  "gloo-net",
@@ -3096,7 +3091,6 @@ dependencies = [
  "axum 0.7.9",
  "axum-test",
  "base64 0.22.1",
- "bincode 2.0.1",
  "blake3",
  "bytes",
  "chrono",
@@ -3137,7 +3131,6 @@ name = "dx-www-state"
 version = "0.1.0"
 dependencies = [
  "atomic",
- "bincode 2.0.1",
  "bytemuck",
  "criterion",
  "dx-www-packet",
@@ -3149,7 +3142,6 @@ dependencies = [
 name = "dx-www-sync"
 version = "0.1.0"
 dependencies = [
- "bincode 2.0.1",
  "dashmap 6.1.0",
  "flume",
  "gloo-net",

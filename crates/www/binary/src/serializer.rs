@@ -12,7 +12,7 @@ use crate::{
     signature::sign_payload,
     string_table::StringTable,
     template::TemplateDictionary,
-    DxBinaryError, Result, MAGIC_BYTES, VERSION,
+    Result, MAGIC_BYTES, VERSION,
 };
 
 /// HTIP writer (server-side serializer)

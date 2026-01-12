@@ -14,7 +14,6 @@ path = "src/lib.rs"
 
 [dependencies]
 yrs = "0.18"
-bincode = "2.0.0-rc.3"
 serde = { version = "1.0", features = ["derive"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

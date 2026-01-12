@@ -15,7 +15,6 @@ path = "src/lib.rs"
 
 [dependencies]
 # Binary serialization
-bincode = "2.0.0-rc.3"
 serde = { version = "1.0", features = ["derive"] }
 
 # Fast hashing for cache keys
