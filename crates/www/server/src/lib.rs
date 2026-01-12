@@ -5,11 +5,9 @@
 //! **Role:** Serve Binary Snapshots, Handle SSR Inflation (SEO), Manage State
 //! **Philosophy:** "Write TSX, Serve Binary"
 
-// Allow dead_code for API completeness
-#![allow(dead_code)]
-#![allow(unused_variables)]
-#![allow(clippy::vec_init_then_push)]
-#![allow(clippy::doc_nested_refdefs)]
+// Clippy lint configuration for server crate
+#![allow(clippy::vec_init_then_push)] // Intentional pattern for building response vectors
+#![allow(clippy::doc_nested_refdefs)] // Documentation style choice
 
 //! ## Architecture
 //!

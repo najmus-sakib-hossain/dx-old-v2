@@ -36,12 +36,13 @@ pub async fn handle_rpc(
 }
 
 /// Execute query (placeholder)
-async fn execute_query(query_id: &str, params: &[u8]) -> Vec<u8> {
+async fn execute_query(_query_id: &str, _params: &[u8]) -> Vec<u8> {
     // This would dispatch to actual query handlers
     vec![0, 1, 2, 3] // Placeholder response
 }
 
 /// Hash query for caching
+#[allow(dead_code)] // Used in tests and future caching implementation
 fn hash_query(query_id: &str, params: &[u8]) -> u32 {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
