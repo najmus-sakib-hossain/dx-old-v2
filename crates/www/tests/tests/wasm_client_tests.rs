@@ -7,7 +7,7 @@
 //! - Malformed stream resilience
 
 use dx_www_integration_tests::wasm_client::mock_host::{
-    init_mock_host, get_mock_host_state, with_mock_host, MockHostState,
+    init_mock_host, with_mock_host,
 };
 use dx_www_integration_tests::wasm_client::htip_builder::{
     HtipBuilder, DeltaPatchBuilder, DELTA_MAGIC,
@@ -332,8 +332,6 @@ mod delta_patch_tests {
 // ============================================================================
 
 mod allocator_tests {
-    use super::*;
-
     /// Simulated bump allocator for testing allocation patterns
     struct TestBumpAllocator {
         heap: Vec<u8>,

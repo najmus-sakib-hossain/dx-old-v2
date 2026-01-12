@@ -439,9 +439,9 @@ mod tests {
 
     // Property-based tests
 
-    /// **Feature: binary-dawn-features, Property 22: Handler Classification Completeness**
-    /// *For any* handler in an application, the classifier SHALL assign it to exactly one HandlerGroup.
-    /// **Validates: Requirements 13.1, 13.2**
+    // Feature: binary-dawn-features, Property 22: Handler Classification Completeness
+    // For any handler in an application, the classifier SHALL assign it to exactly one HandlerGroup.
+    // Validates: Requirements 13.1, 13.2
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
 

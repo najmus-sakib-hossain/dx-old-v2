@@ -326,9 +326,6 @@ fn prop_opcode_uniqueness() {
     for opcode in all_opcodes {
         let value = *opcode as u8;
 
-        // Each opcode value must fit in a single byte (u8 guarantees this)
-        assert!(value <= 255, "Opcode {:?} value {} exceeds u8 max", opcode, value);
-
         // Each opcode must have a unique value
         assert!(seen_values.insert(value), "Opcode {:?} has duplicate value {}", opcode, value);
     }

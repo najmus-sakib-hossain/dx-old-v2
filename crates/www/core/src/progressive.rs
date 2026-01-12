@@ -410,10 +410,10 @@ mod tests {
 
     // Property-based tests
 
-    /// **Feature: binary-dawn-features, Property 23: Progressive Enhancement Tiers**
-    /// *For any* source file, the build system SHALL produce exactly three outputs:
-    /// html_fallback (String), micro_bundle (338 bytes), and full_bundle (Vec<u8>).
-    /// **Validates: Requirements 14.1, 14.4**
+    // Feature: binary-dawn-features, Property 23: Progressive Enhancement Tiers
+    // For any source file, the build system SHALL produce exactly three outputs:
+    // html_fallback (String), micro_bundle (338 bytes), and full_bundle (Vec<u8>).
+    // Validates: Requirements 14.1, 14.4
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
 

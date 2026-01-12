@@ -402,10 +402,10 @@ mod tests {
 
     // Property-based tests
 
-    /// **Feature: binary-dawn-features, Property 39: BinarySchema Wire Format**
-    /// *For any* type implementing BinarySchema, the serialized bytes SHALL exactly
-    /// match the in-memory representation (wire format = memory layout).
-    /// **Validates: Requirements 25.2**
+    // Feature: binary-dawn-features, Property 39: BinarySchema Wire Format
+    // For any type implementing BinarySchema, the serialized bytes SHALL exactly
+    // match the in-memory representation (wire format = memory layout).
+    // Validates: Requirements 25.2
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
 

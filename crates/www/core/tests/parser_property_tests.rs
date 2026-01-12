@@ -121,7 +121,6 @@ proptest! {
     /// Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.6
     #[test]
     fn parser_roundtrip_consistency(source in valid_tsx_component()) {
-        use std::path::Path;
         use tempfile::TempDir;
         use std::fs;
 
@@ -162,7 +161,6 @@ proptest! {
     /// Validates: Requirements 1.5
     #[test]
     fn parser_error_location_accuracy((source, _expected_line, _expected_col) in invalid_tsx_source()) {
-        use std::path::Path;
         use tempfile::TempDir;
         use std::fs;
 
