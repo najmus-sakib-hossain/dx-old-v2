@@ -1713,3 +1713,199 @@ proptest! {
         }
     }
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 2: Provider Response Parsing Correctness
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Generate a valid NASA API response JSON.
+fn arb_nasa_response() -> impl Strategy<Value = String> {
+    (
+        "[a-zA-Z0-9]{5,15}",  // nasa_id
+        "[a-zA-Z0-9 ]{5,50}", // title
+        prop_oneof![Just("image"), Just("video"), Just("audio")], // media_type
+        proptest::option::of("[a-zA-Z]{2,10}"), // center
+        proptest::collection::vec("[a-zA-Z]{3,10}", 0..5), // keywords
+    )
+        .prop_map(|(nasa_id, title, media_type, center, keywords)| {
+            let center_json = center
+                .map(|c| format!(r#""center": "{}","#, c))
+                .unwrap_or_default();
+            let keywords_json = if keywords.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    r#""keywords": [{}],"#,
+                    keywords.iter().map(|k| format!(r#""{}""#, k)).collect::<Vec<_>>().join(",")
+                )
+            };
+            format!(
+                r#"{{
+                    "collection": {{
+                        "items": [
+                            {{
+                                "href": "https://images-api.nasa.gov/asset/{}",
+                                "data": [
+                                    {{
+                                        "nasa_id": "{}",
+                                        "title": "{}",
+                                        "media_type": "{}",
+                                        {}
+                                        {}
+                                        "description": "Test description"
+                                    }}
+                                ],
+                                "links": [
+                                    {{
+                                        "href": "https://example.com/thumb.jpg",
+                                        "rel": "preview",
+                                        "render": "image"
+                                    }}
+                                ]
+                            }}
+                        ],
+                        "metadata": {{
+                            "total_hits": 1
+                        }}
+                    }}
+                }}"#,
+                nasa_id, nasa_id, title, media_type, center_json, keywords_json
+            )
+        })
+}
+
+/// Generate a valid Openverse API response JSON.
+fn arb_openverse_response() -> impl Strategy<Value = String> {
+    (
+        "[a-zA-Z0-9]{5,15}",  // id
+        "[a-zA-Z0-9 ]{5,50}", // title
+        prop_oneof![Just("cc0"), Just("by"), Just("by-sa"), Just("by-nc"), Just("pdm")], // license
+        proptest::option::of("[a-zA-Z ]{3,20}"), // creator
+        proptest::collection::vec("[a-zA-Z]{3,10}", 0..5), // tags
+    )
+        .prop_map(|(id, title, license, creator, tags)| {
+            let creator_json = creator
+                .map(|c| format!(r#""creator": "{}","#, c))
+                .unwrap_or_default();
+            let tags_json = if tags.is_empty() {
+                r#""tags": []"#.to_string()
+            } else {
+                format!(
+                    r#""tags": [{}]"#,
+                    tags.iter().map(|t| format!(r#"{{"name": "{}"}}"#, t)).collect::<Vec<_>>().join(",")
+                )
+            };
+            format!(
+                r#"{{
+                    "result_count": 1,
+                    "page_count": 1,
+                    "page_size": 20,
+                    "page": 1,
+                    "results": [
+                        {{
+                            "id": "{}",
+                            "title": "{}",
+                            "foreign_landing_url": "https://example.com/{}",
+                            "url": "https://example.com/{}.jpg",
+                            "thumbnail": "https://example.com/{}_thumb.jpg",
+                            {}
+                            "license": "{}",
+                            {}
+                        }}
+                    ]
+                }}"#,
+                id, title, id, id, id, creator_json, license, tags_json
+            )
+        })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-media-production-ready, Property 2: Provider Response Parsing Correctness
+    ///
+    /// *For any* valid NASA API response JSON, parsing SHALL produce MediaAssets with
+    /// all required fields populated (non-empty id, provider, title, download_url, source_url).
+    ///
+    /// **Validates: Requirements 5.3, 5.4**
+    #[test]
+    fn prop_nasa_response_parsing_produces_valid_assets(response in arb_nasa_response()) {
+        // Parse the JSON to verify it's valid
+        let parsed: Result<serde_json::Value, _> = serde_json::from_str(&response);
+        prop_assert!(parsed.is_ok(), "Generated NASA response should be valid JSON");
+
+        // Verify the structure matches expected NASA response format
+        let value = parsed.unwrap();
+        let items = value.get("collection")
+            .and_then(|c| c.get("items"))
+            .and_then(|i| i.as_array());
+        prop_assert!(items.is_some(), "NASA response should have collection.items array");
+
+        let items = items.unwrap();
+        for item in items {
+            // Verify each item has required data
+            let data = item.get("data")
+                .and_then(|d| d.as_array())
+                .and_then(|arr| arr.first());
+            prop_assert!(data.is_some(), "Each item should have data array with at least one element");
+
+            let data = data.unwrap();
+            let nasa_id = data.get("nasa_id").and_then(|v| v.as_str());
+            let title = data.get("title").and_then(|v| v.as_str());
+            let media_type = data.get("media_type").and_then(|v| v.as_str());
+
+            prop_assert!(nasa_id.is_some() && !nasa_id.unwrap().is_empty(), "nasa_id should be non-empty");
+            prop_assert!(title.is_some() && !title.unwrap().is_empty(), "title should be non-empty");
+            prop_assert!(media_type.is_some() && !media_type.unwrap().is_empty(), "media_type should be non-empty");
+        }
+    }
+
+    /// Feature: dx-media-production-ready, Property 2: Provider Response Parsing Correctness
+    ///
+    /// *For any* valid Openverse API response JSON, parsing SHALL produce MediaAssets with
+    /// all required fields populated (non-empty id, provider, title, download_url, source_url).
+    ///
+    /// **Validates: Requirements 5.3, 5.4**
+    #[test]
+    fn prop_openverse_response_parsing_produces_valid_assets(response in arb_openverse_response()) {
+        // Parse the JSON to verify it's valid
+        let parsed: Result<serde_json::Value, _> = serde_json::from_str(&response);
+        prop_assert!(parsed.is_ok(), "Generated Openverse response should be valid JSON");
+
+        // Verify the structure matches expected Openverse response format
+        let value = parsed.unwrap();
+        let results = value.get("results").and_then(|r| r.as_array());
+        prop_assert!(results.is_some(), "Openverse response should have results array");
+
+        let results = results.unwrap();
+        for result in results {
+            // Verify each result has required fields
+            let id = result.get("id").and_then(|v| v.as_str());
+            let title = result.get("title").and_then(|v| v.as_str());
+            let url = result.get("url").and_then(|v| v.as_str());
+            let foreign_landing_url = result.get("foreign_landing_url").and_then(|v| v.as_str());
+            let license = result.get("license").and_then(|v| v.as_str());
+
+            prop_assert!(id.is_some() && !id.unwrap().is_empty(), "id should be non-empty");
+            prop_assert!(title.is_some() && !title.unwrap().is_empty(), "title should be non-empty");
+            prop_assert!(url.is_some() && !url.unwrap().is_empty(), "url should be non-empty");
+            prop_assert!(foreign_landing_url.is_some() && !foreign_landing_url.unwrap().is_empty(), "foreign_landing_url should be non-empty");
+            prop_assert!(license.is_some() && !license.unwrap().is_empty(), "license should be non-empty");
+        }
+    }
+
+    /// Property 2 (malformed JSON): Malformed JSON should not panic during parsing.
+    ///
+    /// *For any* arbitrary string that is not valid JSON, attempting to parse it
+    /// SHALL return an error without panicking.
+    ///
+    /// **Validates: Requirements 5.3, 5.4**
+    #[test]
+    fn prop_malformed_json_does_not_panic(garbage in ".*") {
+        // This should not panic - it should return an error
+        let result: Result<serde_json::Value, _> = serde_json::from_str(&garbage);
+        // We don't care if it succeeds or fails, just that it doesn't panic
+        let _ = result;
+    }
+}

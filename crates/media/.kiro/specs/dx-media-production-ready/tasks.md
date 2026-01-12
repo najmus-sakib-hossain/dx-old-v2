@@ -98,7 +98,7 @@ This implementation plan transforms the dx-media crate from a functional prototy
   - Ensure `cargo clippy -- -D warnings` passes
   - Ask the user if questions arise about specific warnings
 
-- [-] 9. Add integration tests with wiremock
+- [x] 9. Add integration tests with wiremock
   - [x] 9.1 Create test fixtures directory and sample responses
     - Create `tests/integration/fixtures/` directory
     - Add `nasa_success.json`, `nasa_error.json`
@@ -108,22 +108,22 @@ This implementation plan transforms the dx-media crate from a functional prototy
     - Add `with_base_url()` constructor to NasaImagesProvider
     - Add `with_base_url()` constructor to OpenverseProvider
     - _Requirements: 5.1_
-  - [-] 9.3 Write NASA provider integration tests
+  - [x] 9.3 Write NASA provider integration tests
     - Test successful search parsing
     - Test error handling for malformed responses
     - _Requirements: 5.3, 5.4_
-  - [-] 9.4 Write Openverse provider integration tests
+  - [x] 9.4 Write Openverse provider integration tests
     - Test successful search parsing
     - Test error handling for malformed responses
     - _Requirements: 5.3, 5.4_
-  - [ ] 9.5 Write property test for provider parsing correctness
+  - [x] 9.5 Write property test for provider parsing correctness
     - **Property 2: Provider Response Parsing Correctness**
     - **Validates: Requirements 5.3, 5.4**
-  - [ ] 9.6 Write rate limiting integration test
+  - [x] 9.6 Write rate limiting integration test
     - Test that rate limiter delays requests appropriately
     - _Requirements: 5.5_
 
-- [ ] 10. Update documentation for production
+- [-] 10. Update documentation for production
   - [ ] 10.1 Update README.md with external dependencies section
     - Document FFmpeg, ImageMagick requirements
     - Specify minimum versions

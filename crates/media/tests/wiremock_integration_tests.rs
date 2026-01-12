@@ -413,3 +413,55 @@ mod openverse_tests {
         assert!(matches!(search_result.assets[3].license, License::PublicDomain));
     }
 }
+
+
+mod rate_limiting_tests {
+    use dx_media::types::RateLimitConfig;
+
+    /// Test that rate limiter delays requests appropriately.
+    ///
+    /// This test verifies that the RateLimitConfig correctly calculates
+    /// the delay between requests based on the configured rate limit.
+    #[test]
+    fn test_rate_limit_delay_calculation() {
+        // 10 requests per 10 seconds = 1 request per second = 1000ms delay
+        let config = RateLimitConfig::new(10, 10);
+        assert_eq!(config.delay_ms(), 1000, "10 req/10s should have 1000ms delay");
+
+        // 100 requests per 60 seconds = ~600ms delay
+        let config = RateLimitConfig::new(100, 60);
+        assert_eq!(config.delay_ms(), 600, "100 req/60s should have 600ms delay");
+
+        // 1 request per 1 second = 1000ms delay
+        let config = RateLimitConfig::new(1, 1);
+        assert_eq!(config.delay_ms(), 1000, "1 req/1s should have 1000ms delay");
+
+        // Unlimited rate limit
+        let config = RateLimitConfig::unlimited();
+        assert!(!config.is_limited(), "Unlimited config should not be limited");
+    }
+
+    /// Test that rate limit configuration properties are accessible.
+    #[test]
+    fn test_rate_limit_config_properties() {
+        let config = RateLimitConfig::new(100, 60);
+
+        assert_eq!(config.requests_per_window(), 100);
+        assert_eq!(config.window_secs(), 60);
+        assert!(config.is_limited());
+
+        let unlimited = RateLimitConfig::unlimited();
+        assert!(!unlimited.is_limited());
+    }
+
+    /// Test default rate limit configuration.
+    #[test]
+    fn test_default_rate_limit_config() {
+        let config = RateLimitConfig::default();
+
+        // Default is 100 requests per 60 seconds
+        assert_eq!(config.requests_per_window(), 100);
+        assert_eq!(config.window_secs(), 60);
+        assert!(config.is_limited());
+    }
+}
