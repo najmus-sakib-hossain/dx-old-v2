@@ -116,7 +116,7 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
     - Implement token validation middleware
     - Support tokens in form fields and headers
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
-  - [-] 5.8 Write property test for CSRF token uniqueness
+  - [x] 5.8 Write property test for CSRF token uniqueness
     - **Property 16: CSRF Token Uniqueness**
     - **Validates: Requirements 6.1**
   - [ ] 5.9 Write property test for CSRF validation strictness
