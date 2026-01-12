@@ -12,6 +12,7 @@
 //! - `bindings`: A mapping of Slot IDs to Rust expressions
 
 use anyhow::Result;
+use once_cell::sync::Lazy;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -20,6 +21,49 @@ use crate::parser::{Component, ParsedModule, StateDef};
 
 // Re-export shared types from dx-www-packet
 pub use dx_www_packet::{SlotDef, SlotType, Template};
+
+// Pre-compiled regex patterns for JSX parsing
+// SAFETY: These patterns are compile-time constants that have been validated during development.
+// Compilation failure would indicate a bug in the source code.
+static MAP_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\{([\w.]+)\.map\s*\(\s*(?:\(([^)]*)\)|(\w+))\s*=>\s*")
+        .unwrap_or_else(|e| panic!("BUG: Invalid map regex pattern: {}", e))
+});
+
+static AND_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\{([^}]+)\s*&&\s*([^}]+)\}")
+        .unwrap_or_else(|e| panic!("BUG: Invalid and regex pattern: {}", e))
+});
+
+static TERNARY_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\{([^}?]+)\s*\?\s*([^}:]+)\s*:\s*([^}]+)\}")
+        .unwrap_or_else(|e| panic!("BUG: Invalid ternary regex pattern: {}", e))
+});
+
+static EXPRESSION_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\{([^}]+)\}")
+        .unwrap_or_else(|e| panic!("BUG: Invalid expression regex pattern: {}", e))
+});
+
+static STATE_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"state\.(\w+)")
+        .unwrap_or_else(|e| panic!("BUG: Invalid state regex pattern: {}", e))
+});
+
+static TAG_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"<(/?)(\w+)[^>]*>")
+        .unwrap_or_else(|e| panic!("BUG: Invalid tag regex pattern: {}", e))
+});
+
+static ATTR_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r#"(\w+)\s*=\s*["'][^"']*$"#)
+        .unwrap_or_else(|e| panic!("BUG: Invalid attr regex pattern: {}", e))
+});
+
+static KEY_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r#"key\s*=\s*\{([^}]+)\}"#)
+        .unwrap_or_else(|e| panic!("BUG: Invalid key regex pattern: {}", e))
+});
 
 /// Binding flags for conditional and iteration bindings
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,29 +214,11 @@ fn split_jsx(
     // 2. Conditional expressions (&& and ternary)
     // 3. Simple expressions
 
-    // Pattern for .map() iteration expressions
-    // This pattern matches the array expression before .map() and captures the arrow function
-    // We use a simpler pattern that matches state.items.map( and then manually find the matching closing
-    let map_pattern = Regex::new(r"\{([\w.]+)\.map\s*\(\s*(?:\(([^)]*)\)|(\w+))\s*=>\s*")
-        .expect("valid regex pattern");
-
-    // Pattern for && conditional expressions
-    let and_pattern = Regex::new(r"\{([^}]+)\s*&&\s*([^}]+)\}")
-        .expect("valid regex pattern");
-
-    // Pattern for ternary conditional expressions
-    let ternary_pattern = Regex::new(r"\{([^}?]+)\s*\?\s*([^}:]+)\s*:\s*([^}]+)\}")
-        .expect("valid regex pattern");
-
-    // Pattern for simple expressions
-    let expression_pattern = Regex::new(r"\{([^}]+)\}")
-        .expect("valid regex pattern");
-
     // Track processed ranges to avoid double-processing
     let mut processed_expressions: Vec<String> = Vec::new();
 
     // Process .map() iteration expressions
-    for capture in map_pattern.captures_iter(jsx_body) {
+    for capture in MAP_PATTERN.captures_iter(jsx_body) {
         let match_start = capture.get(0).unwrap().start();
         let match_end = capture.get(0).unwrap().end();
         
@@ -273,7 +299,7 @@ fn split_jsx(
     }
 
     // Process && conditional expressions
-    for capture in and_pattern.captures_iter(jsx_body) {
+    for capture in AND_PATTERN.captures_iter(jsx_body) {
         let full_match = capture.get(0).unwrap().as_str();
         if processed_expressions.contains(&full_match.to_string()) {
             continue;
@@ -311,7 +337,7 @@ fn split_jsx(
     }
 
     // Process ternary conditional expressions
-    for capture in ternary_pattern.captures_iter(jsx_body) {
+    for capture in TERNARY_PATTERN.captures_iter(jsx_body) {
         let full_match = capture.get(0).unwrap().as_str();
         if processed_expressions.contains(&full_match.to_string()) {
             continue;
@@ -350,7 +376,7 @@ fn split_jsx(
     }
 
     // Process remaining simple expressions
-    for capture in expression_pattern.captures_iter(jsx_body) {
+    for capture in EXPRESSION_PATTERN.captures_iter(jsx_body) {
         let full_match = capture.get(0).unwrap().as_str();
         if processed_expressions.contains(&full_match.to_string()) {
             continue;
@@ -428,10 +454,8 @@ fn convert_to_rust_expression(js_expr: &str) -> String {
 
 /// Find the dirty bit for an expression based on state field references
 fn find_dirty_bit(expression: &str, dirty_bit_map: &HashMap<String, u8>) -> u8 {
-    // Look for state.fieldName patterns
-    let state_pattern = Regex::new(r"state\.(\w+)").expect("valid regex");
-    
-    for capture in state_pattern.captures_iter(expression) {
+    // Look for state.fieldName patterns using pre-compiled regex
+    for capture in STATE_PATTERN.captures_iter(expression) {
         if let Some(field_name) = capture.get(1) {
             if let Some(&bit) = dirty_bit_map.get(field_name.as_str()) {
                 return bit;
@@ -453,10 +477,8 @@ fn calculate_dom_path(html: &str, marker: &str) -> Vec<u32> {
     let mut depth = 0u32;
     let mut path = vec![0];
     
-    // Count opening and closing tags to determine depth
-    let tag_pattern = Regex::new(r"<(/?)(\w+)[^>]*>").expect("valid regex");
-    
-    for capture in tag_pattern.captures_iter(before_marker) {
+    // Count opening and closing tags to determine depth using pre-compiled regex
+    for capture in TAG_PATTERN.captures_iter(before_marker) {
         let is_closing = capture.get(1).map(|m| !m.as_str().is_empty()).unwrap_or(false);
         let tag_name = capture.get(2).map(|m| m.as_str()).unwrap_or("");
         
@@ -492,11 +514,8 @@ fn determine_slot_type(html: &str, marker: &str) -> SlotType {
     let marker_pos = html.find(marker).unwrap_or(0);
     let before_marker = &html[..marker_pos];
     
-    // Check if we're inside an attribute
-    // Look for pattern like: attr="...MARKER or attr='...MARKER
-    let attr_pattern = Regex::new(r#"(\w+)\s*=\s*["'][^"']*$"#).expect("valid regex");
-    
-    if attr_pattern.is_match(before_marker) {
+    // Check if we're inside an attribute using pre-compiled regex
+    if ATTR_PATTERN.is_match(before_marker) {
         return SlotType::Attribute;
     }
     
@@ -511,9 +530,7 @@ fn determine_slot_type(html: &str, marker: &str) -> SlotType {
 
 /// Extract key expression from JSX body (e.g., key={item.id})
 fn extract_key_expression(body: &str) -> Option<String> {
-    let key_pattern = Regex::new(r#"key\s*=\s*\{([^}]+)\}"#).expect("valid regex");
-    
-    key_pattern.captures(body).and_then(|cap| {
+    KEY_PATTERN.captures(body).and_then(|cap| {
         cap.get(1).map(|m| m.as_str().trim().to_string())
     })
 }

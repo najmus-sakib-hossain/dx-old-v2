@@ -5,11 +5,11 @@ All notable changes to the dx-www framework will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] - 2026-01-13
 
 ### Added
 
-- **Production Readiness (v0.2.0 preparation)**
+- **Production Readiness**
   - JSX Splitter: Proper template generation from JSX AST (no more dummy templates)
   - JSX Splitter: Conditional rendering detection (&&, ternary expressions)
   - JSX Splitter: List rendering detection (.map() calls with key tracking)
@@ -47,7 +47,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Complete example applications (todo-app, dashboard, blog)
   - Improved error messages with file paths, line/column numbers
 
-- **Security**
+### Changed
+
+- Replaced all `.expect()` calls in production code with proper error handling
+- Replaced all `.unwrap()` calls in production code with fallible patterns
+- Pre-compiled regex patterns using `once_cell::sync::Lazy` for better performance
+- Response builders now use `unwrap_or_else` with fallback responses
+
+### Security
+
+- All unsafe code blocks now have documented safety invariants
+- cargo audit passes with no known vulnerabilities
+- 19 crates with `#![forbid(unsafe_code)]`
+- Eliminated panic-prone code paths in production handlers
+
+## [0.1.0] - 2026-01-08
+
+### Added
+
+- **Core Framework**
   - Audited all unsafe code with documented safety invariants
   - Added #![forbid(unsafe_code)] to safe crates
   - Updated docs/SECURITY.md with current threat model
@@ -154,9 +172,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Release Date | Highlights |
 |---------|--------------|------------|
+| 1.0.0   | 2026-01-13   | Production-ready release with hardened error handling |
 | 0.1.0   | 2026-01-08   | Initial release with core framework, runtime, and tooling |
 
 ## Upgrade Guide
+
+### Upgrading from 0.1.0 to 1.0.0
+
+- No breaking API changes
+- All `.expect()` and `.unwrap()` calls in production code replaced with proper error handling
+- Regex patterns now pre-compiled for better performance
+- Version number updated to signal production readiness
 
 ### Upgrading to 0.1.0
 

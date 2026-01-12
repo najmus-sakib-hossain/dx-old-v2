@@ -55,23 +55,6 @@ impl DataGovProvider {
             _ => MediaType::Data,
         }
     }
-
-    /// Get file extension from format.
-    /// Available for future use when generating filenames.
-    #[allow(dead_code)]
-    fn get_extension(format: &str) -> &str {
-        match format.to_lowercase().as_str() {
-            "json" | "geojson" => "json",
-            "csv" => "csv",
-            "xml" => "xml",
-            "pdf" => "pdf",
-            "xlsx" | "xls" => "xlsx",
-            "txt" => "txt",
-            "html" | "htm" => "html",
-            "zip" => "zip",
-            _ => "dat",
-        }
-    }
 }
 
 #[async_trait]
@@ -223,12 +206,13 @@ impl ProviderInfo for DataGovProvider {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // API RESPONSE TYPES
-// Fields are read during serde deserialization from API response
+// These structs are used by serde for JSON deserialization.
+// Fields may appear unused but are read during deserialization.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovResponse {
+    #[allow(dead_code)] // Read by serde during deserialization
     success: bool,
     result: DataGovResult,
 }
@@ -239,13 +223,14 @@ struct DataGovResult {
     results: Vec<DataGovPackage>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovPackage {
+    #[allow(dead_code)] // Read by serde during deserialization
     id: String,
     name: String,
     title: String,
     #[serde(default)]
+    #[allow(dead_code)] // Read by serde during deserialization
     notes: Option<String>,
     #[serde(default)]
     organization: Option<DataGovOrganization>,
@@ -255,18 +240,18 @@ struct DataGovPackage {
     tags: Vec<DataGovTag>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovOrganization {
     #[serde(default)]
+    #[allow(dead_code)] // Read by serde during deserialization
     id: String,
     #[serde(default)]
+    #[allow(dead_code)] // Read by serde during deserialization
     name: String,
     #[serde(default)]
     title: String,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovResource {
     id: String,
@@ -279,13 +264,14 @@ struct DataGovResource {
     #[serde(default)]
     url: Option<String>,
     #[serde(default)]
+    #[allow(dead_code)] // Read by serde during deserialization
     size: Option<u64>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovTag {
     #[serde(default)]
+    #[allow(dead_code)] // Read by serde during deserialization
     id: String,
     name: String,
 }
@@ -328,12 +314,5 @@ mod tests {
         assert_eq!(DataGovProvider::format_to_media_type("pdf"), MediaType::Document);
         assert_eq!(DataGovProvider::format_to_media_type("txt"), MediaType::Text);
         assert_eq!(DataGovProvider::format_to_media_type("geojson"), MediaType::Data);
-    }
-
-    #[test]
-    fn test_get_extension() {
-        assert_eq!(DataGovProvider::get_extension("json"), "json");
-        assert_eq!(DataGovProvider::get_extension("CSV"), "csv");
-        assert_eq!(DataGovProvider::get_extension("PDF"), "pdf");
     }
 }

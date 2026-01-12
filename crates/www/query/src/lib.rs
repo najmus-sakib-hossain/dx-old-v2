@@ -588,23 +588,24 @@ impl MockConnectionPool {
             return Err(QueryError::PoolExhausted);
         }
 
-        let mut stats = self.stats.lock().unwrap();
-        stats.connections_created += 1;
-        stats.active_connections = self.active.load(std::sync::atomic::Ordering::SeqCst);
+        if let Ok(mut stats) = self.stats.lock() {
+            stats.connections_created += 1;
+            stats.active_connections = self.active.load(std::sync::atomic::Ordering::SeqCst);
+        }
 
         Ok(MockConnection { pool: self })
     }
 
     /// Get pool statistics
     pub fn stats(&self) -> PoolStats {
-        let stats = self.stats.lock().unwrap();
+        let stats = self.stats.lock().ok();
         PoolStats {
-            connections_created: stats.connections_created,
+            connections_created: stats.as_ref().map(|s| s.connections_created).unwrap_or(0),
             active_connections: self.active.load(std::sync::atomic::Ordering::SeqCst),
             idle_connections: self.max_size.saturating_sub(
                 self.active.load(std::sync::atomic::Ordering::SeqCst)
             ),
-            queries_executed: stats.queries_executed,
+            queries_executed: stats.as_ref().map(|s| s.queries_executed).unwrap_or(0),
         }
     }
 

@@ -5,11 +5,9 @@
 //! Free robot/monster avatar generation - unlimited, no API key required.
 
 use async_trait::async_trait;
-use std::time::Duration;
 
 use crate::config::Config;
 use crate::error::Result;
-use crate::http::HttpClient;
 use crate::providers::traits::{Provider, ProviderInfo};
 use crate::types::{License, MediaAsset, MediaType, RateLimitConfig, SearchQuery, SearchResult};
 
@@ -17,22 +15,14 @@ use crate::types::{License, MediaAsset, MediaType, RateLimitConfig, SearchQuery,
 /// No API key required, unlimited generation.
 #[derive(Debug)]
 pub struct RoboHashProvider {
-    #[allow(dead_code)]
-    client: HttpClient,
+    // Note: No HTTP client needed - RoboHash generates URLs directly without API calls
 }
 
 impl RoboHashProvider {
     /// Create a new RoboHash provider.
     #[must_use]
-    pub fn new(config: &Config) -> Self {
-        let client = HttpClient::with_config(
-            Self::RATE_LIMIT,
-            config.retry_attempts,
-            Duration::from_secs(config.timeout_secs),
-        )
-        .unwrap_or_default();
-
-        Self { client }
+    pub fn new(_config: &Config) -> Self {
+        Self {}
     }
 
     /// Rate limit: Generous

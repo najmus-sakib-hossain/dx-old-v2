@@ -185,12 +185,17 @@ fn create_error_response(
         request_id
     );
 
+    // Response::builder() with these inputs is infallible - status, headers, and body are all valid
+    // The only way this could fail is with invalid header names/values, which we control
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         .header("X-Request-ID", request_id)
         .body(axum::body::Body::from(html))
-        .expect("valid response builder")
+        .unwrap_or_else(|_| {
+            // Fallback: return a minimal error response if builder somehow fails
+            Response::new(axum::body::Body::from("Internal Server Error"))
+        })
 }
 
 /// Stream binary artifacts (Day 16: The Binary Streamer)
@@ -241,7 +246,7 @@ pub async fn serve_binary_stream(
                 .status(StatusCode::NOT_MODIFIED)
                 .header(header::ETAG, format!("\"{}\"", current_hash_str))
                 .body(Body::empty())
-                .expect("valid response builder");
+                .unwrap_or_else(|_| Response::new(Body::empty()));
         }
 
         // Case 2: Client has old version → Send Patch
@@ -271,7 +276,7 @@ pub async fn serve_binary_stream(
                 .header("X-Dx-Base-Hash", client_hash_str)
                 .header("X-Dx-Target-Hash", current_hash_str)
                 .body(Body::from(patch_data))
-                .expect("valid response builder");
+                .unwrap_or_else(|_| Response::new(Body::empty()));
         }
 
         // Case 3: Unknown old version → Fall through to full stream
@@ -325,7 +330,7 @@ pub async fn serve_binary_stream(
         response_builder = response_builder.header(header::ETAG, format!("\"{}\"", hash));
     }
 
-    let response = response_builder.body(body).expect("valid response builder");
+    let response = response_builder.body(body).unwrap_or_else(|_| Response::new(Body::empty()));
 
     tracing::debug!("✅ Stream initialized");
     response

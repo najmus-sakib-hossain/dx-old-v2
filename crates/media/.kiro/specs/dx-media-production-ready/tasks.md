@@ -69,24 +69,24 @@ This implementation plan transforms the dx-media crate from a functional prototy
     - **Property 3: Builder Error Message Specificity**
     - **Validates: Requirements 6.4**
 
-- [ ] 5. Checkpoint - Verify core refactoring
+- [x] 5. Checkpoint - Verify core refactoring
   - Ensure all tests pass, ask the user if questions arise.
   - Run `cargo test` in crates/media
   - Verify no panics in circuit breaker tests
 
-- [ ] 6. Remove dead code and clean up
-  - [ ] 6.1 Remove or use `timeout` field in HttpClient
+- [x] 6. Remove dead code and clean up
+  - [x] 6.1 Remove or use `timeout` field in HttpClient
     - Either use the field in request logic or remove it
     - _Requirements: 7.4_
-  - [ ] 6.2 Search and remove `#[allow(dead_code)]` with "future use" comments
+  - [x] 6.2 Search and remove `#[allow(dead_code)]` with "future use" comments
     - Remove the code or feature-gate it properly
     - _Requirements: 7.1_
 
-- [ ] 7. Remove blanket clippy suppressions
-  - [ ] 7.1 Remove all `#![allow(clippy::...)]` from lib.rs except essential ones
+- [-] 7. Remove blanket clippy suppressions
+  - [x] 7.1 Remove all `#![allow(clippy::...)]` from lib.rs except essential ones
     - Keep only: module_name_repetitions, similar_names (with justification)
     - _Requirements: 1.1_
-  - [ ] 7.2 Run `cargo clippy -- -D warnings` and fix issues
+  - [-] 7.2 Run `cargo clippy -- -D warnings` and fix issues
     - Fix each warning at the source
     - Add item-level suppressions only where truly unavoidable
     - _Requirements: 1.3, 1.4_

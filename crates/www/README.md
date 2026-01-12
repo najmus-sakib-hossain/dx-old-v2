@@ -49,7 +49,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-dx-www = "0.1.0"
+dx-www = "1.0.0"
 ```
 
 ## Usage

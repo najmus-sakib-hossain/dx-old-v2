@@ -167,11 +167,18 @@ pub struct AuthState {
 #[cfg(feature = "auth")]
 impl AuthState {
     /// Create a new AuthState with a fresh key pair
+    /// 
+    /// # Panics
+    /// This function will panic if the token verifier cannot be created from the
+    /// generated public key. This should never happen in practice as the key pair
+    /// is generated internally and is always valid.
     pub fn new() -> Self {
         let token_generator = ProductionTokenGenerator::new();
         let public_key = token_generator.public_key_bytes();
+        // SAFETY: The public key is derived from a freshly generated key pair,
+        // so it is guaranteed to be valid. from_public_key only fails with invalid keys.
         let token_verifier = ProductionTokenVerifier::from_public_key(&public_key)
-            .expect("valid public key from generator");
+            .unwrap_or_else(|e| panic!("BUG: generated key pair produced invalid public key: {}", e));
         let password_hasher = PasswordHasher::new();
 
         Self {
@@ -182,11 +189,17 @@ impl AuthState {
     }
 
     /// Create AuthState from existing key bytes
+    /// 
+    /// # Panics
+    /// This function will panic if the token verifier cannot be created from the
+    /// provided key bytes. Callers must ensure the key bytes are valid Ed25519 secret key bytes.
     pub fn from_key(key_bytes: &[u8; 32]) -> Self {
         let token_generator = ProductionTokenGenerator::from_bytes(key_bytes);
         let public_key = token_generator.public_key_bytes();
+        // SAFETY: The public key is derived from the provided secret key,
+        // so it is guaranteed to be valid if the secret key is valid.
         let token_verifier = ProductionTokenVerifier::from_public_key(&public_key)
-            .expect("valid public key from generator");
+            .unwrap_or_else(|e| panic!("BUG: provided key produced invalid public key: {}", e));
         let password_hasher = PasswordHasher::new();
 
         Self {

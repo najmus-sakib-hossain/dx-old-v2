@@ -44,70 +44,19 @@
 //! - **1B+ Assets**: Access to over 1 billion media assets
 
 // Production-ready lint configuration
-// Removed blanket suppressions: dead_code, unused_variables, unused_assignments, missing_docs
-// These are now handled at the item level where justified
+// Blanket suppressions removed per production-ready spec task 7.1
+// Only essential suppressions kept with justification
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 #![warn(clippy::pedantic)]
+// JUSTIFICATION: module_name_repetitions - This crate uses descriptive module names
+// that naturally repeat in type names (e.g., MediaAsset in media module). This is
+// intentional for clarity and discoverability in a large crate with 30+ providers.
 #![allow(clippy::module_name_repetitions)]
+// JUSTIFICATION: similar_names - Variables like `url` and `urls`, `item` and `items`
+// are semantically meaningful in media processing contexts. Renaming would reduce
+// code clarity without improving safety.
 #![allow(clippy::similar_names)]
-#![allow(clippy::doc_markdown)]
-#![allow(clippy::missing_errors_doc)]
-#![allow(clippy::missing_panics_doc)]
-#![allow(clippy::must_use_candidate)]
-#![allow(clippy::redundant_closure_for_method_calls)]
-#![allow(clippy::map_unwrap_or)]
-#![allow(clippy::uninlined_format_args)]
-#![allow(clippy::if_not_else)]
-#![allow(clippy::too_many_lines)]
-#![allow(clippy::unused_self)]
-#![allow(clippy::unnecessary_wraps)]
-#![allow(clippy::unused_async)]
-#![allow(clippy::cast_possible_truncation)]
-#![allow(clippy::match_same_arms)]
-#![allow(clippy::elidable_lifetime_names)]
-#![allow(clippy::assigning_clones)]
-#![allow(clippy::cast_lossless)]
-#![allow(clippy::trim_split_whitespace)]
-#![allow(clippy::double_ended_iterator_last)]
-#![allow(clippy::return_self_not_must_use)]
-#![allow(clippy::needless_pass_by_value)]
-#![allow(clippy::cast_sign_loss)]
-#![allow(clippy::cast_precision_loss)]
-#![allow(clippy::should_implement_trait)]
-#![allow(clippy::wrong_self_convention)]
-#![allow(clippy::no_effect_underscore_binding)]
-#![allow(clippy::bool_to_int_with_if)]
-#![allow(clippy::if_same_then_else)]
-#![allow(clippy::manual_range_contains)]
-#![allow(clippy::format_collect)]
-#![allow(clippy::format_push_string)]
-#![allow(clippy::single_char_pattern)]
-#![allow(clippy::many_single_char_names)]
-#![allow(clippy::redundant_else)]
-#![allow(clippy::unnested_or_patterns)]
-#![allow(clippy::default_trait_access)]
-#![allow(clippy::case_sensitive_file_extension_comparisons)]
-#![allow(clippy::unreadable_literal)]
-#![allow(clippy::manual_strip)]
-#![allow(clippy::flat_map_option)]
-#![allow(clippy::trivially_copy_pass_by_ref)]
-#![allow(clippy::items_after_statements)]
-#![allow(clippy::float_cmp)]
-#![allow(clippy::match_wildcard_for_single_variants)]
-#![allow(clippy::struct_excessive_bools)]
-#![allow(clippy::cast_possible_wrap)]
-#![allow(clippy::large_stack_arrays)]
-#![allow(clippy::too_many_arguments)]
-#![allow(clippy::needless_range_loop)]
-#![allow(clippy::option_option)]
-#![allow(clippy::ref_option)]
-#![allow(clippy::struct_field_names)]
-#![allow(clippy::manual_clamp)]
-#![allow(clippy::missing_fields_in_debug)]
-#![allow(clippy::iter_filter_is_ok)]
-#![allow(clippy::inherent_to_string_shadow_display)]
-#![allow(clippy::map_flatten)]
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // MODULE DECLARATIONS

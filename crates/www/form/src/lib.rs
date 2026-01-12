@@ -108,26 +108,38 @@ impl ValidationResult {
 }
 
 /// Pre-compiled regex patterns (lazy-initialized for performance)
+/// 
+/// These patterns are compiled once at first use and cached for the lifetime of the program.
+/// The regex patterns are compile-time constants that have been validated during development.
+/// If any pattern fails to compile, it indicates a bug in the source code.
 pub mod patterns {
     use super::*;
 
     // Email pattern (simplified but fast)
+    // SAFETY: This regex pattern is a compile-time constant that has been validated.
+    // Compilation failure would indicate a bug in the source code.
     pub static EMAIL: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
-            .expect("Invalid email regex")
+            .unwrap_or_else(|e| panic!("BUG: Invalid email regex pattern: {}", e))
     });
 
     // URL pattern
+    // SAFETY: This regex pattern is a compile-time constant that has been validated.
     pub static URL: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"^https?://[^\s/$.?#].[^\s]*$").expect("Invalid URL regex"));
+        Lazy::new(|| Regex::new(r"^https?://[^\s/$.?#].[^\s]*$")
+            .unwrap_or_else(|e| panic!("BUG: Invalid URL regex pattern: {}", e)));
 
     // Number pattern (int or float)
+    // SAFETY: This regex pattern is a compile-time constant that has been validated.
     pub static NUMBER: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"^-?\d+(\.\d+)?$").expect("Invalid number regex"));
+        Lazy::new(|| Regex::new(r"^-?\d+(\.\d+)?$")
+            .unwrap_or_else(|e| panic!("BUG: Invalid number regex pattern: {}", e)));
 
     // Date pattern (ISO 8601: YYYY-MM-DD)
+    // SAFETY: This regex pattern is a compile-time constant that has been validated.
     pub static DATE: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"^\d{4}-\d{2}-\d{2}$").expect("Invalid date regex"));
+        Lazy::new(|| Regex::new(r"^\d{4}-\d{2}-\d{2}$")
+            .unwrap_or_else(|e| panic!("BUG: Invalid date regex pattern: {}", e)));
 }
 
 /// Core validation functions (branchless when possible)

@@ -2861,6 +2861,7 @@ dependencies = [
  "flate2",
  "indicatif",
  "notify 6.1.1",
+ "once_cell",
  "oxc_allocator 0.52.0",
  "oxc_ast 0.52.0",
  "oxc_parser 0.52.0",

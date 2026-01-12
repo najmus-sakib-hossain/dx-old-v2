@@ -55,9 +55,9 @@ impl ProgressTracker {
 
 /// A multi-stage progress tracker that aggregates progress from multiple stages.
 ///
-/// This struct is available for future CLI progress display use.
-/// It provides weighted progress tracking across multiple stages.
-#[allow(dead_code)]
+/// Provides weighted progress tracking across multiple stages.
+/// Available for CLI progress display integration.
+#[allow(dead_code)] // Public API for CLI progress display integration
 pub struct MultiStageProgress {
     /// Stage weights (for weighted progress calculation).
     weights: Vec<f32>,
@@ -67,7 +67,7 @@ pub struct MultiStageProgress {
     callback: Option<ProgressCallback>,
 }
 
-#[allow(dead_code)]
+#[allow(dead_code)] // Public API for CLI progress display integration
 impl MultiStageProgress {
     /// Create a new multi-stage progress tracker.
     pub fn new(stage_count: usize) -> Self {
@@ -148,9 +148,9 @@ impl MultiStageProgress {
 
 /// A simple progress bar for console output.
 ///
-/// This struct is available for future CLI progress display use.
-/// It provides a visual progress bar for terminal output.
-#[allow(dead_code)]
+/// Provides a visual progress bar for terminal output.
+/// Available for CLI progress display integration.
+#[allow(dead_code)] // Public API for CLI progress display integration
 pub struct ConsoleProgress {
     /// Width of the progress bar in characters.
     width: usize,
@@ -158,7 +158,7 @@ pub struct ConsoleProgress {
     last_len: std::sync::atomic::AtomicUsize,
 }
 
-#[allow(dead_code)]
+#[allow(dead_code)] // Public API for CLI progress display integration
 impl ConsoleProgress {
     /// Create a new console progress bar.
     pub fn new(width: usize) -> Self {

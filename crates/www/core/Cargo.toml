@@ -26,6 +26,7 @@ indicatif = "0.17"                                         # Loading bars
 
 # Parsing (The Heavy Lifting)
 regex = "1.10"
+once_cell = "1.19"                                         # Lazy static initialization
 
 # OXC Parser (optional - fastest JS/TS parser)
 oxc_parser = { workspace = true, optional = true }

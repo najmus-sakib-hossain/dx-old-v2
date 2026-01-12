@@ -10,33 +10,23 @@
 //! URL: <https://loremflickr.com>
 
 use async_trait::async_trait;
-use std::time::Duration;
 
 use crate::config::Config;
 use crate::error::Result;
-use crate::http::HttpClient;
 use crate::providers::traits::Provider;
 use crate::types::{License, MediaAsset, MediaType, RateLimitConfig, SearchQuery, SearchResult};
 
 /// LoremFlickr provider for real Flickr CC photos.
 #[derive(Debug)]
 pub struct LoremFlickrProvider {
-    #[allow(dead_code)]
-    client: HttpClient,
+    // Note: No HTTP client needed - LoremFlickr generates URLs directly without API calls
 }
 
 impl LoremFlickrProvider {
     /// Create a new LoremFlickr provider.
     #[must_use]
-    pub fn new(config: &Config) -> Self {
-        let client = HttpClient::with_config(
-            Self::RATE_LIMIT,
-            config.retry_attempts,
-            Duration::from_secs(config.timeout_secs),
-        )
-        .unwrap_or_default();
-
-        Self { client }
+    pub fn new(_config: &Config) -> Self {
+        Self {}
     }
 
     /// Rate limit: generous

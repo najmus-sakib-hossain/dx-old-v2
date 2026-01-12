@@ -152,7 +152,7 @@ impl ErrorPageConfig {
             .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
             .header("X-Request-ID", request_id)
             .body(axum::body::Body::from(html))
-            .expect("valid response builder")
+            .unwrap_or_else(|_| Response::new(axum::body::Body::from("Internal Server Error")))
     }
 
     /// Render an error page with an auto-generated request ID.

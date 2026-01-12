@@ -20,8 +20,6 @@ pub struct HttpClient {
     client: Client,
     rate_limiter: Arc<RateLimiter>,
     max_retries: u32,
-    #[allow(dead_code)] // stored for potential future use
-    timeout: Duration,
 }
 
 impl HttpClient {
@@ -74,7 +72,6 @@ impl HttpClient {
             client,
             rate_limiter: Arc::new(RateLimiter::new(rate_limit)),
             max_retries,
-            timeout,
         })
     }
 
