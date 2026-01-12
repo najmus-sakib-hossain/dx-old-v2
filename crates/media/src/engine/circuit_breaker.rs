@@ -2,10 +2,19 @@
 //!
 //! Implements the circuit breaker pattern to prevent cascading failures
 //! when providers become unavailable or start failing.
+//!
+//! # Lock Poisoning Recovery
+//!
+//! All methods that access the internal `RwLock` handle poisoned locks gracefully.
+//! If a thread panics while holding the lock, subsequent operations will recover
+//! by extracting the inner value and logging a warning. This ensures the circuit
+//! breaker remains functional even after thread panics.
 
+use crate::constants::{DEFAULT_FAILURE_THRESHOLD, DEFAULT_RESET_TIMEOUT_SECS};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::RwLock;
 use std::time::Duration;
+use tracing::warn;
 
 /// Circuit breaker state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,14 +64,32 @@ impl CircuitBreaker {
     /// Create a circuit breaker with default settings (3 failures, 60s timeout).
     #[must_use]
     pub fn default_config() -> Self {
-        Self::new(3, Duration::from_secs(60))
+        Self::new(
+            DEFAULT_FAILURE_THRESHOLD,
+            Duration::from_secs(DEFAULT_RESET_TIMEOUT_SECS),
+        )
     }
 
     /// Check if a request should be allowed.
     ///
     /// Returns `true` if the request should proceed, `false` if it should be rejected.
+    ///
+    /// # Lock Poisoning Recovery
+    ///
+    /// If the internal lock is poisoned (due to a thread panic), this method
+    /// recovers by extracting the inner state and logs a warning. The circuit
+    /// breaker continues to function normally after recovery.
     pub fn allow_request(&self) -> bool {
-        let state = *self.state.read().unwrap();
+        let state = match self.state.read() {
+            Ok(guard) => *guard,
+            Err(poisoned) => {
+                warn!(
+                    "Circuit breaker lock was poisoned during read, recovering state"
+                );
+                *poisoned.into_inner()
+            }
+        };
+        
         match state {
             CircuitState::Closed => true,
             CircuitState::Open => {
@@ -72,7 +99,15 @@ impl CircuitBreaker {
                 // Use >= for the comparison to handle 0 timeout correctly
                 if now.saturating_sub(last) >= self.reset_timeout_secs {
                     // Transition to half-open
-                    *self.state.write().unwrap() = CircuitState::HalfOpen;
+                    match self.state.write() {
+                        Ok(mut guard) => *guard = CircuitState::HalfOpen,
+                        Err(poisoned) => {
+                            warn!(
+                                "Circuit breaker lock was poisoned during write, recovering to HalfOpen"
+                            );
+                            *poisoned.into_inner() = CircuitState::HalfOpen;
+                        }
+                    }
                     true
                 } else {
                     false
@@ -85,9 +120,23 @@ impl CircuitBreaker {
     /// Record a successful request.
     ///
     /// Resets the failure count and closes the circuit.
+    ///
+    /// # Lock Poisoning Recovery
+    ///
+    /// If the internal lock is poisoned, this method recovers by extracting
+    /// the inner state and setting it to Closed. This ensures the circuit
+    /// breaker can resume normal operation after a thread panic.
     pub fn record_success(&self) {
         self.failure_count.store(0, Ordering::Relaxed);
-        *self.state.write().unwrap() = CircuitState::Closed;
+        match self.state.write() {
+            Ok(mut guard) => *guard = CircuitState::Closed,
+            Err(poisoned) => {
+                warn!(
+                    "Circuit breaker lock was poisoned during record_success, recovering to Closed state"
+                );
+                *poisoned.into_inner() = CircuitState::Closed;
+            }
+        }
     }
 
     /// Record a failed request.

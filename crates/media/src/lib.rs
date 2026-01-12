@@ -115,6 +115,7 @@
 
 pub mod binary;
 pub mod config;
+pub mod constants;
 pub mod core;
 pub mod deps;
 pub mod engine;

@@ -2,6 +2,7 @@
 //!
 //! Provides a shared HTTP client for all provider implementations.
 
+use crate::constants::{BASE_BACKOFF_MS, MAX_BACKOFF_JITTER_MS};
 use crate::error::{DxError, Result};
 use crate::types::{MediaType, RateLimitConfig};
 use crate::USER_AGENT;
@@ -219,14 +220,13 @@ impl HttpClient {
 
     /// Calculate exponential backoff delay.
     fn exponential_backoff(attempt: u32) -> Duration {
-        let base_delay_ms = 1000u64; // 1 second
-        let delay = base_delay_ms * 2u64.pow(attempt);
+        let delay = BASE_BACKOFF_MS * 2u64.pow(attempt);
         // Simple jitter without external rand crate
         let jitter = (std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .subsec_nanos() as u64)
-            % 500;
+            % MAX_BACKOFF_JITTER_MS;
         Duration::from_millis(delay + jitter)
     }
 

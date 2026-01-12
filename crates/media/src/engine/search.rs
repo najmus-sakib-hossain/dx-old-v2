@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::constants::EARLY_EXIT_MULTIPLIER;
 use crate::error::Result;
 use crate::providers::ProviderRegistry;
 use crate::types::{MediaType, SearchQuery, SearchResult};
@@ -58,7 +59,7 @@ impl SearchEngine {
         };
 
         // Early exit only in Quantity mode
-        let early_exit_threshold = query.count * 3;
+        let early_exit_threshold = query.count * EARLY_EXIT_MULTIPLIER;
         let use_early_exit = query.mode.is_quantity();
 
         // Create FuturesUnordered for concurrent execution

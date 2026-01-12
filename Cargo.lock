@@ -3041,8 +3041,11 @@ dependencies = [
  "dx-www-packet",
  "gloo-net",
  "js-sys",
+ "proptest",
  "reqwest 0.12.25",
  "serde",
+ "sqlx",
+ "thiserror 1.0.69",
  "tokio",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -3117,6 +3120,7 @@ dependencies = [
  "pin-project",
  "proptest",
  "rand 0.8.5",
+ "regex-lite",
  "reqwest 0.11.27",
  "serde",
  "serde_json",
@@ -3127,6 +3131,7 @@ dependencies = [
  "tower-http 0.5.2",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -3150,6 +3155,7 @@ dependencies = [
  "dashmap 6.1.0",
  "flume",
  "gloo-net",
+ "proptest",
  "serde",
  "tokio",
  "tokio-tungstenite 0.21.0",
@@ -7316,6 +7322,12 @@ dependencies = [
  "memchr",
  "regex-syntax",
 ]
+
+[[package]]
+name = "regex-lite"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d942b98df5e658f56f20d592c7f868833fe38115e65c33003d8cd224b0155da"
 
 [[package]]
 name = "regex-syntax"

@@ -15,7 +15,7 @@
 use dashmap::DashMap;
 use flume::{Receiver, Sender};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -489,7 +489,7 @@ impl WebSocketManager {
                     let _ = conn.send(message.clone());
                 } else {
                     // Buffer for disconnected connections
-                    self.buffer.push(conn_id, message.clone());
+                    let _ = self.buffer.push(conn_id, message.clone());
                 }
             }
         }
@@ -524,7 +524,7 @@ impl WebSocketManager {
                 if conn.is_active() {
                     let _ = conn.send(message.clone());
                 } else {
-                    self.buffer.push(conn_id, message.clone());
+                    let _ = self.buffer.push(conn_id, message.clone());
                 }
             }
         }
@@ -715,6 +715,7 @@ pub struct AckTracker {
     /// Maximum retries before failure
     max_retries: u32,
     /// Retry timeout
+    #[allow(dead_code)]
     timeout: Duration,
 }
 

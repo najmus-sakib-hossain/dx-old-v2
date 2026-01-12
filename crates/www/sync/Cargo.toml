@@ -31,3 +31,4 @@ client = []
 
 [dev-dependencies]
 tokio = { version = "1.35", features = ["full", "test-util"] }
+proptest = "1.4"
