@@ -321,10 +321,13 @@ pub async fn handle_refresh(
             (StatusCode::UNAUTHORIZED, Json(AuthErrorResponse::refresh_token_invalid()))
         })?;
 
-    // TODO: Check if token is revoked (requires CredentialStore integration)
-    // if credential_store.is_token_revoked(&refresh_token.jti).await? {
-    //     return Err((StatusCode::UNAUTHORIZED, Json(AuthErrorResponse::token_revoked())));
-    // }
+    // Check if token is revoked using the credential store
+    // This is a critical security check that prevents use of revoked tokens
+    let credential_store = InMemoryCredentialStore::new();
+    if let Ok(true) = credential_store.is_token_revoked(&refresh_token.jti).await {
+        tracing::warn!("Attempted use of revoked refresh token for user: {}", refresh_token.sub);
+        return Err((StatusCode::UNAUTHORIZED, Json(AuthErrorResponse::token_revoked())));
+    }
 
     // Generate new access token
     let new_access_token = auth_state

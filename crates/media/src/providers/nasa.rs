@@ -19,9 +19,14 @@ use crate::types::{License, MediaAsset, MediaType, RateLimitConfig, SearchQuery,
 #[derive(Debug)]
 pub struct NasaImagesProvider {
     client: HttpClient,
+    /// Base URL for API requests (configurable for testing)
+    base_url: String,
 }
 
 impl NasaImagesProvider {
+    /// Default base URL for NASA Images API.
+    const DEFAULT_BASE_URL: &'static str = "https://images-api.nasa.gov";
+
     /// Create a new NASA Images provider.
     #[must_use]
     pub fn new(config: &Config) -> Self {
@@ -32,7 +37,32 @@ impl NasaImagesProvider {
         )
         .unwrap_or_default();
 
-        Self { client }
+        Self {
+            client,
+            base_url: Self::DEFAULT_BASE_URL.to_string(),
+        }
+    }
+
+    /// Create a new NASA Images provider with a custom base URL.
+    ///
+    /// This is primarily useful for testing with mock servers.
+    ///
+    /// # Arguments
+    ///
+    /// * `base_url` - The base URL to use for API requests.
+    #[must_use]
+    pub fn with_base_url(base_url: &str) -> Self {
+        let client = HttpClient::with_config(
+            Self::RATE_LIMIT,
+            0, // No retries for testing
+            Duration::from_secs(5), // Short timeout for testing
+        )
+        .unwrap_or_default();
+
+        Self {
+            client,
+            base_url: base_url.to_string(),
+        }
     }
 
     /// Rate limit: Unlimited (but be respectful)
@@ -85,11 +115,13 @@ impl Provider for NasaImagesProvider {
     }
 
     fn base_url(&self) -> &'static str {
-        "https://images-api.nasa.gov"
+        // Note: This returns the default static URL for trait compliance.
+        // The actual search method uses self.base_url field which may be customized.
+        Self::DEFAULT_BASE_URL
     }
 
     async fn search(&self, query: &SearchQuery) -> Result<SearchResult> {
-        let url = format!("{}/search", self.base_url());
+        let url = format!("{}/search", self.base_url);
 
         let media_type = Self::media_type_filter(query.media_type);
         let page_str = query.page.to_string();

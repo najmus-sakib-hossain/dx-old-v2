@@ -20,9 +20,14 @@ use crate::types::{License, MediaAsset, MediaType, RateLimitConfig, SearchQuery,
 #[derive(Debug)]
 pub struct OpenverseProvider {
     client: HttpClient,
+    /// Base URL for API requests (configurable for testing)
+    base_url: String,
 }
 
 impl OpenverseProvider {
+    /// Default base URL for Openverse API.
+    const DEFAULT_BASE_URL: &'static str = "https://api.openverse.org/v1";
+
     /// Create a new Openverse provider.
     #[must_use]
     pub fn new(config: &Config) -> Self {
@@ -33,7 +38,32 @@ impl OpenverseProvider {
         )
         .unwrap_or_default();
 
-        Self { client }
+        Self {
+            client,
+            base_url: Self::DEFAULT_BASE_URL.to_string(),
+        }
+    }
+
+    /// Create a new Openverse provider with a custom base URL.
+    ///
+    /// This is primarily useful for testing with mock servers.
+    ///
+    /// # Arguments
+    ///
+    /// * `base_url` - The base URL to use for API requests.
+    #[must_use]
+    pub fn with_base_url(base_url: &str) -> Self {
+        let client = HttpClient::with_config(
+            Self::RATE_LIMIT,
+            0, // No retries for testing
+            Duration::from_secs(5), // Short timeout for testing
+        )
+        .unwrap_or_default();
+
+        Self {
+            client,
+            base_url: base_url.to_string(),
+        }
     }
 
     /// Rate limit: 100 requests per day (anonymous), more with API key
@@ -41,7 +71,7 @@ impl OpenverseProvider {
 
     /// Search for images
     async fn search_images(&self, query: &SearchQuery) -> Result<SearchResult> {
-        let url = format!("{}/images/", self.base_url());
+        let url = format!("{}/images/", self.base_url);
 
         // NOTE: Use format=json to force JSON response
         // The API's Accept header negotiation is unreliable
@@ -93,7 +123,7 @@ impl OpenverseProvider {
 
     /// Search for audio
     async fn search_audio(&self, query: &SearchQuery) -> Result<SearchResult> {
-        let url = format!("{}/audio/", self.base_url());
+        let url = format!("{}/audio/", self.base_url);
 
         // NOTE: Use format=json to force JSON response
         // The API's Accept header negotiation is unreliable
@@ -182,7 +212,9 @@ impl Provider for OpenverseProvider {
     }
 
     fn base_url(&self) -> &'static str {
-        "https://api.openverse.org/v1"
+        // Note: This returns the default static URL for trait compliance.
+        // The actual search method uses self.base_url field which may be customized.
+        Self::DEFAULT_BASE_URL
     }
 
     async fn search(&self, query: &SearchQuery) -> Result<SearchResult> {

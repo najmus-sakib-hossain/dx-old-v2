@@ -51,9 +51,15 @@ impl Default for FrameTimer {
 }
 
 impl FrameTimer {
+    /// Create a new frame timer.
+    /// 
+    /// # Panics
+    /// 
+    /// Panics if called outside a browser environment (no window or performance API).
+    /// This is expected behavior for WASM code that requires browser APIs.
     pub fn new() -> Self {
-        let window = window().expect("no window");
-        let performance = window.performance().expect("no performance API");
+        let window = window().expect("FrameTimer requires browser window - ensure this is called in WASM context");
+        let performance = window.performance().expect("FrameTimer requires Performance API - ensure browser supports it");
 
         Self {
             performance,
@@ -290,8 +296,13 @@ pub fn stop_scheduler() {
 }
 
 /// Request the next animation frame
+/// 
+/// # Panics
+/// 
+/// Panics if called outside a browser environment. This is expected behavior
+/// for the RAF loop which requires browser APIs.
 fn request_next_frame() {
-    let window = window().expect("no window");
+    let window = window().expect("RAF loop requires browser window - ensure this is called in WASM context");
 
     // Create closure for RAF callback
     let closure = Rc::new(RefCell::new(None::<Closure<dyn FnMut()>>));
@@ -316,9 +327,13 @@ fn request_next_frame() {
         request_next_frame();
     }));
 
-    window
-        .request_animation_frame(closure_clone.borrow().as_ref().unwrap().as_ref().unchecked_ref())
-        .expect("failed to request animation frame");
+    // Request animation frame - this should always succeed in a browser environment
+    // If it fails, it indicates a fundamental browser API issue
+    if let Some(closure_ref) = closure_clone.borrow().as_ref() {
+        window
+            .request_animation_frame(closure_ref.as_ref().unchecked_ref())
+            .expect("requestAnimationFrame failed - browser may not support RAF");
+    }
 }
 
 // ============================================================================

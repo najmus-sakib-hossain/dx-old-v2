@@ -185,6 +185,11 @@ impl DxReactor {
     ///
     /// This spawns worker threads and runs the event loop.
     /// This function never returns under normal operation.
+    /// 
+    /// # Panics
+    /// 
+    /// Panics if worker threads cannot be spawned. This indicates a critical
+    /// system resource issue (e.g., thread limit reached, out of memory).
     pub fn ignite(self) -> ! {
         let num_workers = self.cores.len();
         let shutdown = self.shutdown.clone();
@@ -201,7 +206,13 @@ impl DxReactor {
                     .spawn(move || {
                         Self::run_worker(worker_id, config, shutdown);
                     })
-                    .expect("failed to spawn worker thread")
+                    .unwrap_or_else(|e| {
+                        panic!(
+                            "Failed to spawn worker thread {}: {}. \
+                            This may indicate system resource exhaustion (thread limit, memory).",
+                            worker_id, e
+                        )
+                    })
             })
             .collect();
 

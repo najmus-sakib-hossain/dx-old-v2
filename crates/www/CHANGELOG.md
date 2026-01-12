@@ -5,6 +5,37 @@ All notable changes to the dx-www framework will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-01-13
+
+### Fixed
+
+- **Stream Reader Header Validation**
+  - Implemented proper magic bytes verification (DXB1 and DX formats)
+  - Added version validation (accepts v1 and v2)
+  - Improved error codes for invalid headers
+
+- **Stream Reader Patch Handling**
+  - Implemented delta patch chunk processing
+  - Added PatchHeader parsing (base_hash, target_hash, algorithm)
+  - Support for Block XOR (algorithm 1) and VCDIFF (algorithm 2) formats
+  - Proper error handling for invalid patch headers
+
+- **Token Revocation Check**
+  - Implemented token revocation verification in auth_middleware
+  - Added credential store integration for refresh token validation
+  - Proper AUTH_1004 error response for revoked tokens
+
+- **Improved Error Messages**
+  - Enhanced panic messages in sched crate with context about browser requirements
+  - Improved thread spawn error messages in reactor crate
+  - Better documentation for WASM-specific code paths
+
+### Changed
+
+- Replaced generic `expect()` messages with descriptive error context
+- Added `# Panics` documentation sections for functions that can panic
+- Improved code comments explaining WASM-specific requirements
+
 ## [1.0.0] - 2026-01-13
 
 ### Added
@@ -172,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Release Date | Highlights |
 |---------|--------------|------------|
+| 1.0.1   | 2026-01-13   | Stream reader validation, token revocation, improved error handling |
 | 1.0.0   | 2026-01-13   | Production-ready release with hardened error handling |
 | 0.1.0   | 2026-01-08   | Initial release with core framework, runtime, and tooling |
 

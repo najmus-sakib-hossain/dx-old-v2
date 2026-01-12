@@ -98,21 +98,21 @@ This implementation plan transforms the dx-media crate from a functional prototy
   - Ensure `cargo clippy -- -D warnings` passes
   - Ask the user if questions arise about specific warnings
 
-- [ ] 9. Add integration tests with wiremock
-  - [ ] 9.1 Create test fixtures directory and sample responses
+- [-] 9. Add integration tests with wiremock
+  - [x] 9.1 Create test fixtures directory and sample responses
     - Create `tests/integration/fixtures/` directory
     - Add `nasa_success.json`, `nasa_error.json`
     - Add `openverse_success.json`, `openverse_malformed.json`
     - _Requirements: 5.1, 5.2_
-  - [ ] 9.2 Add base URL configuration to providers for testing
+  - [x] 9.2 Add base URL configuration to providers for testing
     - Add `with_base_url()` constructor to NasaImagesProvider
     - Add `with_base_url()` constructor to OpenverseProvider
     - _Requirements: 5.1_
-  - [ ] 9.3 Write NASA provider integration tests
+  - [-] 9.3 Write NASA provider integration tests
     - Test successful search parsing
     - Test error handling for malformed responses
     - _Requirements: 5.3, 5.4_
-  - [ ] 9.4 Write Openverse provider integration tests
+  - [-] 9.4 Write Openverse provider integration tests
     - Test successful search parsing
     - Test error handling for malformed responses
     - _Requirements: 5.3, 5.4_
