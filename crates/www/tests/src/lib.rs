@@ -5,3 +5,4 @@
 
 pub mod fixtures;
 pub mod helpers;
+pub mod wasm_client;

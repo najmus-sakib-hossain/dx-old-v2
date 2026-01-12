@@ -6,8 +6,9 @@ use crate::{ServerState, ssr};
 use axum::{
     extract::State,
     http::{StatusCode, header},
-    response::{Html, IntoResponse},
+    response::{Html, IntoResponse, Response},
 };
+use uuid::Uuid;
 
 /// Serve index.html or SSR-inflated HTML
 ///
@@ -72,49 +73,124 @@ async fn serve_ssr(state: ServerState) -> impl IntoResponse {
 
 /// Serve SPA shell for humans (fast client-side hydration)
 fn serve_spa_shell(state: ServerState) -> impl IntoResponse {
+    // Generate request ID for error correlation
+    let request_id = Uuid::new_v4().to_string();
+    
     // Try to serve index.html from project directory
     // Note: RwLock::read() can only fail if the lock is poisoned (another thread panicked while holding it)
-    // In that case, we fall back to demo HTML which is acceptable behavior
-    if let Ok(guard) = state.project_dir.read() {
-        if let Some(project_dir) = guard.as_ref() {
-            let index_path = project_dir.join("index.html");
-            if index_path.exists() {
-                match std::fs::read_to_string(&index_path) {
-                    Ok(html) => {
-                        tracing::debug!("✅ Serving index.html from {}", index_path.display());
-                        return Html(html).into_response();
+    match state.project_dir.read() {
+        Ok(guard) => {
+            if let Some(project_dir) = guard.as_ref() {
+                let index_path = project_dir.join("index.html");
+                if index_path.exists() {
+                    match std::fs::read_to_string(&index_path) {
+                        Ok(html) => {
+                            tracing::debug!("✅ Serving index.html from {}", index_path.display());
+                            return Html(html).into_response();
+                        }
+                        Err(e) => {
+                            tracing::error!(
+                                request_id = %request_id,
+                                path = %index_path.display(),
+                                error = %e,
+                                "Failed to read index.html"
+                            );
+                            return create_error_response(
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                "Failed to read index.html",
+                                &format!("Could not read file at {}: {}", index_path.display(), e),
+                                &request_id,
+                            );
+                        }
                     }
-                    Err(e) => {
-                        tracing::error!("Failed to read index.html: {}", e);
-                    }
+                } else {
+                    tracing::error!(
+                        request_id = %request_id,
+                        path = %index_path.display(),
+                        "index.html not found"
+                    );
+                    return create_error_response(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "index.html not found",
+                        &format!(
+                            "The file index.html was not found at {}. Please ensure your project has an index.html file in the project directory.",
+                            index_path.display()
+                        ),
+                        &request_id,
+                    );
                 }
             } else {
-                tracing::warn!("index.html not found at {}", index_path.display());
+                tracing::error!(
+                    request_id = %request_id,
+                    "Project directory not configured"
+                );
+                return create_error_response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Project directory not configured",
+                    "No project directory has been set. Call ServerState::set_project_dir() to configure the project directory.",
+                    &request_id,
+                );
             }
         }
-    } else {
-        tracing::warn!("project_dir lock poisoned, using demo HTML");
+        Err(e) => {
+            tracing::error!(
+                request_id = %request_id,
+                error = %e,
+                "project_dir lock poisoned"
+            );
+            return create_error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Internal server error",
+                "Failed to acquire lock on project directory configuration.",
+                &request_id,
+            );
+        }
     }
+}
 
-    // Fallback to demo HTML
-    tracing::debug!("Using demo HTML (index.html not found in project)");
-    Html(r#"<!DOCTYPE html>
+/// Create an error response with proper status code and request ID
+fn create_error_response(
+    status: StatusCode,
+    title: &str,
+    message: &str,
+    request_id: &str,
+) -> Response {
+    let html = format!(
+        r#"<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DX WWW</title>
+    <title>{} - DX WWW</title>
     <style>
-        body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
-        h1 { color: #667eea; }
+        body {{ font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }}
+        h1 {{ color: #dc2626; }}
+        .error-code {{ color: #6b7280; font-size: 0.875rem; }}
+        .message {{ background: #fef2f2; border: 1px solid #fecaca; border-radius: 0.5rem; padding: 1rem; margin: 1rem 0; }}
+        .request-id {{ color: #9ca3af; font-size: 0.75rem; margin-top: 2rem; }}
     </style>
 </head>
 <body>
-    <h1>DX WWW Server</h1>
-    <p>Welcome to the DX binary web framework.</p>
-    <p>Create an <code>index.html</code> in your project directory to customize this page.</p>
+    <h1>{} {}</h1>
+    <div class="message">
+        <p>{}</p>
+    </div>
+    <p class="request-id">Request ID: {}</p>
 </body>
-</html>"#).into_response()
+</html>"#,
+        status.as_u16(),
+        status.as_u16(),
+        title,
+        message,
+        request_id
+    );
+
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header("X-Request-ID", request_id)
+        .body(axum::body::Body::from(html))
+        .expect("valid response builder")
 }
 
 /// Stream binary artifacts (Day 16: The Binary Streamer)

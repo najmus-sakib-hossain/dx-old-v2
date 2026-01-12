@@ -138,10 +138,21 @@ mod ssr_bot_detection {
             "Bot should receive rendered HTML content");
     }
 
-    /// Test: Human user-agent receives SPA shell
+    /// Test: Human user-agent receives SPA shell when index.html is configured
     #[tokio::test]
     async fn human_receives_spa_shell() {
-        let server = create_test_server();
+        // Create a temporary directory with an index.html file
+        let temp_dir = std::env::temp_dir().join(format!("dx-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&temp_dir).expect("Failed to create temp dir");
+        let index_path = temp_dir.join("index.html");
+        std::fs::write(&index_path, "<!DOCTYPE html><html><body>SPA Shell</body></html>")
+            .expect("Failed to write index.html");
+        
+        // Create server with project directory configured
+        let state = ServerState::new();
+        state.set_project_dir(temp_dir.clone());
+        let router = build_router(state);
+        let server = TestServer::new(router).expect("Failed to create test server");
         
         // Use Chrome user-agent
         let response = server
@@ -158,6 +169,13 @@ mod ssr_bot_detection {
             .to_str()
             .expect("Content-Type should be valid string");
         assert!(content_type.contains("text/html"), "Human should receive HTML content");
+        
+        // Verify the SPA shell content is returned
+        let body = response.text();
+        assert!(body.contains("SPA Shell"), "Should receive the SPA shell content");
+        
+        // Cleanup
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }
 

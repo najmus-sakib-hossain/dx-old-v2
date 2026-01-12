@@ -400,11 +400,15 @@ pub struct CsrfService<S> {
 async fn extract_csrf_token_from_request(
     req: Request<Body>,
 ) -> (Request<Body>, Option<String>) {
-    // Check header first
-    if let Some(header) = req.headers().get(CSRF_HEADER) {
-        if let Ok(value) = header.to_str() {
-            return (req, Some(value.to_string()));
-        }
+    // Check header first - extract value before returning req
+    let header_token = req
+        .headers()
+        .get(CSRF_HEADER)
+        .and_then(|h| h.to_str().ok())
+        .map(|s| s.to_string());
+
+    if header_token.is_some() {
+        return (req, header_token);
     }
 
     // Check content type for form data

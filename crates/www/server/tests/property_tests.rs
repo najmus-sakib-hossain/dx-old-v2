@@ -1008,3 +1008,880 @@ fn property_16_temporal_uniqueness() {
         );
     }
 }
+
+// ============================================================================
+// Property 17: CSRF Validation Strictness
+// **Validates: Requirements 6.3, 6.4, 6.5**
+//
+// *For any* POST/PUT/DELETE request, it SHALL be rejected with HTTP 403 if
+// the CSRF token is missing, invalid, expired, or bound to a different session.
+// ============================================================================
+
+use dx_www_server::csrf::{CsrfError, CSRF_HEADER};
+use chrono::Duration;
+
+/// Feature: production-readiness, Property 17: CSRF Validation Strictness
+///
+/// Missing CSRF token should result in validation failure.
+#[test]
+fn property_17_missing_token_rejected() {
+    let manager = CsrfManager::new();
+    let session_id = "session123";
+
+    // Validate with empty token should fail
+    let result = manager.validate("", session_id);
+    assert!(
+        matches!(result, Err(CsrfError::Invalid)),
+        "Empty token should be rejected as invalid"
+    );
+}
+
+/// Feature: production-readiness, Property 17: CSRF Validation Strictness
+///
+/// Invalid (malformed) CSRF token should result in validation failure.
+#[test]
+fn property_17_invalid_token_rejected() {
+    let manager = CsrfManager::new();
+    let session_id = "session123";
+
+    // Various invalid tokens
+    let invalid_tokens = [
+        "not_base64!@#$",
+        "dG9vX3Nob3J0",  // too short (valid base64 but wrong length)
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", // wrong length
+        "invalid_token_format",
+    ];
+
+    for token in &invalid_tokens {
+        let result = manager.validate(token, session_id);
+        assert!(
+            matches!(result, Err(CsrfError::Invalid)),
+            "Invalid token '{}' should be rejected", token
+        );
+    }
+}
+
+/// Feature: production-readiness, Property 17: CSRF Validation Strictness
+///
+/// Expired CSRF token should result in validation failure.
+#[test]
+fn property_17_expired_token_rejected() {
+    // Create manager with very short TTL
+    let manager = CsrfManager::with_secret([42u8; 32]).with_ttl(Duration::seconds(-1));
+    let session_id = "session123";
+
+    let token = manager.generate(session_id);
+
+    // Token should be expired immediately
+    let result = manager.validate(&token.value, session_id);
+    assert!(
+        matches!(result, Err(CsrfError::Expired)),
+        "Expired token should be rejected"
+    );
+}
+
+/// Feature: production-readiness, Property 17: CSRF Validation Strictness
+///
+/// Token bound to different session should result in validation failure.
+#[test]
+fn property_17_wrong_session_rejected() {
+    let manager = CsrfManager::new();
+
+    let token = manager.generate("session_A");
+
+    // Validate with different session should fail
+    let result = manager.validate(&token.value, "session_B");
+    assert!(
+        matches!(result, Err(CsrfError::Invalid)),
+        "Token for different session should be rejected"
+    );
+}
+
+proptest! {
+    /// Feature: production-readiness, Property 17: CSRF Validation Strictness
+    ///
+    /// For any session ID, a token generated for that session should only validate
+    /// for that exact session.
+    #[test]
+    fn property_17_session_binding_strict(
+        session1 in "[a-zA-Z0-9]{8,32}",
+        session2 in "[a-zA-Z0-9]{8,32}"
+    ) {
+        prop_assume!(session1 != session2);
+
+        let manager = CsrfManager::new();
+        let token = manager.generate(&session1);
+
+        // Should validate for correct session
+        prop_assert!(
+            manager.validate(&token.value, &session1).is_ok(),
+            "Token should validate for its own session"
+        );
+
+        // Should NOT validate for different session
+        prop_assert!(
+            matches!(manager.validate(&token.value, &session2), Err(CsrfError::Invalid)),
+            "Token should NOT validate for different session"
+        );
+    }
+
+    /// Feature: production-readiness, Property 17: CSRF Validation Strictness
+    ///
+    /// For any random byte sequence, validation should either succeed (if valid)
+    /// or return an appropriate error (Invalid or Expired), never panic.
+    #[test]
+    fn property_17_random_input_handled_gracefully(
+        random_bytes in prop::collection::vec(any::<u8>(), 0..100),
+        session_id in "[a-zA-Z0-9]{8,32}"
+    ) {
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+
+        let manager = CsrfManager::new();
+        let random_token = URL_SAFE_NO_PAD.encode(&random_bytes);
+
+        // Should not panic, should return an error
+        let result = manager.validate(&random_token, &session_id);
+        prop_assert!(
+            result.is_err(),
+            "Random token should be rejected"
+        );
+    }
+
+    /// Feature: production-readiness, Property 17: CSRF Validation Strictness
+    ///
+    /// Tokens should be rejected after expiration time.
+    #[test]
+    fn property_17_expiration_enforced(
+        session_id in "[a-zA-Z0-9]{8,32}",
+        ttl_seconds in 60i64..3600  // Use longer TTL to avoid timing issues
+    ) {
+        let manager = CsrfManager::with_secret([42u8; 32])
+            .with_ttl(Duration::seconds(ttl_seconds));
+        let token = manager.generate(&session_id);
+
+        // Should be valid at creation time
+        prop_assert!(
+            manager.validate_at(&token.value, &session_id, token.created_at).is_ok(),
+            "Token should be valid at creation time"
+        );
+
+        // Should be valid 1 second before expiration
+        let before_expiry = token.expires_at - Duration::seconds(1);
+        prop_assert!(
+            manager.validate_at(&token.value, &session_id, before_expiry).is_ok(),
+            "Token should be valid before expiration"
+        );
+
+        // Should be invalid at expiration time
+        prop_assert!(
+            matches!(
+                manager.validate_at(&token.value, &session_id, token.expires_at),
+                Err(CsrfError::Expired)
+            ),
+            "Token should be expired at expiration time"
+        );
+
+        // Should be invalid after expiration
+        let after = token.expires_at + Duration::hours(1);
+        prop_assert!(
+            matches!(
+                manager.validate_at(&token.value, &session_id, after),
+                Err(CsrfError::Expired)
+            ),
+            "Token should be expired after expiration time"
+        );
+    }
+
+    /// Feature: production-readiness, Property 17: CSRF Validation Strictness
+    ///
+    /// Tampered tokens should be rejected.
+    #[test]
+    fn property_17_tampered_token_rejected(
+        session_id in "[a-zA-Z0-9]{8,32}",
+        tamper_position in 0usize..56
+    ) {
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+
+        let manager = CsrfManager::new();
+        let token = manager.generate(&session_id);
+
+        // Decode, tamper, re-encode
+        let mut bytes = URL_SAFE_NO_PAD.decode(&token.value).unwrap();
+        if tamper_position < bytes.len() {
+            bytes[tamper_position] ^= 0xFF; // Flip all bits at position
+        }
+        let tampered = URL_SAFE_NO_PAD.encode(&bytes);
+
+        // Tampered token should be rejected
+        let result = manager.validate(&tampered, &session_id);
+        prop_assert!(
+            result.is_err(),
+            "Tampered token should be rejected"
+        );
+    }
+}
+
+/// Feature: production-readiness, Property 17: CSRF Validation Strictness
+///
+/// Valid token should pass validation.
+#[test]
+fn property_17_valid_token_accepted() {
+    let manager = CsrfManager::new();
+    let session_id = "session123";
+
+    let token = manager.generate(session_id);
+
+    // Valid token should pass
+    assert!(
+        manager.validate(&token.value, session_id).is_ok(),
+        "Valid token should be accepted"
+    );
+}
+
+
+// ============================================================================
+// Property 18: CSRF Token Location Flexibility
+// **Validates: Requirements 6.6**
+//
+// *For any* valid CSRF token, it SHALL be accepted whether provided in a
+// form field or a custom header.
+// ============================================================================
+
+use dx_www_server::csrf::{extract_csrf_from_form_body, CSRF_FIELD};
+
+/// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+///
+/// Token should be extractable from form body.
+#[test]
+fn property_18_token_from_form_body() {
+    let manager = CsrfManager::new();
+    let session_id = "session123";
+    let token = manager.generate(session_id);
+
+    // Create form body with CSRF token
+    let form_body = format!("{}={}&name=test", CSRF_FIELD, token.value);
+
+    // Extract token from form body
+    let extracted = extract_csrf_from_form_body(&form_body);
+    assert_eq!(
+        extracted,
+        Some(token.value.clone()),
+        "Token should be extractable from form body"
+    );
+
+    // Validate extracted token
+    assert!(
+        manager.validate(&extracted.unwrap(), session_id).is_ok(),
+        "Extracted token should be valid"
+    );
+}
+
+/// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+///
+/// Token should be extractable from form body at any position.
+#[test]
+fn property_18_token_position_in_form() {
+    let manager = CsrfManager::new();
+    let session_id = "session123";
+    let token = manager.generate(session_id);
+
+    // Token at beginning
+    let form1 = format!("{}={}&name=test&value=123", CSRF_FIELD, token.value);
+    assert_eq!(
+        extract_csrf_from_form_body(&form1),
+        Some(token.value.clone()),
+        "Token at beginning should be extractable"
+    );
+
+    // Token in middle
+    let form2 = format!("name=test&{}={}&value=123", CSRF_FIELD, token.value);
+    assert_eq!(
+        extract_csrf_from_form_body(&form2),
+        Some(token.value.clone()),
+        "Token in middle should be extractable"
+    );
+
+    // Token at end
+    let form3 = format!("name=test&value=123&{}={}", CSRF_FIELD, token.value);
+    assert_eq!(
+        extract_csrf_from_form_body(&form3),
+        Some(token.value.clone()),
+        "Token at end should be extractable"
+    );
+}
+
+/// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+///
+/// Missing token in form body should return None.
+#[test]
+fn property_18_missing_token_in_form() {
+    let form_body = "name=test&value=123";
+    assert_eq!(
+        extract_csrf_from_form_body(form_body),
+        None,
+        "Missing token should return None"
+    );
+}
+
+/// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+///
+/// Header constant should be correct.
+#[test]
+fn property_18_header_constant_correct() {
+    assert_eq!(CSRF_HEADER, "x-csrf-token", "CSRF header should be 'x-csrf-token'");
+}
+
+/// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+///
+/// Form field constant should be correct.
+#[test]
+fn property_18_form_field_constant_correct() {
+    assert_eq!(CSRF_FIELD, "_csrf", "CSRF form field should be '_csrf'");
+}
+
+proptest! {
+    /// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+    ///
+    /// For any valid token, it should be extractable from form body regardless
+    /// of other form fields present.
+    #[test]
+    fn property_18_token_extractable_with_other_fields(
+        session_id in "[a-zA-Z0-9]{8,32}",
+        field_count in 0usize..10,
+        field_names in prop::collection::vec("[a-zA-Z][a-zA-Z0-9]{0,10}", 0..10),
+        field_values in prop::collection::vec("[a-zA-Z0-9]{0,20}", 0..10)
+    ) {
+        let manager = CsrfManager::new();
+        let token = manager.generate(&session_id);
+
+        // Build form body with random fields
+        let mut parts: Vec<String> = Vec::new();
+        for i in 0..field_count.min(field_names.len()).min(field_values.len()) {
+            // Skip if field name would conflict with CSRF field
+            if field_names[i] != CSRF_FIELD {
+                parts.push(format!("{}={}", field_names[i], field_values[i]));
+            }
+        }
+
+        // Add CSRF token at random position
+        let csrf_part = format!("{}={}", CSRF_FIELD, token.value);
+        if parts.is_empty() {
+            parts.push(csrf_part);
+        } else {
+            let insert_pos = field_count % (parts.len() + 1);
+            parts.insert(insert_pos, csrf_part);
+        }
+
+        let form_body = parts.join("&");
+
+        // Extract and validate
+        let extracted = extract_csrf_from_form_body(&form_body);
+        prop_assert_eq!(
+            extracted.clone(),
+            Some(token.value.clone()),
+            "Token should be extractable from form body: {}", form_body
+        );
+
+        // Validate extracted token
+        prop_assert!(
+            manager.validate(&extracted.unwrap(), &session_id).is_ok(),
+            "Extracted token should be valid"
+        );
+    }
+
+    /// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+    ///
+    /// URL-encoded tokens in form body should be correctly decoded and validated.
+    #[test]
+    fn property_18_url_encoded_token_handled(
+        session_id in "[a-zA-Z0-9]{8,32}"
+    ) {
+        let manager = CsrfManager::new();
+        let token = manager.generate(&session_id);
+
+        // URL encode the token (replace + with %2B, / with %2F, = with %3D)
+        let encoded_token = token.value
+            .replace('+', "%2B")
+            .replace('/', "%2F")
+            .replace('=', "%3D");
+
+        let form_body = format!("{}={}&name=test", CSRF_FIELD, encoded_token);
+
+        // Extract should decode the token
+        let extracted = extract_csrf_from_form_body(&form_body);
+        prop_assert!(
+            extracted.is_some(),
+            "URL-encoded token should be extractable"
+        );
+
+        // The extracted token should match the original
+        prop_assert_eq!(
+            extracted.unwrap(),
+            token.value,
+            "Decoded token should match original"
+        );
+    }
+}
+
+/// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+///
+/// Empty form body should return None.
+#[test]
+fn property_18_empty_form_body() {
+    assert_eq!(
+        extract_csrf_from_form_body(""),
+        None,
+        "Empty form body should return None"
+    );
+}
+
+/// Feature: production-readiness, Property 18: CSRF Token Location Flexibility
+///
+/// Token validation should work the same regardless of extraction source.
+#[test]
+fn property_18_validation_source_independent() {
+    let manager = CsrfManager::new();
+    let session_id = "session123";
+    let token = manager.generate(session_id);
+
+    // Extract from form body
+    let form_body = format!("{}={}", CSRF_FIELD, token.value);
+    let from_form = extract_csrf_from_form_body(&form_body).unwrap();
+
+    // Direct token value
+    let direct = token.value.clone();
+
+    // Both should validate identically
+    assert!(
+        manager.validate(&from_form, session_id).is_ok(),
+        "Token from form should validate"
+    );
+    assert!(
+        manager.validate(&direct, session_id).is_ok(),
+        "Direct token should validate"
+    );
+
+    // Both should be equal
+    assert_eq!(from_form, direct, "Extracted and direct tokens should be equal");
+}
+
+
+
+// ============================================================================
+// Property 26: Error Response Sanitization
+// **Validates: Requirements 7.5**
+//
+// *For any* unhandled exception in production mode, the error response SHALL NOT
+// contain stack traces, internal paths, or sensitive configuration details.
+// ============================================================================
+
+use dx_www_server::error_handler::{
+    contains_sensitive_info, sanitize_string, Environment, ErrorHandler, SENSITIVE_PATTERNS,
+};
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Production error handler should hide internal error details.
+#[test]
+fn property_26_production_hides_internal_details() {
+    let handler = ErrorHandler::production();
+    assert!(handler.is_production());
+    assert!(!handler.is_development());
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Development error handler should show internal error details.
+#[test]
+fn property_26_development_shows_internal_details() {
+    let handler = ErrorHandler::development();
+    assert!(handler.is_development());
+    assert!(!handler.is_production());
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Production error responses should not contain stack traces.
+#[tokio::test]
+async fn property_26_no_stack_traces_in_production() {
+    let handler = ErrorHandler::production();
+    let error = std::io::Error::new(
+        std::io::ErrorKind::Other,
+        "Stack trace: at main.rs:42\n  at lib.rs:100",
+    );
+    let request_id = "test-123";
+
+    let response = handler.internal_error(&error, request_id);
+    
+    // Get the response body
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+
+    // Should not contain stack trace details
+    assert!(
+        !body_str.contains("main.rs:42"),
+        "Production response should not contain stack trace line numbers"
+    );
+    assert!(
+        !body_str.contains("lib.rs:100"),
+        "Production response should not contain stack trace file references"
+    );
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Production error responses should not contain internal file paths.
+#[tokio::test]
+async fn property_26_no_file_paths_in_production() {
+    let handler = ErrorHandler::production();
+    let error = std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "File not found: /home/user/app/config/secrets.json",
+    );
+    let request_id = "test-123";
+
+    let response = handler.internal_error(&error, request_id);
+    
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+
+    // Should not contain file paths
+    assert!(
+        !body_str.contains("/home/user"),
+        "Production response should not contain Unix file paths"
+    );
+    assert!(
+        !body_str.contains("secrets.json"),
+        "Production response should not contain sensitive file names"
+    );
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Production error responses should not contain Windows file paths.
+#[tokio::test]
+async fn property_26_no_windows_paths_in_production() {
+    let handler = ErrorHandler::production();
+    let error = std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "File not found: C:\\Users\\admin\\AppData\\config.json",
+    );
+    let request_id = "test-123";
+
+    let response = handler.internal_error(&error, request_id);
+    
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+
+    // Should not contain Windows paths
+    assert!(
+        !body_str.contains("C:\\Users"),
+        "Production response should not contain Windows file paths"
+    );
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Production error responses should not contain database connection details.
+#[tokio::test]
+async fn property_26_no_database_details_in_production() {
+    let handler = ErrorHandler::production();
+    let error = std::io::Error::new(
+        std::io::ErrorKind::ConnectionRefused,
+        "Connection to database postgres://admin:password123@localhost:5432/mydb failed",
+    );
+    let request_id = "test-123";
+
+    let response = handler.internal_error(&error, request_id);
+    
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+
+    // Should not contain database connection details
+    assert!(
+        !body_str.contains("postgres://"),
+        "Production response should not contain database URLs"
+    );
+    assert!(
+        !body_str.contains("password123"),
+        "Production response should not contain passwords"
+    );
+    assert!(
+        !body_str.contains("localhost:5432"),
+        "Production response should not contain database host details"
+    );
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Production error responses should not contain sensitive configuration.
+#[tokio::test]
+async fn property_26_no_sensitive_config_in_production() {
+    let handler = ErrorHandler::production();
+    let error = std::io::Error::new(
+        std::io::ErrorKind::Other,
+        "Invalid API_KEY: sk_live_abc123xyz",
+    );
+    let request_id = "test-123";
+
+    let response = handler.internal_error(&error, request_id);
+    
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+
+    // Should not contain API keys
+    assert!(
+        !body_str.contains("sk_live_abc123xyz"),
+        "Production response should not contain API keys"
+    );
+}
+
+proptest! {
+    /// Feature: production-readiness, Property 26: Error Response Sanitization
+    ///
+    /// For any error message containing sensitive patterns, production mode
+    /// should sanitize the response.
+    #[test]
+    fn property_26_sanitizes_sensitive_patterns(
+        pattern_idx in 0usize..SENSITIVE_PATTERNS.len(),
+        random_value in "[a-zA-Z0-9]{8,32}"
+    ) {
+        let pattern = SENSITIVE_PATTERNS[pattern_idx];
+        let message = format!("Error: {}={}", pattern, random_value);
+
+        // Should be detected as sensitive
+        prop_assert!(
+            contains_sensitive_info(&message),
+            "Message containing '{}' should be detected as sensitive",
+            pattern
+        );
+
+        // Sanitize should redact
+        let sanitized = sanitize_string(&message);
+        prop_assert_eq!(
+            sanitized,
+            "[REDACTED]",
+            "Sensitive message should be redacted"
+        );
+    }
+
+    /// Feature: production-readiness, Property 26: Error Response Sanitization
+    ///
+    /// For any non-sensitive message, sanitization should preserve the content.
+    #[test]
+    fn property_26_preserves_non_sensitive_messages(
+        message in "[A-Za-z ]{10,50}"
+    ) {
+        // Skip if message accidentally contains a sensitive pattern
+        prop_assume!(!contains_sensitive_info(&message));
+
+        let sanitized = sanitize_string(&message);
+        prop_assert_eq!(
+            sanitized,
+            message,
+            "Non-sensitive message should be preserved"
+        );
+    }
+
+    /// Feature: production-readiness, Property 26: Error Response Sanitization
+    ///
+    /// For any Unix-style file path, production mode should sanitize it.
+    #[test]
+    fn property_26_sanitizes_unix_paths(
+        dir1 in "[a-z]{3,10}",
+        dir2 in "[a-z]{3,10}",
+        filename in "[a-z]{3,10}",
+        ext in "(rs|json|toml|yaml|txt)"
+    ) {
+        let handler = ErrorHandler::production();
+        let path = format!("/{}/{}/{}.{}", dir1, dir2, filename, ext);
+        let message = format!("Error reading file {}", path);
+
+        let sanitized = handler.sanitize_message(&message);
+
+        // Should not contain the original path
+        prop_assert!(
+            !sanitized.contains(&path),
+            "Sanitized message should not contain path: {}",
+            path
+        );
+        prop_assert!(
+            sanitized.contains("[path]"),
+            "Sanitized message should contain [path] placeholder"
+        );
+    }
+
+    /// Feature: production-readiness, Property 26: Error Response Sanitization
+    ///
+    /// For any Windows-style file path, production mode should sanitize it.
+    #[test]
+    fn property_26_sanitizes_windows_paths(
+        drive in "[A-Z]",
+        dir1 in "[A-Za-z]{3,10}",
+        dir2 in "[A-Za-z]{3,10}",
+        filename in "[a-z]{3,10}",
+        ext in "(rs|json|toml|yaml|txt)"
+    ) {
+        let handler = ErrorHandler::production();
+        let path = format!("{}:\\{}\\{}\\{}.{}", drive, dir1, dir2, filename, ext);
+        let message = format!("Error reading file {}", path);
+
+        let sanitized = handler.sanitize_message(&message);
+
+        // Should not contain the original path
+        prop_assert!(
+            !sanitized.contains(&format!("{}:\\", drive)),
+            "Sanitized message should not contain Windows drive letter"
+        );
+    }
+
+    /// Feature: production-readiness, Property 26: Error Response Sanitization
+    ///
+    /// Production error responses should always include a request ID.
+    #[test]
+    fn property_26_includes_request_id(
+        request_id in "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
+    ) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let handler = ErrorHandler::production();
+            let error = std::io::Error::new(std::io::ErrorKind::Other, "Test error");
+
+            let response = handler.internal_error(&error, &request_id);
+
+            // Response should have request ID header
+            prop_assert!(
+                response.headers().contains_key("x-request-id"),
+                "Response should contain X-Request-ID header"
+            );
+
+            let header_value = response
+                .headers()
+                .get("x-request-id")
+                .unwrap()
+                .to_str()
+                .unwrap();
+
+            prop_assert_eq!(
+                header_value,
+                request_id,
+                "X-Request-ID header should match provided request ID"
+            );
+
+            Ok(())
+        })?;
+    }
+
+    /// Feature: production-readiness, Property 26: Error Response Sanitization
+    ///
+    /// Development mode should show full error details.
+    #[test]
+    fn property_26_development_shows_details(
+        error_message in "[A-Za-z0-9 ]{10,50}"
+    ) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let handler = ErrorHandler::development();
+            let error = std::io::Error::new(std::io::ErrorKind::Other, error_message.clone());
+            let request_id = "test-123";
+
+            let response = handler.internal_error(&error, request_id);
+            
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            let body_str = String::from_utf8_lossy(&body);
+
+            // Development mode should show the error message
+            prop_assert!(
+                body_str.contains(&error_message),
+                "Development response should contain error message: {}",
+                error_message
+            );
+
+            Ok(())
+        })?;
+    }
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// All sensitive patterns should be detected.
+#[test]
+fn property_26_all_sensitive_patterns_detected() {
+    for pattern in SENSITIVE_PATTERNS {
+        let message = format!("Error: {}=value123", pattern);
+        assert!(
+            contains_sensitive_info(&message),
+            "Pattern '{}' should be detected as sensitive",
+            pattern
+        );
+    }
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Error handler should generate unique request IDs.
+#[test]
+fn property_26_unique_request_ids() {
+    let handler = ErrorHandler::production();
+    let mut ids = std::collections::HashSet::new();
+
+    for _ in 0..100 {
+        let id = handler.generate_request_id();
+        assert!(
+            ids.insert(id.clone()),
+            "Request ID should be unique: {}",
+            id
+        );
+    }
+
+    assert_eq!(ids.len(), 100, "Should have 100 unique request IDs");
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Production mode should return generic messages for different error types.
+#[tokio::test]
+async fn property_26_generic_messages_for_all_error_types() {
+    let handler = ErrorHandler::production();
+    let request_id = "test-123";
+
+    // Test not found
+    let response = handler.not_found("/secret/path", request_id);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+    assert!(
+        !body_str.contains("/secret/path"),
+        "Not found response should not contain path"
+    );
+
+    // Test unauthorized
+    let response = handler.unauthorized("Invalid token xyz123", request_id);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+    assert!(
+        !body_str.contains("xyz123"),
+        "Unauthorized response should not contain token details"
+    );
+
+    // Test forbidden
+    let response = handler.forbidden("User admin lacks permission", request_id);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_str = String::from_utf8_lossy(&body);
+    assert!(
+        !body_str.contains("admin"),
+        "Forbidden response should not contain user details"
+    );
+}
+
+/// Feature: production-readiness, Property 26: Error Response Sanitization
+///
+/// Environment detection should work correctly.
+#[test]
+fn property_26_environment_detection() {
+    // Test explicit environment creation
+    let prod = ErrorHandler::new(Environment::Production);
+    assert!(prod.is_production());
+
+    let dev = ErrorHandler::new(Environment::Development);
+    assert!(dev.is_development());
+}

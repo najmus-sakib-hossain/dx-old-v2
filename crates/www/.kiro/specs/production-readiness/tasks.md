@@ -87,7 +87,7 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
 - [x] 4. Checkpoint - Authentication Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 5. Security Middleware
+- [x] 5. Security Middleware
   - [x] 5.1 Create security headers middleware in server crate
     - Implement `SecurityConfig` struct with all header options
     - Create middleware that adds headers to all responses
@@ -119,50 +119,50 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
   - [x] 5.8 Write property test for CSRF token uniqueness
     - **Property 16: CSRF Token Uniqueness**
     - **Validates: Requirements 6.1**
-  - [ ] 5.9 Write property test for CSRF validation strictness
+  - [x] 5.9 Write property test for CSRF validation strictness
     - **Property 17: CSRF Validation Strictness**
     - **Validates: Requirements 6.3, 6.4, 6.5**
-  - [ ] 5.10 Write property test for CSRF token location flexibility
+  - [x] 5.10 Write property test for CSRF token location flexibility
     - **Property 18: CSRF Token Location Flexibility**
     - **Validates: Requirements 6.6**
 
-- [ ] 6. Checkpoint - Security Middleware Complete
+- [x] 6. Checkpoint - Security Middleware Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Server Error Handling
-  - [ ] 7.1 Remove demo HTML fallback from handlers.rs
+- [x] 7. Server Error Handling
+  - [x] 7.1 Remove demo HTML fallback from handlers.rs
     - Return HTTP 500 when index.html is missing
     - Add clear error message explaining the issue
     - Log the error with full context
     - _Requirements: 7.1_
-  - [ ] 7.2 Implement configurable error pages
+  - [x] 7.2 Implement configurable error pages
     - Create `ErrorPageConfig` struct
     - Support custom HTML templates for 404, 500, etc.
     - Include request ID in error responses
     - _Requirements: 7.2, 7.3_
-  - [ ] 7.3 Implement error response sanitization
+  - [x] 7.3 Implement error response sanitization
     - Create production error handler that hides internal details
     - Create development error handler with full diagnostics
     - Switch based on environment configuration
     - _Requirements: 7.5_
-  - [ ] 7.4 Write property test for error response sanitization
+  - [x] 7.4 Write property test for error response sanitization
     - **Property 26: Error Response Sanitization**
     - **Validates: Requirements 7.5**
-  - [ ] 7.5 Add request context logging
+  - [x] 7.5 Add request context logging
     - Log path, method, headers, timing for all errors
     - Include request ID for correlation
     - _Requirements: 7.4_
 
-- [ ] 8. Checkpoint - Server Error Handling Complete
+- [x] 8. Checkpoint - Server Error Handling Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. WASM Client Test Coverage
-  - [ ] 9.1 Create test harness with mock host functions
+- [x] 9. WASM Client Test Coverage
+  - [x] 9.1 Create test harness with mock host functions
     - Implement `MockHost` struct in client crate tests
     - Mock all FFI functions (host_clone_template, host_append, etc.)
     - Add DOM operation logging for verification
     - _Requirements: 3.1_
-  - [ ] 9.2 Write unit tests for HTIP opcode handlers
+  - [x] 9.2 Write unit tests for HTIP opcode handlers
     - Test OP_CLONE handler
     - Test OP_PATCH_TEXT handler
     - Test OP_PATCH_ATTR handler
@@ -171,56 +171,56 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
     - Test OP_EVENT handler
     - Test OP_TEMPLATE_DEF handler
     - _Requirements: 3.1_
-  - [ ] 9.3 Write property test for delta patch round-trip
+  - [x] 9.3 Write property test for delta patch round-trip
     - **Property 9: Delta Patch Round-Trip**
     - **Validates: Requirements 3.2**
-  - [ ] 9.4 Write property test for allocator non-overlap
+  - [x] 9.4 Write property test for allocator non-overlap
     - **Property 10: Allocator Non-Overlap**
     - **Validates: Requirements 3.3**
-  - [ ] 9.5 Write property test for malformed stream resilience
+  - [x] 9.5 Write property test for malformed stream resilience
     - **Property 11: Malformed Stream Resilience**
     - **Validates: Requirements 3.4, 3.5**
-  - [ ] 9.6 Write integration tests for end-to-end rendering
+  - [x] 9.6 Write integration tests for end-to-end rendering
     - Test complete HTIP stream processing
     - Verify DOM operations match expected output
     - _Requirements: 3.6_
 
-- [ ] 10. Checkpoint - WASM Client Tests Complete
+- [x] 10. Checkpoint - WASM Client Tests Complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Query Module Completion
-  - [ ] 11.1 Add database integration to query module
+- [x] 11. Query Module Completion
+  - [x] 11.1 Add database integration to query module
     - Add sqlx dependency with postgres feature
     - Create `ProductionQueryClient` struct
     - Implement connection pooling
     - _Requirements: 8.1, 8.3_
-  - [ ] 11.2 Implement parameterized query execution
+  - [x] 11.2 Implement parameterized query execution
     - Create type-safe query builder
     - Ensure all user input is parameterized
     - _Requirements: 8.2_
-  - [ ] 11.3 Write property test for SQL injection prevention
+  - [x] 11.3 Write property test for SQL injection prevention
     - **Property 19: SQL Injection Prevention**
     - **Validates: Requirements 8.2**
-  - [ ] 11.4 Write property test for connection pool reuse
+  - [x] 11.4 Write property test for connection pool reuse
     - **Property 20: Connection Pool Reuse**
     - **Validates: Requirements 8.3**
-  - [ ] 11.5 Implement query error handling
+  - [x] 11.5 Implement query error handling
     - Create `QueryError` enum with context
     - Add timeout support with configurable duration
     - _Requirements: 8.4, 8.5_
-  - [ ] 11.6 Write property test for query error structure
+  - [x] 11.6 Write property test for query error structure
     - **Property 21: Query Error Structure**
     - **Validates: Requirements 8.4**
-  - [ ] 11.7 Implement stale-while-revalidate caching
+  - [x] 11.7 Implement stale-while-revalidate caching
     - Add stale_time configuration to QueryOptions
     - Return stale data while revalidating in background
     - _Requirements: 8.6_
 
-- [ ] 12. Checkpoint - Query Module Complete
+- [x] 12. Checkpoint - Query Module Complete
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 13. Sync Module Completion
-  - [ ] 13.1 Implement WebSocket connection management
+  - [-] 13.1 Implement WebSocket connection management
     - Create `WebSocketManager` struct
     - Handle connection lifecycle (connect, disconnect, reconnect)
     - Implement automatic reconnection with exponential backoff
