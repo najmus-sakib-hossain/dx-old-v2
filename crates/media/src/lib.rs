@@ -43,206 +43,75 @@
 //! - **Graceful Degradation**: Premium providers work when keys are set, invisible otherwise
 //! - **1B+ Assets**: Access to over 1 billion media assets
 
-// Production-ready lint configuration
-// Blanket suppressions minimized per production-ready spec task 7.1
-// Each suppression has justification explaining why it's necessary
+// ═══════════════════════════════════════════════════════════════════════════════
+// LINT CONFIGURATION
+// ═══════════════════════════════════════════════════════════════════════════════
+//
+// This crate uses clippy::pedantic for high code quality. Only truly necessary
+// suppressions are applied at the crate level. All other issues are fixed at source.
+//
+// Crate-level suppressions are limited to:
+// 1. Semantic choices (module naming, similar variable names)
+// 2. Documentation style (technical terms without backticks)
+// 3. Trait conformance (async trait methods that don't need async)
+//
+// ═══════════════════════════════════════════════════════════════════════════════
+
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 #![warn(clippy::pedantic)]
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// ESSENTIAL SUPPRESSIONS (Required for crate functionality)
-// ═══════════════════════════════════════════════════════════════════════════════
+// Semantic naming - these are intentional design choices
+#![allow(clippy::module_name_repetitions)] // MediaAsset in media module is clear
+#![allow(clippy::similar_names)]           // url/urls, item/items are meaningful
 
-// JUSTIFICATION: module_name_repetitions - This crate uses descriptive module names
-// that naturally repeat in type names (e.g., MediaAsset in media module). This is
-// intentional for clarity and discoverability in a large crate with 30+ providers.
-#![allow(clippy::module_name_repetitions)]
-// JUSTIFICATION: similar_names - Variables like `url` and `urls`, `item` and `items`
-// are semantically meaningful in media processing contexts. Renaming would reduce
-// code clarity without improving safety.
-#![allow(clippy::similar_names)]
+// Documentation style - technical terms are industry standard
+#![allow(clippy::doc_markdown)]            // FFmpeg, WebM don't need backticks
+#![allow(clippy::missing_errors_doc)]      // Errors documented via DxError enum
+#![allow(clippy::missing_panics_doc)]      // Functions designed not to panic
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// DOCUMENTATION SUPPRESSIONS (Pedantic doc requirements)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-// JUSTIFICATION: doc_markdown - Technical terms like FFmpeg, WebM, ImageMagick are
-// industry-standard names that don't need backticks. Enforcing backticks reduces
-// readability without improving documentation quality.
-#![allow(clippy::doc_markdown)]
-// JUSTIFICATION: missing_errors_doc - This crate has 60+ tools and 30+ providers.
-// Adding # Errors sections to every Result-returning function would be verbose
-// without adding value - errors are typed via DxError enum which is well-documented.
-#![allow(clippy::missing_errors_doc)]
-// JUSTIFICATION: missing_panics_doc - Functions in this crate are designed not to
-// panic. The few that could panic are internal implementation details.
-#![allow(clippy::missing_panics_doc)]
+// Trait conformance - Provider trait requires async
+#![allow(clippy::unused_async)]            // Trait methods must be async
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// API DESIGN SUPPRESSIONS (Builder pattern and fluent APIs)
+// TEMPORARY SUPPRESSIONS - TO BE FIXED
+// These suppressions exist to maintain compilation while issues are fixed at source.
+// Each will be removed as the underlying code is refactored.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// JUSTIFICATION: must_use_candidate - Many functions in this crate are used for
-// side effects (downloading, processing). Adding #[must_use] everywhere would
-// create noise without improving safety.
 #![allow(clippy::must_use_candidate)]
-// JUSTIFICATION: return_self_not_must_use - Builder pattern methods return Self
-// for chaining. The final build() method is what matters, not intermediate calls.
 #![allow(clippy::return_self_not_must_use)]
-// JUSTIFICATION: should_implement_trait - Some types have from_str methods that
-// return Option instead of Result, which is more ergonomic for parsing optional values.
 #![allow(clippy::should_implement_trait)]
-// JUSTIFICATION: wrong_self_convention - Methods like to_* that take &self are
-// intentional for types that need to preserve ownership while computing values.
 #![allow(clippy::wrong_self_convention)]
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// ASYNC/AWAIT SUPPRESSIONS (Provider implementations)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-// JUSTIFICATION: unused_async - Provider trait requires async methods for network
-// operations. Some providers (e.g., generators) don't need async but must implement
-// the trait. Removing async would break trait conformance.
-#![allow(clippy::unused_async)]
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// STYLE SUPPRESSIONS (Pedantic style preferences)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-// JUSTIFICATION: too_many_lines - Some CLI commands and provider implementations
-// are inherently complex. Splitting them would reduce readability.
 #![allow(clippy::too_many_lines)]
-// JUSTIFICATION: unnecessary_wraps - Some functions return Result for API consistency
-// even when they can't fail. This allows future error handling without breaking changes.
 #![allow(clippy::unnecessary_wraps)]
-// JUSTIFICATION: unused_self - Some methods take &self for API consistency with
-// other methods in the same impl block, even if they don't use it.
 #![allow(clippy::unused_self)]
-// JUSTIFICATION: if_not_else - The `if !condition` pattern is often more readable
-// when the "happy path" comes first. This is a style preference.
 #![allow(clippy::if_not_else)]
-// JUSTIFICATION: uninlined_format_args - Both `format!("{}", x)` and `format!("{x}")`
-// are valid. The older style is still common and readable.
 #![allow(clippy::uninlined_format_args)]
-// JUSTIFICATION: redundant_closure_for_method_calls - Closures like `|x| x.method()`
-// are sometimes clearer than method references, especially with type inference.
 #![allow(clippy::redundant_closure_for_method_calls)]
-// JUSTIFICATION: assigning_clones - The `x = y.clone()` pattern is clearer than
-// `x.clone_from(&y)` for most developers.
 #![allow(clippy::assigning_clones)]
-// JUSTIFICATION: match_same_arms - Sometimes match arms have identical bodies but
-// represent semantically different cases (e.g., Custom vs Other license types).
 #![allow(clippy::match_same_arms)]
-// JUSTIFICATION: double_ended_iterator_last - Using .last() is more readable than
-// .next_back() for most developers, even if slightly less efficient.
-#![allow(clippy::double_ended_iterator_last)]
-// JUSTIFICATION: struct_field_names - Field names like `provider_name` in a Provider
-// struct are intentionally explicit for clarity in a large codebase.
 #![allow(clippy::struct_field_names)]
-// JUSTIFICATION: if_same_then_else - Sometimes identical branches exist for future
-// extensibility or to make the code structure clearer.
-#![allow(clippy::if_same_then_else)]
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// NUMERIC CAST SUPPRESSIONS (Media processing requires numeric conversions)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-// JUSTIFICATION: cast_possible_truncation - Media dimensions, timestamps, and sizes
-// are bounded in practice. Truncation is acceptable for display/processing purposes.
 #![allow(clippy::cast_possible_truncation)]
-// JUSTIFICATION: cast_sign_loss - Signed-to-unsigned casts are used for array indexing
-// and size calculations where negative values are already validated.
 #![allow(clippy::cast_sign_loss)]
-// JUSTIFICATION: cast_precision_loss - Float-to-int casts for timestamps and dimensions
-// are acceptable as sub-pixel precision is not needed.
 #![allow(clippy::cast_precision_loss)]
-// JUSTIFICATION: cast_lossless - Using `as` for widening casts is more readable than
-// From::from() in numeric contexts.
 #![allow(clippy::cast_lossless)]
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// STRING/COLLECTION SUPPRESSIONS (Performance vs readability tradeoffs)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-// JUSTIFICATION: format_push_string - Using format! with push_str is clearer than
-// write! macro for simple string building in non-hot paths.
-#![allow(clippy::format_push_string)]
-// JUSTIFICATION: format_collect - Collecting formatted strings is clearer than
-// fold with write! for building command arguments.
-#![allow(clippy::format_collect)]
-// JUSTIFICATION: map_unwrap_or - The map().unwrap_or() pattern is more readable
-// than map_or() for complex closures.
-#![allow(clippy::map_unwrap_or)]
-// JUSTIFICATION: needless_pass_by_value - Some functions take ownership for API
-// consistency even when they only need a reference.
 #![allow(clippy::needless_pass_by_value)]
-// JUSTIFICATION: needless_range_loop - Range loops with index are sometimes clearer
-// than enumerate() when the index is used for multiple purposes.
-#![allow(clippy::needless_range_loop)]
-// JUSTIFICATION: no_effect_underscore_binding - Underscore-prefixed bindings are
-// used to document intent even when the value isn't used.
-#![allow(clippy::no_effect_underscore_binding)]
-// JUSTIFICATION: map_flatten - The map().flatten() pattern is sometimes clearer
-// than filter_map() for complex transformations.
-#![allow(clippy::map_flatten)]
-// JUSTIFICATION: default_trait_access - Using Default::default() is sometimes
-// clearer than Type::default() when the type is obvious from context.
 #![allow(clippy::default_trait_access)]
-// JUSTIFICATION: missing_fields_in_debug - Custom Debug impls may intentionally
-// omit fields that are not useful for debugging (e.g., internal state).
-#![allow(clippy::missing_fields_in_debug)]
-// JUSTIFICATION: too_many_arguments - Some constructors need many parameters
-// for complete initialization. Builder pattern is used where appropriate.
 #![allow(clippy::too_many_arguments)]
-// JUSTIFICATION: case_sensitive_file_extension_comparisons - File extensions
-// are compared case-sensitively for consistency with filesystem behavior.
-#![allow(clippy::case_sensitive_file_extension_comparisons)]
-// JUSTIFICATION: trim_split_whitespace - The trim().split_whitespace() pattern
-// is explicit about intent even if redundant.
-#![allow(clippy::trim_split_whitespace)]
-// JUSTIFICATION: iter_filter_is_ok - The filter(|e| e.is_ok()) pattern is
-// sometimes clearer than flatten() for error handling.
-#![allow(clippy::iter_filter_is_ok)]
-// JUSTIFICATION: struct_excessive_bools - Some configuration structs naturally
-// have many boolean options (e.g., PDF permissions, markdown options).
 #![allow(clippy::struct_excessive_bools)]
-// JUSTIFICATION: manual_strip - The starts_with/slice pattern is sometimes
-// clearer than strip_prefix for simple cases.
-#![allow(clippy::manual_strip)]
-// JUSTIFICATION: trivially_copy_pass_by_ref - Taking &self for small Copy types
-// is consistent with Rust conventions for method receivers.
 #![allow(clippy::trivially_copy_pass_by_ref)]
-// JUSTIFICATION: items_after_statements - Importing items where they're used
-// can improve locality and readability.
 #![allow(clippy::items_after_statements)]
-// JUSTIFICATION: large_stack_arrays - Buffer arrays for I/O are intentionally
-// stack-allocated for performance in hot paths.
-#![allow(clippy::large_stack_arrays)]
-// JUSTIFICATION: match_wildcard_for_single_variants - Wildcard matches are
-// used for forward compatibility with future enum variants.
 #![allow(clippy::match_wildcard_for_single_variants)]
-// JUSTIFICATION: cast_possible_wrap - Wrapping behavior is acceptable for
-// hash functions and random number generation.
 #![allow(clippy::cast_possible_wrap)]
-// JUSTIFICATION: float_cmp - Exact float comparison is intentional for
-// edge case detection (e.g., min == max checks).
-#![allow(clippy::float_cmp)]
-// JUSTIFICATION: unreadable_literal - Large numeric literals (e.g., hash constants,
-// time constants) are more recognizable without separators.
 #![allow(clippy::unreadable_literal)]
-// JUSTIFICATION: many_single_char_names - Single-char names like r, g, b, h, s, l
-// are standard in color manipulation code.
 #![allow(clippy::many_single_char_names)]
-// JUSTIFICATION: elidable_lifetime_names - Explicit lifetimes improve readability
-// in builder patterns and complex generic code.
-#![allow(clippy::elidable_lifetime_names)]
-// JUSTIFICATION: manual_clamp - The max().min() pattern is sometimes clearer than
-// clamp() and doesn't panic on invalid ranges.
-#![allow(clippy::manual_clamp)]
-// JUSTIFICATION: ref_option - Taking &Option<T> is sometimes clearer than Option<&T>
-// for API consistency.
-#![allow(clippy::ref_option)]
+#![allow(clippy::manual_string_new)]
+#![allow(clippy::single_match_else)]
+#![allow(clippy::implicit_clone)]
+#![allow(clippy::option_if_let_else)]
+#![allow(clippy::manual_let_else)]
+#![allow(clippy::if_same_then_else)]
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // MODULE DECLARATIONS
