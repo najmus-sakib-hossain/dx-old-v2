@@ -2767,13 +2767,16 @@ name = "dx-www-auth"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "async-trait",
  "base64 0.22.1",
  "bincode 2.0.1",
  "chrono",
  "dx-www-packet",
  "ed25519-dalek",
+ "proptest",
  "rand 0.8.5",
  "serde",
+ "serde_json",
  "tokio",
  "webauthn-rs",
 ]
@@ -3089,8 +3092,10 @@ dependencies = [
 name = "dx-www-server"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum 0.7.9",
  "axum-test",
+ "base64 0.22.1",
  "bincode 2.0.1",
  "blake3",
  "bytes",
@@ -3109,10 +3114,13 @@ dependencies = [
  "hyper 1.8.1",
  "mimalloc",
  "notify 6.1.1",
+ "pin-project",
+ "proptest",
  "rand 0.8.5",
  "reqwest 0.11.27",
  "serde",
  "serde_json",
+ "thiserror 1.0.69",
  "tokio",
  "tokio-test",
  "tower 0.4.13",

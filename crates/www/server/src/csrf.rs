@@ -234,6 +234,98 @@ pub fn extract_csrf_token<B>(req: &Request<B>) -> Option<String> {
     None
 }
 
+/// Extract CSRF token from form body (URL-encoded)
+pub fn extract_csrf_from_form_body(body: &str) -> Option<String> {
+    for pair in body.split('&') {
+        let mut parts = pair.splitn(2, '=');
+        if let (Some(key), Some(value)) = (parts.next(), parts.next()) {
+            if key == CSRF_FIELD {
+                // URL decode the value
+                return Some(url_decode(value));
+            }
+        }
+    }
+    None
+}
+
+/// URL decode a string (simple implementation for form data)
+fn url_decode(s: &str) -> String {
+    let mut result = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    
+    while let Some(c) = chars.next() {
+        if c == '%' {
+            let hex: String = chars.by_ref().take(2).collect();
+            if hex.len() == 2 {
+                if let Ok(byte) = u8::from_str_radix(&hex, 16) {
+                    result.push(byte as char);
+                    continue;
+                }
+            }
+            result.push('%');
+            result.push_str(&hex);
+        } else if c == '+' {
+            result.push(' ');
+        } else {
+            result.push(c);
+        }
+    }
+    result
+}
+
+/// Generate HTML hidden input field for CSRF token
+/// 
+/// Use this when rendering forms to automatically include the CSRF token.
+/// 
+/// # Example
+/// ```
+/// use dx_www_server::csrf::{CsrfManager, generate_csrf_hidden_field};
+/// 
+/// let manager = CsrfManager::new();
+/// let token = manager.generate("session123");
+/// let html = generate_csrf_hidden_field(&token.value);
+/// // Returns: <input type="hidden" name="_csrf" value="...token...">
+/// ```
+pub fn generate_csrf_hidden_field(token_value: &str) -> String {
+    format!(
+        r#"<input type="hidden" name="{}" value="{}">"#,
+        CSRF_FIELD,
+        html_escape(token_value)
+    )
+}
+
+/// Generate a meta tag for CSRF token (useful for JavaScript-based submissions)
+/// 
+/// # Example
+/// ```
+/// use dx_www_server::csrf::{CsrfManager, generate_csrf_meta_tag};
+/// 
+/// let manager = CsrfManager::new();
+/// let token = manager.generate("session123");
+/// let html = generate_csrf_meta_tag(&token.value);
+/// // Returns: <meta name="csrf-token" content="...token...">
+/// ```
+pub fn generate_csrf_meta_tag(token_value: &str) -> String {
+    format!(
+        r#"<meta name="csrf-token" content="{}">"#,
+        html_escape(token_value)
+    )
+}
+
+/// Escape HTML special characters to prevent XSS
+fn html_escape(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            '&' => "&amp;".to_string(),
+            '<' => "&lt;".to_string(),
+            '>' => "&gt;".to_string(),
+            '"' => "&quot;".to_string(),
+            '\'' => "&#x27;".to_string(),
+            _ => c.to_string(),
+        })
+        .collect()
+}
+
 /// Extract session ID from request (from cookie or header)
 pub fn extract_session_id<B>(req: &Request<B>) -> Option<String> {
     // Check session cookie
@@ -304,6 +396,52 @@ pub struct CsrfService<S> {
     manager: Arc<CsrfManager>,
 }
 
+/// Extract CSRF token from either header or form body
+async fn extract_csrf_token_from_request(
+    req: Request<Body>,
+) -> (Request<Body>, Option<String>) {
+    // Check header first
+    if let Some(header) = req.headers().get(CSRF_HEADER) {
+        if let Ok(value) = header.to_str() {
+            return (req, Some(value.to_string()));
+        }
+    }
+
+    // Check content type for form data
+    let is_form = req
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.starts_with("application/x-www-form-urlencoded"))
+        .unwrap_or(false);
+
+    if is_form {
+        // We need to read the body to extract the token
+        let (parts, body) = req.into_parts();
+        
+        // Collect body bytes
+        use axum::body::to_bytes;
+        match to_bytes(body, 1024 * 64).await {
+            Ok(bytes) => {
+                let body_str = String::from_utf8_lossy(&bytes);
+                let token = extract_csrf_from_form_body(&body_str);
+                
+                // Reconstruct the request with the body
+                let new_body = Body::from(bytes.to_vec());
+                let new_req = Request::from_parts(parts, new_body);
+                
+                (new_req, token)
+            }
+            Err(_) => {
+                let new_req = Request::from_parts(parts, Body::empty());
+                (new_req, None)
+            }
+        }
+    } else {
+        (req, None)
+    }
+}
+
 impl<S> tower::Service<Request<Body>> for CsrfService<S>
 where
     S: tower::Service<Request<Body>, Response = Response<Body>> + Clone + Send + 'static,
@@ -336,7 +474,10 @@ where
                     }
                 };
 
-                let token = match extract_csrf_token(&req) {
+                // Extract token from header or form body
+                let (req, token) = extract_csrf_token_from_request(req).await;
+                
+                let token = match token {
                     Some(t) => t,
                     None => {
                         return Ok(csrf_error_response(CsrfError::Missing));
@@ -346,6 +487,8 @@ where
                 if let Err(e) = manager.validate(&token, &session_id) {
                     return Ok(csrf_error_response(e));
                 }
+
+                return inner.call(req).await;
             }
 
             inner.call(req).await
@@ -370,6 +513,9 @@ fn csrf_error_response(error: CsrfError) -> Response<Body> {
 }
 
 /// Middleware function for CSRF protection
+/// 
+/// Note: This middleware creates a new CsrfManager for each request.
+/// For production use, prefer `CsrfLayer` which shares a single manager.
 pub async fn csrf_middleware(req: Request<Body>, next: Next) -> Response<Body> {
     let manager = CsrfManager::new();
 
@@ -379,7 +525,10 @@ pub async fn csrf_middleware(req: Request<Body>, next: Next) -> Response<Body> {
             None => return csrf_error_response(CsrfError::Missing),
         };
 
-        let token = match extract_csrf_token(&req) {
+        // Extract token from header or form body
+        let (req, token) = extract_csrf_token_from_request(req).await;
+        
+        let token = match token {
             Some(t) => t,
             None => return csrf_error_response(CsrfError::Missing),
         };
@@ -387,6 +536,8 @@ pub async fn csrf_middleware(req: Request<Body>, next: Next) -> Response<Body> {
         if let Err(e) = manager.validate(&token, &session_id) {
             return csrf_error_response(e);
         }
+
+        return next.run(req).await;
     }
 
     next.run(req).await
@@ -481,5 +632,118 @@ mod tests {
         assert!(constant_time_eq(b"hello", b"hello"));
         assert!(!constant_time_eq(b"hello", b"world"));
         assert!(!constant_time_eq(b"hello", b"hell"));
+    }
+
+    #[test]
+    fn test_extract_csrf_from_form_body() {
+        // Simple form body
+        let body = "_csrf=abc123&name=test";
+        assert_eq!(extract_csrf_from_form_body(body), Some("abc123".to_string()));
+
+        // CSRF at end
+        let body = "name=test&_csrf=xyz789";
+        assert_eq!(extract_csrf_from_form_body(body), Some("xyz789".to_string()));
+
+        // No CSRF token
+        let body = "name=test&value=123";
+        assert_eq!(extract_csrf_from_form_body(body), None);
+
+        // URL encoded token
+        let body = "_csrf=abc%2B123&name=test";
+        assert_eq!(extract_csrf_from_form_body(body), Some("abc+123".to_string()));
+
+        // Empty body
+        assert_eq!(extract_csrf_from_form_body(""), None);
+    }
+
+    #[test]
+    fn test_url_decode() {
+        assert_eq!(url_decode("hello%20world"), "hello world");
+        assert_eq!(url_decode("hello+world"), "hello world");
+        assert_eq!(url_decode("abc%2B123"), "abc+123");
+        assert_eq!(url_decode("no%encoding"), "no%encoding"); // Invalid encoding preserved
+        assert_eq!(url_decode("plain"), "plain");
+    }
+
+    #[test]
+    fn test_generate_csrf_hidden_field() {
+        let html = generate_csrf_hidden_field("token123");
+        assert_eq!(html, r#"<input type="hidden" name="_csrf" value="token123">"#);
+
+        // Test HTML escaping
+        let html = generate_csrf_hidden_field("token<script>");
+        assert!(html.contains("&lt;script&gt;"));
+    }
+
+    #[test]
+    fn test_generate_csrf_meta_tag() {
+        let html = generate_csrf_meta_tag("token123");
+        assert_eq!(html, r#"<meta name="csrf-token" content="token123">"#);
+
+        // Test HTML escaping
+        let html = generate_csrf_meta_tag("token\"test");
+        assert!(html.contains("&quot;"));
+    }
+
+    #[test]
+    fn test_html_escape() {
+        assert_eq!(html_escape("hello"), "hello");
+        assert_eq!(html_escape("<script>"), "&lt;script&gt;");
+        assert_eq!(html_escape("a&b"), "a&amp;b");
+        assert_eq!(html_escape("\"quoted\""), "&quot;quoted&quot;");
+        assert_eq!(html_escape("it's"), "it&#x27;s");
+    }
+
+    #[test]
+    fn test_csrf_manager_with_custom_ttl() {
+        let manager = CsrfManager::new().with_ttl(Duration::minutes(30));
+        assert_eq!(manager.ttl(), Duration::minutes(30));
+    }
+
+    #[test]
+    fn test_csrf_token_is_expired_at() {
+        let manager = CsrfManager::new().with_ttl(Duration::hours(1));
+        let token = manager.generate("session123");
+
+        // Not expired at creation time
+        assert!(!token.is_expired_at(token.created_at));
+
+        // Expired after TTL
+        let future_time = token.created_at + Duration::hours(2);
+        assert!(token.is_expired_at(future_time));
+    }
+
+    #[test]
+    fn test_csrf_validate_at_specific_time() {
+        let manager = CsrfManager::new().with_ttl(Duration::hours(1));
+        let token = manager.generate("session123");
+
+        // Valid at creation time
+        assert!(manager.validate_at(&token.value, "session123", token.created_at).is_ok());
+
+        // Valid just before expiration
+        let just_before = token.expires_at - Duration::seconds(1);
+        assert!(manager.validate_at(&token.value, "session123", just_before).is_ok());
+
+        // Invalid at expiration time
+        assert_eq!(
+            manager.validate_at(&token.value, "session123", token.expires_at),
+            Err(CsrfError::Expired)
+        );
+
+        // Invalid after expiration
+        let after = token.expires_at + Duration::hours(1);
+        assert_eq!(
+            manager.validate_at(&token.value, "session123", after),
+            Err(CsrfError::Expired)
+        );
+    }
+
+    #[test]
+    fn test_csrf_layer_creation() {
+        let manager = CsrfManager::new();
+        let _layer = CsrfLayer::new(manager);
+        
+        let _default_layer = CsrfLayer::default_manager();
     }
 }

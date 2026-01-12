@@ -830,3 +830,181 @@ fn property_15_path_categorization() {
     assert_eq!(categorize_path("/app.wasm"), EndpointCategory::Static);
     assert_eq!(categorize_path("/favicon.ico"), EndpointCategory::Static);
 }
+
+
+// ============================================================================
+// Property 16: CSRF Token Uniqueness
+// **Validates: Requirements 6.1**
+//
+// *For any* two CSRF tokens generated for different sessions, they SHALL be
+// cryptographically distinct (collision probability < 2^-128).
+// ============================================================================
+
+use dx_www_server::csrf::CsrfManager;
+use std::collections::HashSet;
+
+/// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+///
+/// Tokens generated for the same session should be unique (different nonces).
+#[test]
+fn property_16_same_session_tokens_unique() {
+    let manager = CsrfManager::new();
+    let session_id = "session123";
+
+    // Generate multiple tokens for the same session
+    let mut tokens = HashSet::new();
+    for _ in 0..100 {
+        let token = manager.generate(session_id);
+        assert!(
+            tokens.insert(token.value.clone()),
+            "Token collision detected for same session"
+        );
+    }
+}
+
+/// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+///
+/// Tokens generated for different sessions should be unique.
+#[test]
+fn property_16_different_session_tokens_unique() {
+    let manager = CsrfManager::new();
+
+    let mut tokens = HashSet::new();
+    for i in 0..100 {
+        let session_id = format!("session_{}", i);
+        let token = manager.generate(&session_id);
+        assert!(
+            tokens.insert(token.value.clone()),
+            "Token collision detected across different sessions"
+        );
+    }
+}
+
+proptest! {
+    /// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+    ///
+    /// For any two session IDs, generated tokens should be cryptographically distinct.
+    #[test]
+    fn property_16_tokens_unique_for_any_sessions(
+        session1 in "[a-zA-Z0-9]{8,32}",
+        session2 in "[a-zA-Z0-9]{8,32}"
+    ) {
+        let manager = CsrfManager::new();
+
+        let token1 = manager.generate(&session1);
+        let token2 = manager.generate(&session2);
+
+        // Tokens should always be different due to random nonce
+        prop_assert_ne!(
+            token1.value, token2.value,
+            "Tokens for sessions '{}' and '{}' should be unique",
+            session1, session2
+        );
+    }
+
+    /// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+    ///
+    /// Multiple tokens for the same session should all be unique.
+    #[test]
+    fn property_16_multiple_tokens_same_session_unique(
+        session_id in "[a-zA-Z0-9]{8,32}",
+        num_tokens in 2usize..50
+    ) {
+        let manager = CsrfManager::new();
+
+        let mut tokens = HashSet::new();
+        for _ in 0..num_tokens {
+            let token = manager.generate(&session_id);
+            prop_assert!(
+                tokens.insert(token.value.clone()),
+                "Token collision detected after generating {} tokens for session '{}'",
+                tokens.len(), session_id
+            );
+        }
+
+        prop_assert_eq!(
+            tokens.len(), num_tokens,
+            "Should have {} unique tokens", num_tokens
+        );
+    }
+
+    /// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+    ///
+    /// Tokens from different managers (different secrets) should be unique.
+    #[test]
+    fn property_16_different_managers_unique_tokens(
+        session_id in "[a-zA-Z0-9]{8,32}"
+    ) {
+        let manager1 = CsrfManager::new();
+        let manager2 = CsrfManager::new();
+
+        let token1 = manager1.generate(&session_id);
+        let token2 = manager2.generate(&session_id);
+
+        // Different managers have different secrets, so tokens should differ
+        prop_assert_ne!(
+            token1.value, token2.value,
+            "Tokens from different managers should be unique"
+        );
+    }
+
+    /// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+    ///
+    /// Token values should have sufficient entropy (length check as proxy).
+    #[test]
+    fn property_16_token_has_sufficient_entropy(
+        session_id in "[a-zA-Z0-9]{1,64}"
+    ) {
+        let manager = CsrfManager::new();
+        let token = manager.generate(&session_id);
+
+        // Token should be base64 encoded: 56 bytes -> ~75 chars
+        // Minimum expected length for cryptographic security
+        prop_assert!(
+            token.value.len() >= 70,
+            "Token should have sufficient length for cryptographic security, got {}",
+            token.value.len()
+        );
+    }
+}
+
+/// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+///
+/// Large-scale uniqueness test - generate many tokens and verify no collisions.
+#[test]
+fn property_16_large_scale_uniqueness() {
+    let manager = CsrfManager::new();
+    let mut tokens = HashSet::new();
+
+    // Generate 1000 tokens across 100 sessions
+    for session_num in 0..100 {
+        let session_id = format!("session_{}", session_num);
+        for _ in 0..10 {
+            let token = manager.generate(&session_id);
+            assert!(
+                tokens.insert(token.value.clone()),
+                "Token collision detected in large-scale test"
+            );
+        }
+    }
+
+    assert_eq!(tokens.len(), 1000, "Should have 1000 unique tokens");
+}
+
+/// Feature: production-readiness, Property 16: CSRF Token Uniqueness
+///
+/// Tokens with same secret but generated at different times should be unique.
+#[test]
+fn property_16_temporal_uniqueness() {
+    let secret = [42u8; 32];
+    let manager = CsrfManager::with_secret(secret);
+
+    let mut tokens = HashSet::new();
+    for _ in 0..100 {
+        let token = manager.generate("same_session");
+        assert!(
+            tokens.insert(token.value.clone()),
+            "Temporal collision detected - tokens should be unique even with same secret"
+        );
+    }
+}

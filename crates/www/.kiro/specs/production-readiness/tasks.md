@@ -111,12 +111,12 @@ This implementation plan transforms dx-www from a pre-alpha framework into a pro
   - [x] 5.6 Write property test for sliding window correctness
     - **Property 15: Sliding Window Correctness**
     - **Validates: Requirements 5.5**
-  - [ ] 5.7 Implement CSRF protection in server crate
+  - [x] 5.7 Implement CSRF protection in server crate
     - Create `CsrfManager` with HMAC-based token generation
     - Implement token validation middleware
     - Support tokens in form fields and headers
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
-  - [ ] 5.8 Write property test for CSRF token uniqueness
+  - [-] 5.8 Write property test for CSRF token uniqueness
     - **Property 16: CSRF Token Uniqueness**
     - **Validates: Requirements 6.1**
   - [ ] 5.9 Write property test for CSRF validation strictness
