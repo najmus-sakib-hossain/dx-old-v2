@@ -86,7 +86,7 @@ impl XkcdProvider {
             .source_url(format!("https://xkcd.com/{}", comic.num))
             .license(License::CcByNc)
             .author("Randall Munroe")
-            .try_build()
+            .build_or_log()
     }
 }
 

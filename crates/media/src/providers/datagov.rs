@@ -160,7 +160,7 @@ impl Provider for DataGovProvider {
                     .author(author)
                     .license(License::PublicDomain)
                     .tags(tags)
-                    .try_build();
+                    .build_or_log();
 
                 if let Some(asset) = asset {
                     assets.push(asset);

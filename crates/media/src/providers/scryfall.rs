@@ -154,7 +154,7 @@ impl ScryfallProvider {
             builder = builder.author(artist);
         }
 
-        builder.try_build()
+        builder.build_or_log()
     }
 }
 

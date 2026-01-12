@@ -138,7 +138,7 @@ impl Provider for PixabayProvider {
                     .license(License::Pixabay)
                     .dimensions(hit.image_width, hit.image_height)
                     .tags(tags)
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 
@@ -218,7 +218,7 @@ impl PixabayProvider {
                     .license(License::Pixabay)
                     .dimensions(width, height)
                     .tags(tags)
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

@@ -108,7 +108,7 @@ impl Provider for VandAMuseumProvider {
                     ))
                     .license(License::Other("V&A - Educational Use".to_string()))
                     .tags(record.object_type.map(|t| vec![t]).unwrap_or_default())
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

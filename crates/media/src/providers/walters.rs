@@ -116,7 +116,7 @@ impl Provider for WaltersArtMuseumProvider {
                         .filter(|s| !s.is_empty())
                         .collect(),
                     )
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

@@ -117,7 +117,7 @@ impl Provider for LibraryOfCongressProvider {
                         .source_url(item.url.unwrap_or_default())
                         .author(item.contributor.unwrap_or_default().join(", "))
                         .license(License::PublicDomain)
-                        .try_build(),
+                        .build_or_log(),
                 )
             })
             .flatten()

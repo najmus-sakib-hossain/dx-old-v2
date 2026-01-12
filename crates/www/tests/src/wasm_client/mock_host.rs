@@ -179,7 +179,7 @@ impl MockHostState {
     }
 }
 
-/// Global mock host state (thread-local for test isolation)
+// Global mock host state (thread-local for test isolation)
 thread_local! {
     pub static MOCK_HOST: Arc<Mutex<MockHostState>> = Arc::new(Mutex::new(MockHostState::new()));
 }

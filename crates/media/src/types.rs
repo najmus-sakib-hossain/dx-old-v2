@@ -442,14 +442,14 @@ impl MediaAssetBuilder {
             Err(DxError::BuilderValidation { field }) => {
                 tracing::warn!(
                     missing_field = %field,
-                    "MediaAssetBuilder.try_build() failed: missing required field"
+                    "MediaAssetBuilder.build_or_log() failed: missing required field"
                 );
                 None
             }
             Err(e) => {
                 tracing::warn!(
                     error = %e,
-                    "MediaAssetBuilder.try_build() failed"
+                    "MediaAssetBuilder.build_or_log() failed"
                 );
                 None
             }

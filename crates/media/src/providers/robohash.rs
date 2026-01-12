@@ -119,7 +119,7 @@ impl Provider for RoboHashProvider {
                     "robohash".to_string(),
                 ])
                 .dimensions(300, 300)
-                .try_build()
+                .build_or_log()
             {
                 assets.push(asset);
             }

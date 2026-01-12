@@ -224,10 +224,10 @@ pub const CSRF_FIELD: &str = "_csrf";
 /// Extract CSRF token from request (header or form field)
 pub fn extract_csrf_token<B>(req: &Request<B>) -> Option<String> {
     // Check header first
-    if let Some(header) = req.headers().get(CSRF_HEADER) {
-        if let Ok(value) = header.to_str() {
-            return Some(value.to_string());
-        }
+    if let Some(header) = req.headers().get(CSRF_HEADER)
+        && let Ok(value) = header.to_str()
+    {
+        return Some(value.to_string());
     }
 
     // Form field extraction would require body parsing, which is handled separately
@@ -238,11 +238,11 @@ pub fn extract_csrf_token<B>(req: &Request<B>) -> Option<String> {
 pub fn extract_csrf_from_form_body(body: &str) -> Option<String> {
     for pair in body.split('&') {
         let mut parts = pair.splitn(2, '=');
-        if let (Some(key), Some(value)) = (parts.next(), parts.next()) {
-            if key == CSRF_FIELD {
-                // URL decode the value
-                return Some(url_decode(value));
-            }
+        if let (Some(key), Some(value)) = (parts.next(), parts.next())
+            && key == CSRF_FIELD
+        {
+            // URL decode the value
+            return Some(url_decode(value));
         }
     }
     None
@@ -256,11 +256,11 @@ fn url_decode(s: &str) -> String {
     while let Some(c) = chars.next() {
         if c == '%' {
             let hex: String = chars.by_ref().take(2).collect();
-            if hex.len() == 2 {
-                if let Ok(byte) = u8::from_str_radix(&hex, 16) {
-                    result.push(byte as char);
-                    continue;
-                }
+            if hex.len() == 2
+                && let Ok(byte) = u8::from_str_radix(&hex, 16)
+            {
+                result.push(byte as char);
+                continue;
             }
             result.push('%');
             result.push_str(&hex);
@@ -329,22 +329,22 @@ fn html_escape(s: &str) -> String {
 /// Extract session ID from request (from cookie or header)
 pub fn extract_session_id<B>(req: &Request<B>) -> Option<String> {
     // Check session cookie
-    if let Some(cookie) = req.headers().get("cookie") {
-        if let Ok(value) = cookie.to_str() {
-            for part in value.split(';') {
-                let part = part.trim();
-                if let Some(session) = part.strip_prefix("session=") {
-                    return Some(session.to_string());
-                }
+    if let Some(cookie) = req.headers().get("cookie")
+        && let Ok(value) = cookie.to_str()
+    {
+        for part in value.split(';') {
+            let part = part.trim();
+            if let Some(session) = part.strip_prefix("session=") {
+                return Some(session.to_string());
             }
         }
     }
 
     // Check session header
-    if let Some(header) = req.headers().get("x-session-id") {
-        if let Ok(value) = header.to_str() {
-            return Some(value.to_string());
-        }
+    if let Some(header) = req.headers().get("x-session-id")
+        && let Ok(value) = header.to_str()
+    {
+        return Some(value.to_string());
     }
 
     None

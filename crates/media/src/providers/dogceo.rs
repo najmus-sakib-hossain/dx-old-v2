@@ -132,7 +132,7 @@ impl DogCeoProvider {
                     .source_url(url.clone())
                     .license(License::Other("Dog CEO - Free".to_string()))
                     .tags(vec!["dog".to_string(), breed.clone(), "animal".to_string()])
-                    .try_build()
+                    .build_or_log()
             })
             .flatten()
             .collect();

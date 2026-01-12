@@ -304,10 +304,10 @@ pub fn is_sensitive_header(name: &str) -> bool {
 /// 4. True-Client-IP (Akamai)
 pub fn extract_client_ip(headers: &HeaderMap) -> Option<String> {
     // X-Forwarded-For: client, proxy1, proxy2
-    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-        if let Some(first_ip) = xff.split(',').next() {
-            return Some(first_ip.trim().to_string());
-        }
+    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok())
+        && let Some(first_ip) = xff.split(',').next()
+    {
+        return Some(first_ip.trim().to_string());
     }
 
     // X-Real-IP

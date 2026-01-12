@@ -162,7 +162,7 @@ impl Provider for InternetArchiveProvider {
                     .source_url(source_url)
                     .author(doc.creator.unwrap_or_else(|| "Unknown".to_string()))
                     .license(license)
-                    .try_build()
+                    .build_or_log()
             })
             .flatten()
             .collect();

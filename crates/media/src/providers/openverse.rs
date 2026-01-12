@@ -75,7 +75,7 @@ impl OpenverseProvider {
                     .license(license)
                     .dimensions(item.width.unwrap_or(0), item.height.unwrap_or(0))
                     .tags(item.tags.into_iter().map(|t| t.name).collect())
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 
@@ -126,7 +126,7 @@ impl OpenverseProvider {
                     .author_url(item.creator_url.unwrap_or_default())
                     .license(license)
                     .tags(item.tags.into_iter().map(|t| t.name).collect())
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

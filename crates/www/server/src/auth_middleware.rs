@@ -430,35 +430,31 @@ pub async fn handle_logout(
     let mut revoked_count = 0u32;
 
     // Try to revoke access token from Authorization header
-    if let Some(auth_header) = headers.get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()) {
-        if let Some(token_str) = auth_header.strip_prefix("Bearer ") {
-            if let Ok(token) = AuthToken::from_base64(token_str) {
-                if credential_store.revoke_token(&token.jti).await.is_ok() {
-                    tracing::info!("Revoked access token for user: {}", token.sub);
-                    revoked_count += 1;
-                }
-            }
-        }
+    if let Some(auth_header) = headers.get(header::AUTHORIZATION).and_then(|h| h.to_str().ok())
+        && let Some(token_str) = auth_header.strip_prefix("Bearer ")
+        && let Ok(token) = AuthToken::from_base64(token_str)
+        && credential_store.revoke_token(&token.jti).await.is_ok()
+    {
+        tracing::info!("Revoked access token for user: {}", token.sub);
+        revoked_count += 1;
     }
 
     // Try to revoke access token from request body
-    if let Some(access_token_str) = &req.access_token {
-        if let Ok(token) = AuthToken::from_base64(access_token_str) {
-            if credential_store.revoke_token(&token.jti).await.is_ok() {
-                tracing::info!("Revoked access token (from body) for user: {}", token.sub);
-                revoked_count += 1;
-            }
-        }
+    if let Some(access_token_str) = &req.access_token
+        && let Ok(token) = AuthToken::from_base64(access_token_str)
+        && credential_store.revoke_token(&token.jti).await.is_ok()
+    {
+        tracing::info!("Revoked access token (from body) for user: {}", token.sub);
+        revoked_count += 1;
     }
 
     // Try to revoke refresh token from request body
-    if let Some(refresh_token_str) = &req.refresh_token {
-        if let Ok(token) = AuthToken::from_base64(refresh_token_str) {
-            if credential_store.revoke_token(&token.jti).await.is_ok() {
-                tracing::info!("Revoked refresh token for user: {}", token.sub);
-                revoked_count += 1;
-            }
-        }
+    if let Some(refresh_token_str) = &req.refresh_token
+        && let Ok(token) = AuthToken::from_base64(refresh_token_str)
+        && credential_store.revoke_token(&token.jti).await.is_ok()
+    {
+        tracing::info!("Revoked refresh token for user: {}", token.sub);
+        revoked_count += 1;
     }
 
     Ok(Json(LogoutResponse {

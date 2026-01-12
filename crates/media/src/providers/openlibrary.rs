@@ -116,7 +116,7 @@ impl Provider for OpenLibraryProvider {
                     .author(authors)
                     .license(License::Other("Open Library".to_string()))
                     .tags(doc.subject.unwrap_or_default().into_iter().take(5).collect())
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

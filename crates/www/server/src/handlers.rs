@@ -86,7 +86,7 @@ fn serve_spa_shell(state: ServerState) -> impl IntoResponse {
                     match std::fs::read_to_string(&index_path) {
                         Ok(html) => {
                             tracing::debug!("✅ Serving index.html from {}", index_path.display());
-                            return Html(html).into_response();
+                            Html(html).into_response()
                         }
                         Err(e) => {
                             tracing::error!(
@@ -95,12 +95,12 @@ fn serve_spa_shell(state: ServerState) -> impl IntoResponse {
                                 error = %e,
                                 "Failed to read index.html"
                             );
-                            return create_error_response(
+                            create_error_response(
                                 StatusCode::INTERNAL_SERVER_ERROR,
                                 "Failed to read index.html",
                                 &format!("Could not read file at {}: {}", index_path.display(), e),
                                 &request_id,
-                            );
+                            )
                         }
                     }
                 } else {
@@ -109,7 +109,7 @@ fn serve_spa_shell(state: ServerState) -> impl IntoResponse {
                         path = %index_path.display(),
                         "index.html not found"
                     );
-                    return create_error_response(
+                    create_error_response(
                         StatusCode::INTERNAL_SERVER_ERROR,
                         "index.html not found",
                         &format!(
@@ -117,19 +117,19 @@ fn serve_spa_shell(state: ServerState) -> impl IntoResponse {
                             index_path.display()
                         ),
                         &request_id,
-                    );
+                    )
                 }
             } else {
                 tracing::error!(
                     request_id = %request_id,
                     "Project directory not configured"
                 );
-                return create_error_response(
+                create_error_response(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "Project directory not configured",
                     "No project directory has been set. Call ServerState::set_project_dir() to configure the project directory.",
                     &request_id,
-                );
+                )
             }
         }
         Err(e) => {
@@ -138,12 +138,12 @@ fn serve_spa_shell(state: ServerState) -> impl IntoResponse {
                 error = %e,
                 "project_dir lock poisoned"
             );
-            return create_error_response(
+            create_error_response(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Internal server error",
                 "Failed to acquire lock on project directory configuration.",
                 &request_id,
-            );
+            )
         }
     }
 }

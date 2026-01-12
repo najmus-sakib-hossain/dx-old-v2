@@ -140,7 +140,7 @@ impl Provider for EuropeanaProvider {
                         .license(Self::parse_license(
                             item.rights.as_ref().and_then(|v| v.first().map(|s| s.as_str())),
                         ))
-                        .try_build(),
+                        .build_or_log(),
                 )
             })
             .flatten()

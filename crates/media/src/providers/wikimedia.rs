@@ -171,7 +171,7 @@ impl Provider for WikimediaCommonsProvider {
                     .author(info.user.unwrap_or_else(|| "Unknown".to_string()))
                     .license(license)
                     .dimensions(info.width.unwrap_or(0), info.height.unwrap_or(0))
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

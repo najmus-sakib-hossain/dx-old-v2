@@ -133,7 +133,7 @@ impl Provider for DiceBearProvider {
                     "generated".to_string(),
                     "svg".to_string(),
                 ])
-                .try_build()
+                .build_or_log()
             {
                 assets.push(asset);
             }

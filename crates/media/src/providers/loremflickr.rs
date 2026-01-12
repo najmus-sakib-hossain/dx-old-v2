@@ -99,7 +99,7 @@ impl Provider for LoremFlickrProvider {
                     .source_url(url)
                     .license(License::CcBy) // Flickr CC photos
                     .dimensions(800, 600)
-                    .try_build()
+                    .build_or_log()
             })
             .flatten()
             .collect();

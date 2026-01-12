@@ -254,8 +254,6 @@ pub fn test_integrity<P: AsRef<Path>>(input: P) -> Result<ToolOutput> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn test_auto_detect() {
         let path = std::path::PathBuf::from("test.txt.gz");

@@ -108,7 +108,7 @@ impl Provider for RijksmuseumProvider {
                         web_image.width.unwrap_or(0) as u32,
                         web_image.height.unwrap_or(0) as u32,
                     )
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

@@ -95,7 +95,7 @@ impl Provider for RandomFoxProvider {
                     "animal".to_string(),
                     "wildlife".to_string(),
                 ])
-                .try_build()
+                .build_or_log()
             {
                 assets.push(asset);
             }

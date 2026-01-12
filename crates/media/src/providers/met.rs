@@ -135,7 +135,7 @@ impl Provider for MetMuseumProvider {
                     .author(obj.artist_display_name.unwrap_or_else(|| "Unknown Artist".to_string()))
                     .license(License::Cc0)
                     .tags(tags)
-                    .try_build();
+                    .build_or_log();
 
                 if let Some(asset) = asset {
                     assets.push(asset);

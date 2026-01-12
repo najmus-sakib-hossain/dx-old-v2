@@ -137,7 +137,7 @@ impl Provider for SmithsonianProvider {
                     .source_url(format!("https://www.si.edu/object/{}", guid))
                     .author("Smithsonian Institution".to_string())
                     .license(License::Cc0)
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

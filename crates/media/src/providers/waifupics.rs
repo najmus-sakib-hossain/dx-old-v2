@@ -156,7 +156,7 @@ impl Provider for WaifuPicsProvider {
                     .preview_url(url.clone())
                     .source_url(url)
                     .license(License::Other("Waifu.pics".to_string()))
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

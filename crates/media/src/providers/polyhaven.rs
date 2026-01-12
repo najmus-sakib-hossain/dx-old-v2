@@ -130,7 +130,7 @@ impl Provider for PolyHavenProvider {
                     .author(asset.authors.into_keys().collect::<Vec<_>>().join(", "))
                     .license(License::Cc0)
                     .tags(asset.tags)
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

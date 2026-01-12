@@ -243,7 +243,7 @@ impl Scraper {
                         .download_url(url_str)
                         .source_url(base_url.to_string())
                         .license(License::Other("Unknown - Check source".to_string()))
-                        .try_build()
+                        .build_or_log()
                     {
                         result.assets.push(asset);
                     }
@@ -498,7 +498,7 @@ impl Scraper {
             .source_url(base_url.to_string())
             .license(License::Other("Unknown - Check source".to_string()))
             .dimensions(width.unwrap_or(0), height.unwrap_or(0))
-            .try_build()
+            .build_or_log()
     }
 
     /// Create a video asset from a URL.
@@ -531,7 +531,7 @@ impl Scraper {
             .download_url(url_str.clone())
             .source_url(base_url.to_string())
             .license(License::Other("Unknown - Check source".to_string()))
-            .try_build()
+            .build_or_log()
     }
 
     /// Create an audio asset from a URL.
@@ -564,7 +564,7 @@ impl Scraper {
             .download_url(url_str.clone())
             .source_url(base_url.to_string())
             .license(License::Other("Unknown - Check source".to_string()))
-            .try_build()
+            .build_or_log()
     }
 
     /// Extract links from HTML for recursive scraping.

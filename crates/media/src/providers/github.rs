@@ -177,7 +177,7 @@ impl Provider for GitHubProvider {
                     .source_url(item.html_url)
                     .author(author)
                     .license(License::Other("Various (check repository)".to_string()))
-                    .try_build()
+                    .build_or_log()
             })
             .flatten()
             .collect();

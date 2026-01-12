@@ -359,20 +359,20 @@ pub fn categorize_path(path: &str) -> EndpointCategory {
 /// Extract client IP from request
 pub fn extract_client_ip<B>(req: &Request<B>) -> String {
     // Check X-Forwarded-For header first (for proxied requests)
-    if let Some(forwarded) = req.headers().get("x-forwarded-for") {
-        if let Ok(value) = forwarded.to_str() {
-            // Take the first IP in the chain
-            if let Some(ip) = value.split(',').next() {
-                return ip.trim().to_string();
-            }
+    if let Some(forwarded) = req.headers().get("x-forwarded-for")
+        && let Ok(value) = forwarded.to_str()
+    {
+        // Take the first IP in the chain
+        if let Some(ip) = value.split(',').next() {
+            return ip.trim().to_string();
         }
     }
 
     // Check X-Real-IP header
-    if let Some(real_ip) = req.headers().get("x-real-ip") {
-        if let Ok(value) = real_ip.to_str() {
-            return value.trim().to_string();
-        }
+    if let Some(real_ip) = req.headers().get("x-real-ip")
+        && let Ok(value) = real_ip.to_str()
+    {
+        return value.trim().to_string();
     }
 
     // Fallback to unknown (in production, you'd get this from the connection)

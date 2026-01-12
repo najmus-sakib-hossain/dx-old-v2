@@ -115,7 +115,7 @@ impl Provider for ClevelandMuseumProvider {
                         )
                         .license(License::Cc0)
                         .dimensions(web_image.width.unwrap_or(0), web_image.height.unwrap_or(0))
-                        .try_build(),
+                        .build_or_log(),
                 )
             })
             .flatten()

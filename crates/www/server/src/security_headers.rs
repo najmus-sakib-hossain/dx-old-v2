@@ -343,25 +343,25 @@ where
 fn add_security_headers(headers: &mut axum::http::HeaderMap, config: &SecurityConfig) {
     // Content-Security-Policy
     let csp = config.build_csp_header();
-    if !csp.is_empty() {
-        if let Ok(value) = HeaderValue::from_str(&csp) {
-            headers.insert(
-                HeaderName::from_static("content-security-policy"),
-                value,
-            );
-        }
+    if !csp.is_empty()
+        && let Ok(value) = HeaderValue::from_str(&csp)
+    {
+        headers.insert(
+            HeaderName::from_static("content-security-policy"),
+            value,
+        );
     }
 
     // Strict-Transport-Security (only in production)
     if !config.development_mode {
         let hsts = config.build_hsts_header();
-        if !hsts.is_empty() {
-            if let Ok(value) = HeaderValue::from_str(&hsts) {
-                headers.insert(
-                    HeaderName::from_static("strict-transport-security"),
-                    value,
-                );
-            }
+        if !hsts.is_empty()
+            && let Ok(value) = HeaderValue::from_str(&hsts)
+        {
+            headers.insert(
+                HeaderName::from_static("strict-transport-security"),
+                value,
+            );
         }
     }
 

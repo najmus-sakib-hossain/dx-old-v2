@@ -110,7 +110,7 @@ impl Provider for ArtInstituteChicagoProvider {
                         .source_url(format!("https://www.artic.edu/artworks/{}", artwork.id))
                         .author(artwork.artist_title.unwrap_or_default())
                         .license(License::Cc0)
-                        .try_build(),
+                        .build_or_log(),
                 )
             })
             .flatten()

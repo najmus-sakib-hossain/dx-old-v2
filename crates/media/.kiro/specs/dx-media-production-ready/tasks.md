@@ -82,19 +82,19 @@ This implementation plan transforms the dx-media crate from a functional prototy
     - Remove the code or feature-gate it properly
     - _Requirements: 7.1_
 
-- [-] 7. Remove blanket clippy suppressions
+- [x] 7. Remove blanket clippy suppressions
   - [x] 7.1 Remove all `#![allow(clippy::...)]` from lib.rs except essential ones
     - Keep only: module_name_repetitions, similar_names (with justification)
     - _Requirements: 1.1_
-  - [-] 7.2 Run `cargo clippy -- -D warnings` and fix issues
+  - [x] 7.2 Run `cargo clippy -- -D warnings` and fix issues
     - Fix each warning at the source
     - Add item-level suppressions only where truly unavoidable
     - _Requirements: 1.3, 1.4_
-  - [ ] 7.3 Add justification comments to remaining suppressions
+  - [x] 7.3 Add justification comments to remaining suppressions
     - Each suppression needs a comment explaining why
     - _Requirements: 1.2_
 
-- [ ] 8. Checkpoint - Verify clippy compliance
+- [-] 8. Checkpoint - Verify clippy compliance
   - Ensure `cargo clippy -- -D warnings` passes
   - Ask the user if questions arise about specific warnings
 

@@ -123,7 +123,7 @@ impl Provider for GiphyProvider {
                     .author(gif.username.unwrap_or_else(|| "Unknown".to_string()))
                     .license(License::Other("Giphy".to_string()))
                     .dimensions(width, height)
-                    .try_build()
+                    .build_or_log()
             })
             .flatten()
             .collect();

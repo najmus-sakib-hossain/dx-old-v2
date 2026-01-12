@@ -124,7 +124,7 @@ impl Provider for UnsplashProvider {
                     .license(License::Unsplash)
                     .dimensions(photo.width, photo.height)
                     .tags(photo.tags.into_iter().map(|t| t.title).collect())
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

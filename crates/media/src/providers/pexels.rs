@@ -122,7 +122,7 @@ impl Provider for PexelsProvider {
                     .author_url(photo.photographer_url)
                     .license(License::Pexels)
                     .dimensions(photo.width, photo.height)
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 
@@ -189,7 +189,7 @@ impl PexelsProvider {
                     .author_url(video.user.url.clone())
                     .license(License::Pexels)
                     .dimensions(width, height)
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 

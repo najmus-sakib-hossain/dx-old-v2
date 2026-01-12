@@ -111,7 +111,7 @@ impl Provider for LoremPicsumProvider {
                     .author(img.author)
                     .license(License::Other("Unsplash".to_string()))
                     .dimensions(img.width, img.height)
-                    .try_build()
+                    .build_or_log()
             })
             .collect();
 
