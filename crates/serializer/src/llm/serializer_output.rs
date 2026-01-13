@@ -122,6 +122,7 @@ pub struct SerializerResult {
 }
 
 /// Manifest entry for tracking serialized files
+#[cfg(feature = "converters")]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ManifestEntry {
     /// Source file path (relative)
@@ -136,8 +137,35 @@ pub struct ManifestEntry {
     pub hash: String,
 }
 
+/// Manifest entry for tracking serialized files (without serde)
+#[cfg(not(feature = "converters"))]
+#[derive(Debug, Clone)]
+pub struct ManifestEntry {
+    /// Source file path (relative)
+    pub source: String,
+    /// Human file path (relative)
+    pub human: String,
+    /// Machine file path (relative)
+    pub machine: String,
+    /// Last modified timestamp
+    pub modified: u64,
+    /// Source file hash for change detection
+    pub hash: String,
+}
+
 /// Manifest for all serialized files
+#[cfg(feature = "converters")]
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct SerializerManifest {
+    /// Version of the manifest format
+    pub version: u32,
+    /// All tracked files
+    pub files: HashMap<String, ManifestEntry>,
+}
+
+/// Manifest for all serialized files (without serde)
+#[cfg(not(feature = "converters"))]
+#[derive(Debug, Clone, Default)]
 pub struct SerializerManifest {
     /// Version of the manifest format
     pub version: u32,
@@ -253,7 +281,8 @@ impl SerializerOutput {
             result.machine_size = machine_content.data.len();
         }
 
-        // Update manifest
+        // Update manifest (requires converters feature for serde_json)
+        #[cfg(feature = "converters")]
         if self.config.update_manifest {
             self.update_manifest(source_path, &paths)?;
         }
@@ -262,6 +291,7 @@ impl SerializerOutput {
     }
 
     /// Update the manifest file
+    #[cfg(feature = "converters")]
     fn update_manifest(
         &self,
         source_path: &Path,

@@ -72,7 +72,7 @@ Transform dx-serializer from alpha to production-ready (10/10 quality) through s
     - Check Cargo.toml for path dependencies
     - Ensure dx-safety is inlined (already done per lib.rs)
     - _Requirements: 6.1, 6.2_
-  - [-] 6.2 Test minimal feature build
+  - [ ] 6.2 Test minimal feature build
     - Build with `--no-default-features`
     - Verify core serialize/deserialize works
     - _Requirements: 6.4_
