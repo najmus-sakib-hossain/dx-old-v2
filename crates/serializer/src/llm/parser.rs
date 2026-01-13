@@ -529,6 +529,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // Using 3.14 intentionally for test data
     fn test_parse_special_values() {
         assert_eq!(LlmParser::parse_value("+"), DxLlmValue::Bool(true));
         assert_eq!(LlmParser::parse_value("-"), DxLlmValue::Bool(false));

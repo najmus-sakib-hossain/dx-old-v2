@@ -465,6 +465,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // Using 3.14 intentionally for test data
     fn test_serialize_number_formatting() {
         assert_eq!(Serializer::serialize(&DxValue::Number(42.0)), "42");
         assert_eq!(Serializer::serialize(&DxValue::Number(3.14)), "3.14");

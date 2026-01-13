@@ -9,7 +9,7 @@ mod property_tests {
     use crate::safety::SafetyError;
     use crate::zero::safe_deserialize::SafeDeserializer;
     use proptest::prelude::*;
-    use std::mem::{align_of, size_of};
+    use std::mem::size_of;
 
     // ========================================================================
     // Property 1: Deserialization Safety Invariant
@@ -98,7 +98,7 @@ mod property_tests {
         ) {
             // Use an aligned buffer to avoid alignment issues
             // Vec<u32> guarantees proper alignment for u32
-            let aligned_buffer: Vec<u32> = vec![0u32; (buffer_len + 3) / 4];
+            let aligned_buffer: Vec<u32> = vec![0u32; buffer_len.div_ceil(4)];
             // SAFETY: Creating a byte view of the aligned buffer.
             // aligned_buffer is a valid Vec<u32>, so its pointer and length are valid.
             // We're creating a byte slice view that doesn't exceed the buffer bounds.

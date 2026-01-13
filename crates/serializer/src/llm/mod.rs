@@ -4,7 +4,7 @@
 //!
 //! ## dx Format (Token-Efficient LLM Format)
 //!
-//! The world's most token-efficient serialization format for LLMs:
+//! A token-efficient serialization format optimized for LLMs:
 //! - **SPACE** separates items (when no text contains spaces)
 //! - **EQUALS** binds key to value tightly: `key=value` (no spaces!)
 //! - **QUOTES** only for strings with spaces

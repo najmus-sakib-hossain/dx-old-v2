@@ -387,7 +387,7 @@ mod tests {
         assert!(counts.contains_key(&ModelType::Other));
 
         // All counts should be non-zero
-        for (_, info) in &counts {
+        for info in counts.values() {
             assert!(info.count > 0, "Token count should be non-zero");
         }
     }

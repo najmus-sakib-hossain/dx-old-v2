@@ -376,7 +376,7 @@ impl AbbrevDict {
         add("recom", "recommended");
         add("fmtr", "formatter");
         add("pfx", "prefix");
-        add("cat", "category");
+        // Note: "category" is already mapped to "ca" in Classification section
         add("docs", "documentation");
         add("warn", "warning");
         add("err", "error");
@@ -660,7 +660,7 @@ mod tests {
         // The compressed form may not be the same as original if multiple abbreviations
         // map to the same expanded form (e.g., "ca" and "cat" both relate to category)
         // Skip single-letter keys as they use contextual expansion which may differ
-        for (&abbrev, &full) in dict.global_mappings() {
+        for (&abbrev, &_full) in dict.global_mappings() {
             if abbrev.len() == 1 {
                 continue; // Single-letter keys use contextual expansion
             }

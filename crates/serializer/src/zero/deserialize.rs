@@ -54,6 +54,7 @@ mod tests {
     use super::*;
 
     #[repr(C, packed)]
+    #[allow(dead_code)] // Used for testing struct layout
     struct TestStruct {
         header: [u8; 4],
         value: u32,

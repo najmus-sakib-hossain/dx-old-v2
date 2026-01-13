@@ -4,7 +4,7 @@
 
 use super::ast::{DxValue, FieldDef};
 use super::parser::parse;
-use super::serializer::{serialize_object, serialize_statements, serialize_table};
+use super::serializer::{serialize_object, serialize_table};
 use indexmap::IndexMap;
 
 #[test]
@@ -90,7 +90,7 @@ fn test_example_5_hikes_with_quoted_names() {
 
     let result = parse(input).unwrap();
 
-    if let DxValue::Table { name, schema, rows } = &result[0] {
+    if let DxValue::Table { name, schema: _, rows } = &result[0] {
         assert_eq!(name, "hikes");
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0][1].as_str(), Some("Blue Lake Trail"));

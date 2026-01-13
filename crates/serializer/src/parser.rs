@@ -737,7 +737,7 @@ _ Bob";
         // All results should be identical
         let first = results[0].as_ref().expect("First parse failed");
         for (i, result) in results.iter().enumerate().skip(1) {
-            let value = result.as_ref().expect(&format!("Parse {} failed", i));
+            let value = result.as_ref().unwrap_or_else(|_| panic!("Parse {} failed", i));
             assert_eq!(first, value, "Thread {} produced different result", i);
         }
     }

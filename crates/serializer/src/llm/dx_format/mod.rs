@@ -1,6 +1,6 @@
 //! dx-serializer LLM Format
 //!
-//! The world's most token-efficient serialization format for LLMs.
+//! A token-efficient serialization format optimized for LLMs.
 //!
 //! ## Core Principles
 //!

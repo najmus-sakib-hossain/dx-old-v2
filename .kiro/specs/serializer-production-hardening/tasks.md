@@ -6,73 +6,73 @@ Transform dx-serializer from alpha to production-ready (10/10 quality) through s
 
 ## Tasks
 
-- [ ] 1. Fix all failing tests
-  - [ ] 1.1 Fix `llm::convert::tests::test_llm_human_round_trip`
+- [x] 1. Fix all failing tests
+  - [x] 1.1 Fix `llm::convert::tests::test_llm_human_round_trip`
     - Debug the LLM to Human format conversion
     - Ensure boolean markers (`|+`, `|-`) are preserved
     - _Requirements: 1.2, 1.3_
-  - [ ] 1.2 Fix `llm::convert::tests::test_special_values_conversion`
+  - [x] 1.2 Fix `llm::convert::tests::test_special_values_conversion`
     - Fix boolean marker preservation through format conversion
     - _Requirements: 1.3_
-  - [ ] 1.3 Fix `wasm::tests::test_serializer_to_dense`
+  - [x] 1.3 Fix `wasm::tests::test_serializer_to_dense`
     - Fix WASM dense output generation
     - Verify expected markers are present
     - _Requirements: 1.4_
-  - [ ] 1.4 Fix `wasm::property_tests::prop_llm_round_trip_context`
+  - [x] 1.4 Fix `wasm::property_tests::prop_llm_round_trip_context`
     - Fix context key-value preservation in WASM round-trip
     - _Requirements: 1.5_
-  - [ ] 1.5 Fix `wasm::property_tests::prop_llm_round_trip_booleans`
+  - [x] 1.5 Fix `wasm::property_tests::prop_llm_round_trip_booleans`
     - Fix boolean preservation in WASM LLM round-trip
     - _Requirements: 1.6_
 
-- [ ] 2. Checkpoint - Verify all tests pass
+- [x] 2. Checkpoint - Verify all tests pass
   - Run `cargo test --package dx-serializer --lib`
   - Ensure all 490+ tests pass with zero failures
   - Ask user if questions arise
 
-- [ ] 3. Remove dead code and fix warnings
-  - [ ] 3.1 Remove `#![allow(dead_code)]` if present at crate root
+- [x] 3. Remove dead code and fix warnings
+  - [x] 3.1 Remove `#![allow(dead_code)]` if present at crate root
     - Check `src/lib.rs` for blanket allowances
     - Replace with targeted `#[allow(dead_code)]` where needed
     - _Requirements: 5.2, 5.3_
-  - [ ] 3.2 Fix all clippy warnings
+  - [x] 3.2 Fix all clippy warnings
     - Run `cargo clippy -- -D warnings`
     - Fix all warnings without suppressing them
     - _Requirements: 5.4_
-  - [ ] 3.3 Fix all compiler warnings
+  - [x] 3.3 Fix all compiler warnings
     - Run `cargo build --release`
     - Ensure zero warnings
     - _Requirements: 5.1_
 
-- [ ] 4. Clean up documentation and marketing language
-  - [ ] 4.1 Update README.md
+- [x] 4. Clean up documentation and marketing language
+  - [x] 4.1 Update README.md
     - Remove "world's best" and "world's most" claims
     - Add reproducible benchmark commands
     - Document limitations and known issues
     - Clearly recommend LLM vs Machine format use cases
     - _Requirements: 3.1, 3.2, 3.3, 4.3_
-  - [ ] 4.2 Update lib.rs doc comments
+  - [x] 4.2 Update lib.rs doc comments
     - Remove marketing superlatives
     - Add accurate performance claims with methodology
     - _Requirements: 3.1, 3.2_
 
-- [ ] 5. Establish proper versioning
-  - [ ] 5.1 Update CHANGELOG.md
+- [x] 5. Establish proper versioning
+  - [x] 5.1 Update CHANGELOG.md
     - Document all changes since inception
     - Use Keep a Changelog format
     - Mark breaking changes with "BREAKING"
     - _Requirements: 2.1, 2.2_
-  - [ ] 5.2 Verify Cargo.toml version
+  - [x] 5.2 Verify Cargo.toml version
     - Ensure version is 0.1.0 (not workspace reference)
     - Verify semantic versioning compliance
     - _Requirements: 2.3, 2.4_
 
-- [ ] 6. Ensure standalone publishability
-  - [ ] 6.1 Verify no path-only dependencies
+- [-] 6. Ensure standalone publishability
+  - [x] 6.1 Verify no path-only dependencies
     - Check Cargo.toml for path dependencies
     - Ensure dx-safety is inlined (already done per lib.rs)
     - _Requirements: 6.1, 6.2_
-  - [ ] 6.2 Test minimal feature build
+  - [-] 6.2 Test minimal feature build
     - Build with `--no-default-features`
     - Verify core serialize/deserialize works
     - _Requirements: 6.4_

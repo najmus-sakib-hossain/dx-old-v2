@@ -444,7 +444,7 @@ mod tests {
 
         // Verify
         let data = arena.as_bytes();
-        for i in 0..5 {
+        for (i, &id) in ids.iter().enumerate() {
             let offset = 4 + (i * 8);
             let value = u64::from_le_bytes([
                 data[offset],
@@ -456,7 +456,7 @@ mod tests {
                 data[offset + 6],
                 data[offset + 7],
             ]);
-            assert_eq!(value, ids[i]);
+            assert_eq!(value, id);
         }
     }
 }

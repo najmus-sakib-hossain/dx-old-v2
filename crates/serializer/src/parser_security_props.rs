@@ -7,9 +7,9 @@
 
 #[cfg(test)]
 mod property_tests {
-    use crate::error::{DxError, MAX_INPUT_SIZE, MAX_RECURSION_DEPTH, MAX_TABLE_ROWS};
+    use crate::error::{DxError, MAX_INPUT_SIZE};
     use crate::llm::parser::{LlmParser, ParseError};
-    use crate::llm::types::{DxDocument, DxLlmValue, DxSection};
+    use crate::llm::types::{DxDocument, DxLlmValue};
     use crate::parser::parse;
     use proptest::prelude::*;
 

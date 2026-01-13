@@ -1,6 +1,6 @@
-/// DX-Hyper: 5× Token Efficiency - The Ultimate Format
+/// DX-Hyper: 5× Token Efficiency Format
 ///
-/// **Revolutionary Features:**
+/// **Key Features:**
 /// - Keyboard-only characters (no ALT codes needed)
 /// - Field name shortening with auto-legend
 /// - Base62 number encoding

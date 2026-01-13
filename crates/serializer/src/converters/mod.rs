@@ -14,10 +14,17 @@
 /// The legacy formats (DX-Ultra, DX-Hyper, DX-Apex) have been moved to the
 /// `legacy` module and are available behind the `legacy` feature flag.
 /// For new projects, use `document_to_llm()` and `llm_to_document()` instead.
+
+// JSON, YAML, TOML converters require the converters feature (serde dependencies)
+#[cfg(feature = "converters")]
 pub mod json;
+#[cfg(feature = "converters")]
 pub mod toml;
-pub mod toon;
+#[cfg(feature = "converters")]
 pub mod yaml;
+
+// TOON converter has no external dependencies
+pub mod toon;
 
 // Legacy formats are now in the `legacy` module (behind feature flag)
 // These re-exports are kept for backward compatibility but are deprecated
@@ -48,9 +55,12 @@ pub use dx_hyper::{decode_hyper, encode_hyper};
 )]
 pub use dx_ultra::{decode_ultra, encode_ultra};
 
+#[cfg(feature = "converters")]
 pub use json::json_to_dx;
+#[cfg(feature = "converters")]
 pub use toml::toml_to_dx;
 pub use toon::{dx_to_toon, toon_to_dx};
+#[cfg(feature = "converters")]
 pub use yaml::yaml_to_dx;
 
 /// Common converter trait
@@ -59,6 +69,7 @@ pub trait ToDx {
 }
 
 /// Convert any supported format to DX
+#[cfg(feature = "converters")]
 pub fn convert_to_dx(input: &str, format: &str) -> Result<String, String> {
     match format.to_lowercase().as_str() {
         "json" => json_to_dx(input),
@@ -66,5 +77,17 @@ pub fn convert_to_dx(input: &str, format: &str) -> Result<String, String> {
         "toon" => toon_to_dx(input),
         "toml" => toml_to_dx(input),
         _ => Err(format!("Unsupported format: {}", format)),
+    }
+}
+
+/// Convert any supported format to DX (minimal version without converters feature)
+#[cfg(not(feature = "converters"))]
+pub fn convert_to_dx(input: &str, format: &str) -> Result<String, String> {
+    match format.to_lowercase().as_str() {
+        "toon" => toon_to_dx(input),
+        _ => Err(format!(
+            "Format '{}' requires the 'converters' feature. Only 'toon' is available without it.",
+            format
+        )),
     }
 }
