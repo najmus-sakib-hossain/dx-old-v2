@@ -46,6 +46,12 @@ pub enum HumanParseError {
 
     #[error("Unexpected content: {msg}")]
     UnexpectedContent { msg: String },
+
+    #[error("Input too large: {size} bytes exceeds maximum of {max} bytes")]
+    InputTooLarge { size: usize, max: usize },
+
+    #[error("Table too large: {rows} rows exceeds maximum of {max} rows")]
+    TableTooLarge { rows: usize, max: usize },
 }
 
 /// Parse human-readable format back to DxDocument
@@ -62,7 +68,19 @@ impl HumanParser {
     }
 
     /// Parse human format string into DxDocument
+    ///
+    /// # Errors
+    ///
+    /// Returns `HumanParseError::InputTooLarge` if input exceeds `MAX_INPUT_SIZE` (100 MB).
     pub fn parse(&self, input: &str) -> Result<DxDocument, HumanParseError> {
+        // Security: Check input size before parsing
+        if input.len() > crate::error::MAX_INPUT_SIZE {
+            return Err(HumanParseError::InputTooLarge {
+                size: input.len(),
+                max: crate::error::MAX_INPUT_SIZE,
+            });
+        }
+
         let mut doc = DxDocument::new();
         let lines: Vec<&str> = input.lines().collect();
         let mut i = 0;
@@ -379,6 +397,14 @@ impl HumanParser {
         let mut section = DxSection::new(schema);
         for row in rows {
             section.rows.push(row);
+        }
+
+        // Security: Check table row count limit
+        if section.rows.len() > crate::error::MAX_TABLE_ROWS {
+            return Err(HumanParseError::TableTooLarge {
+                rows: section.rows.len(),
+                max: crate::error::MAX_TABLE_ROWS,
+            });
         }
 
         Ok(section)

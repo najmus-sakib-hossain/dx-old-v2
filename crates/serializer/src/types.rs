@@ -216,3 +216,33 @@ impl DxValue {
         }
     }
 }
+
+
+// =============================================================================
+// Thread Safety Compile-Time Assertions
+// =============================================================================
+
+// These static assertions verify at compile time that our types are thread-safe.
+// If any of these types stop implementing Send or Sync, compilation will fail.
+
+/// Compile-time assertion that a type implements Send
+const fn _assert_send<T: Send>() {}
+
+/// Compile-time assertion that a type implements Sync
+const fn _assert_sync<T: Sync>() {}
+
+// Verify DxValue is Send + Sync
+const _: () = _assert_send::<DxValue>();
+const _: () = _assert_sync::<DxValue>();
+
+// Verify DxArray is Send + Sync
+const _: () = _assert_send::<DxArray>();
+const _: () = _assert_sync::<DxArray>();
+
+// Verify DxObject is Send + Sync
+const _: () = _assert_send::<DxObject>();
+const _: () = _assert_sync::<DxObject>();
+
+// Verify DxTable is Send + Sync
+const _: () = _assert_send::<DxTable>();
+const _: () = _assert_sync::<DxTable>();

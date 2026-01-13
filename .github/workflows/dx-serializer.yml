@@ -1,0 +1,274 @@
+# dx-serializer CI Workflow
+#
+# Builds and tests dx-serializer on Linux, macOS, and Windows.
+# Tests with MSRV (1.85) and stable Rust.
+# Runs clippy, fmt, doc checks, and benchmarks.
+#
+# **Feature: serializer-production-hardening, Task 16.1**
+# **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.5, 14.1, 14.2, 14.3**
+
+name: dx-serializer CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'crates/serializer/**'
+      - '.github/workflows/dx-serializer.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'crates/serializer/**'
+      - '.github/workflows/dx-serializer.yml'
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # Build and test on multiple platforms with MSRV and stable
+  test:
+    name: Test (${{ matrix.os }}, Rust ${{ matrix.rust }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        rust: ['1.85', 'stable']
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-${{ matrix.rust }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.rust }}-cargo-test-
+
+      - name: Run tests (default features)
+        run: cargo test -p dx-serializer --release
+        env:
+          RUST_TEST_THREADS: 4
+
+      - name: Run tests (all features)
+        run: cargo test -p dx-serializer --release --all-features
+        env:
+          RUST_TEST_THREADS: 4
+
+      - name: Run tests (no default features)
+        run: cargo test -p dx-serializer --release --no-default-features
+        env:
+          RUST_TEST_THREADS: 4
+
+  # Run clippy lints
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-lint-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-lint-
+
+      - name: Run clippy (default features)
+        run: cargo clippy -p dx-serializer -- -D warnings
+
+      - name: Run clippy (all features)
+        run: cargo clippy -p dx-serializer --all-features -- -D warnings
+
+  # Check formatting
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt -p dx-serializer -- --check
+
+  # Documentation check
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-docs-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-docs-
+
+      - name: Build documentation
+        run: cargo doc -p dx-serializer --no-deps --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  # Run benchmarks and compare performance
+  benchmark:
+    name: Benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-bench-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-bench-
+
+      - name: Download baseline benchmarks
+        uses: actions/cache@v4
+        with:
+          path: ./target/criterion
+          key: ${{ runner.os }}-benchmark-baseline-${{ github.base_ref || 'main' }}
+          restore-keys: |
+            ${{ runner.os }}-benchmark-baseline-
+
+      - name: Run benchmarks
+        run: |
+          cargo bench -p dx-serializer --bench dx_vs_toon -- --save-baseline current
+          cargo bench -p dx-serializer --bench dx_vs_toon_ultra -- --save-baseline current
+          cargo bench -p dx-serializer --bench dx_zero_bench -- --save-baseline current
+
+      - name: Compare benchmarks
+        id: compare
+        continue-on-error: true
+        run: |
+          # Install critcmp for benchmark comparison
+          cargo install critcmp || true
+          
+          # Compare current results with baseline if it exists
+          if [ -d "./target/criterion/baseline" ]; then
+            echo "Comparing benchmarks..."
+            critcmp baseline current > benchmark_comparison.txt || true
+            
+            # Check for regressions > 10%
+            if grep -q "regressed" benchmark_comparison.txt; then
+              echo "::warning::Performance regression detected. See benchmark results."
+              cat benchmark_comparison.txt
+            fi
+          else
+            echo "No baseline found, skipping comparison"
+          fi
+
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: |
+            target/criterion
+            benchmark_comparison.txt
+
+      - name: Save baseline for future comparisons
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ./target/criterion
+          key: ${{ runner.os }}-benchmark-baseline-main-${{ github.sha }}
+
+  # Security audit
+  security:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit
+
+      - name: Run security audit
+        run: cargo audit
+        continue-on-error: true
+
+  # Verify examples compile and run
+  examples:
+    name: Examples
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-examples-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-examples-
+
+      - name: Build examples
+        run: |
+          cargo build -p dx-serializer --example basic
+          cargo build -p dx-serializer --example json_conversion
+          cargo build -p dx-serializer --example streaming
+
+      - name: Run examples
+        run: |
+          cargo run -p dx-serializer --example basic
+          cargo run -p dx-serializer --example json_conversion
+          cargo run -p dx-serializer --example streaming

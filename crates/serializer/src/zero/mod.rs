@@ -3,6 +3,42 @@
 //! This module implements the machine-optimized binary backend for dx-serializer.
 //! It achieves 0 ns serialization and sub-nanosecond deserialization through:
 //!
+//! ## Thread Safety
+//!
+//! Most types in this module implement `Send` but not `Sync`:
+//!
+//! | Type | Send | Sync | Notes |
+//! |------|------|------|-------|
+//! | [`DxZeroBuilder`] | ✓ | ✗ | Writes to mutable buffer |
+//! | [`DxMmap`] | ✓ | ✓ | Read-only memory-mapped file |
+//! | [`DxArena`] | ✓ | ✗ | Mutable arena allocator |
+//! | [`StreamCompressor`] | ✓ | ✗ | Mutable compression state |
+//! | [`StreamDecompressor`] | ✓ | ✗ | Mutable decompression state |
+//! | [`QuantumReader`] | ✓ | ✓ | Read-only access |
+//! | [`QuantumWriter`] | ✓ | ✗ | Mutable write access |
+//!
+//! For parallel serialization, create a separate builder per thread:
+//!
+//! ```rust
+//! use std::thread;
+//! use serializer::zero::DxZeroBuilder;
+//!
+//! let handles: Vec<_> = (0..4).map(|i| {
+//!     thread::spawn(move || {
+//!         let mut buffer = Vec::new();
+//!         let mut builder = DxZeroBuilder::new(&mut buffer, 8, 1);
+//!         builder.write_u64(0, i as u64);
+//!         builder.finish();
+//!         buffer
+//!     })
+//! }).collect();
+//!
+//! for handle in handles {
+//!     let buffer = handle.join().unwrap();
+//!     assert!(!buffer.is_empty());
+//! }
+//! ```
+//!
 //! ## Core Features
 //! - **Compile-time field offsets** (no indirection)
 //! - **Inline small objects** (no pointer chasing for 90%+ strings)

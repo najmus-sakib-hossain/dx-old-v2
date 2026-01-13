@@ -2,6 +2,28 @@
 //!
 //! Parses token-optimized LLM format into DxDocument.
 //!
+//! ## Thread Safety
+//!
+//! The [`LlmParser`] is a stateless struct with only associated functions.
+//! All parsing methods can be called concurrently from multiple threads
+//! without synchronization:
+//!
+//! ```rust
+//! use std::thread;
+//! use serializer::LlmParser;
+//!
+//! let handles: Vec<_> = (0..4).map(|i| {
+//!     thread::spawn(move || {
+//!         let input = format!("key{}|value{}", i, i);
+//!         LlmParser::parse(&input)
+//!     })
+//! }).collect();
+//!
+//! for handle in handles {
+//!     assert!(handle.join().unwrap().is_ok());
+//! }
+//! ```
+//!
 //! ## LLM Format Syntax
 //!
 //! ```text
@@ -59,6 +81,18 @@ pub enum ParseError {
 
     #[error("Invalid UTF-8 at byte offset {offset}")]
     Utf8Error { offset: usize },
+
+    #[error("Input too large: {size} bytes exceeds maximum of {max} bytes")]
+    InputTooLarge { size: usize, max: usize },
+
+    #[error("Recursion limit exceeded: depth {depth} exceeds maximum of {max}")]
+    RecursionLimitExceeded { depth: usize, max: usize },
+
+    #[error("Table too large: {rows} rows exceeds maximum of {max} rows")]
+    TableTooLarge { rows: usize, max: usize },
+
+    #[error("Reference expansion limit exceeded: {expansions} expansions exceeds maximum of {max}")]
+    ExpansionLimitExceeded { expansions: usize, max: usize },
 }
 
 /// Parse LLM-optimized format into DxDocument
@@ -66,7 +100,19 @@ pub struct LlmParser;
 
 impl LlmParser {
     /// Parse LLM format string into DxDocument
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParseError::InputTooLarge` if input exceeds `MAX_INPUT_SIZE` (100 MB).
     pub fn parse(input: &str) -> Result<DxDocument, ParseError> {
+        // Security: Check input size before parsing
+        if input.len() > crate::error::MAX_INPUT_SIZE {
+            return Err(ParseError::InputTooLarge {
+                size: input.len(),
+                max: crate::error::MAX_INPUT_SIZE,
+            });
+        }
+
         let mut doc = DxDocument::new();
         let mut current_section: Option<char> = None;
 
@@ -83,7 +129,19 @@ impl LlmParser {
     }
 
     /// Parse LLM format from bytes with UTF-8 validation
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParseError::InputTooLarge` if input exceeds `MAX_INPUT_SIZE` (100 MB).
     pub fn parse_bytes(input: &[u8]) -> Result<DxDocument, ParseError> {
+        // Security: Check input size before parsing
+        if input.len() > crate::error::MAX_INPUT_SIZE {
+            return Err(ParseError::InputTooLarge {
+                size: input.len(),
+                max: crate::error::MAX_INPUT_SIZE,
+            });
+        }
+
         let input_str = std::str::from_utf8(input).map_err(|e| ParseError::Utf8Error {
             offset: e.valid_up_to(),
         })?;
@@ -126,6 +184,14 @@ impl LlmParser {
             if let Some(section) = doc.sections.get_mut(section_id) {
                 let row = Self::parse_row(line, &section.schema)?;
                 section.rows.push(row);
+
+                // Security: Check table row count limit
+                if section.rows.len() > crate::error::MAX_TABLE_ROWS {
+                    return Err(ParseError::TableTooLarge {
+                        rows: section.rows.len(),
+                        max: crate::error::MAX_TABLE_ROWS,
+                    });
+                }
             }
         } else if line.contains('|') && !line.starts_with('#') {
             // Root-level key|value pair (context) - new format without #c: prefix
@@ -321,19 +387,23 @@ impl LlmParser {
     /// Resolve all references in a document
     ///
     /// Replaces `DxLlmValue::Ref` with the actual referenced value.
+    /// Includes protection against billion-laughs style attacks by limiting
+    /// both recursion depth and total expansion count.
     pub fn resolve_refs(doc: &DxDocument) -> Result<DxDocument, ParseError> {
         let mut resolved = doc.clone();
+        let mut total_expansions = 0;
+        const MAX_EXPANSIONS: usize = 10_000; // Limit total reference expansions
 
         // Resolve refs in context
         for value in resolved.context.values_mut() {
-            Self::resolve_value(value, &doc.refs)?;
+            Self::resolve_value(value, &doc.refs, 0, &mut total_expansions, MAX_EXPANSIONS)?;
         }
 
         // Resolve refs in sections
         for section in resolved.sections.values_mut() {
             for row in &mut section.rows {
                 for value in row.iter_mut() {
-                    Self::resolve_value(value, &doc.refs)?;
+                    Self::resolve_value(value, &doc.refs, 0, &mut total_expansions, MAX_EXPANSIONS)?;
                 }
             }
         }
@@ -345,9 +415,29 @@ impl LlmParser {
     fn resolve_value(
         value: &mut DxLlmValue,
         refs: &HashMap<String, String>,
+        depth: usize,
+        total_expansions: &mut usize,
+        max_expansions: usize,
     ) -> Result<(), ParseError> {
+        // Security: Check recursion depth
+        if depth > crate::error::MAX_RECURSION_DEPTH {
+            return Err(ParseError::RecursionLimitExceeded {
+                depth,
+                max: crate::error::MAX_RECURSION_DEPTH,
+            });
+        }
+
+        // Security: Check total expansion count (billion-laughs protection)
+        if *total_expansions > max_expansions {
+            return Err(ParseError::ExpansionLimitExceeded {
+                expansions: *total_expansions,
+                max: max_expansions,
+            });
+        }
+
         match value {
             DxLlmValue::Ref(key) => {
+                *total_expansions += 1;
                 if let Some(ref_value) = refs.get(key) {
                     *value = DxLlmValue::Str(ref_value.clone());
                 } else {
@@ -356,7 +446,7 @@ impl LlmParser {
             }
             DxLlmValue::Arr(items) => {
                 for item in items.iter_mut() {
-                    Self::resolve_value(item, refs)?;
+                    Self::resolve_value(item, refs, depth + 1, total_expansions, max_expansions)?;
                 }
             }
             _ => {}

@@ -99,7 +99,9 @@ mod property_tests {
             // Use an aligned buffer to avoid alignment issues
             // Vec<u32> guarantees proper alignment for u32
             let aligned_buffer: Vec<u32> = vec![0u32; (buffer_len + 3) / 4];
-            // SAFETY: Creating a byte view of the aligned buffer
+            // SAFETY: Creating a byte view of the aligned buffer.
+            // aligned_buffer is a valid Vec<u32>, so its pointer and length are valid.
+            // We're creating a byte slice view that doesn't exceed the buffer bounds.
             let buffer = unsafe {
                 std::slice::from_raw_parts(
                     aligned_buffer.as_ptr() as *const u8,
@@ -130,8 +132,10 @@ mod property_tests {
             let aligned: Vec<u64> = vec![0; (base_len / 8) + 2];
             let base_ptr = aligned.as_ptr() as *const u8;
 
+            // SAFETY: We're creating a test slice to verify misalignment detection.
+            // base_ptr points to a valid Vec<u64>, and we're creating a slice within its bounds.
+            // The misalignment is intentional to test the safety checks.
             // Create a misaligned slice
-            // SAFETY: We're creating a test slice within bounds
             let slice = unsafe {
                 let ptr = base_ptr.add(misalign);
                 let len = base_len.saturating_sub(misalign);
@@ -207,7 +211,9 @@ mod property_tests {
         fn prop_roundtrip_slice_u32(values in prop::collection::vec(any::<u32>(), 0..20)) {
             // Create a properly aligned buffer
             let buffer: Vec<u32> = values.clone();
-            // SAFETY: Creating a byte view of the u32 slice
+            // SAFETY: Creating a byte view of a valid u32 slice.
+            // buffer is a valid Vec<u32>, so its pointer and length are valid.
+            // We're creating a byte slice view of exactly buffer.len() * 4 bytes.
             let bytes = unsafe {
                 std::slice::from_raw_parts(
                     buffer.as_ptr() as *const u8,

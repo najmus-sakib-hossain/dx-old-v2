@@ -31,9 +31,13 @@ pub enum PrefetchHint {
 ///
 /// # Safety
 /// The pointer must be valid (but doesn't need to be aligned).
+/// The pointer doesn't need to be dereferenceable - prefetch only hints the CPU.
 #[inline(always)]
 #[cfg(target_arch = "x86_64")]
 pub unsafe fn prefetch(ptr: *const u8, hint: PrefetchHint) {
+    // SAFETY: Caller guarantees ptr is valid.
+    // _mm_prefetch is a hint instruction that doesn't dereference the pointer,
+    // it only tells the CPU to load the cache line containing that address.
     unsafe {
         #[cfg(target_feature = "sse")]
         {
@@ -60,8 +64,14 @@ pub unsafe fn prefetch(_ptr: *const u8, _hint: PrefetchHint) {
 /// * `ptr` - Starting pointer
 /// * `lines` - Number of cache lines to prefetch
 /// * `hint` - Prefetch hint
+///
+/// # Safety
+/// The pointer must be valid. The function will prefetch lines * CACHE_LINE_SIZE bytes.
+/// Caller must ensure ptr + (lines * CACHE_LINE_SIZE) doesn't overflow.
 #[inline]
 pub unsafe fn prefetch_lines(ptr: *const u8, lines: usize, hint: PrefetchHint) {
+    // SAFETY: Caller guarantees ptr is valid and the range is within bounds.
+    // We delegate to prefetch() which handles the actual unsafe operation.
     unsafe {
         for i in 0..lines {
             prefetch(ptr.add(i * CACHE_LINE_SIZE), hint);
@@ -70,8 +80,13 @@ pub unsafe fn prefetch_lines(ptr: *const u8, lines: usize, hint: PrefetchHint) {
 }
 
 /// Prefetch a range of bytes
+///
+/// # Safety
+/// The pointer must be valid and ptr + size must not overflow.
 #[inline]
 pub unsafe fn prefetch_range(ptr: *const u8, size: usize, hint: PrefetchHint) {
+    // SAFETY: Caller guarantees ptr is valid and size is within bounds.
+    // We delegate to prefetch_lines() which handles the actual unsafe operation.
     unsafe {
         let lines = size.div_ceil(CACHE_LINE_SIZE);
         prefetch_lines(ptr, lines, hint);
@@ -168,6 +183,8 @@ impl<'a, T> PrefetchProcessor<'a, T> {
         // Prefetch ahead
         let prefetch_idx = self.position + self.prefetch_distance;
         if prefetch_idx < self.data.len() {
+            // SAFETY: We verified prefetch_idx < self.data.len(), so the pointer is valid.
+            // prefetch() only hints the CPU, it doesn't dereference the pointer.
             unsafe {
                 let ptr = &self.data[prefetch_idx] as *const T as *const u8;
                 prefetch(ptr, PrefetchHint::Temporal);
@@ -237,6 +254,8 @@ pub mod records {
         let offset = target_record * record_size;
 
         if offset < data.len() {
+            // SAFETY: We verified offset < data.len(), so the pointer is valid.
+            // prefetch_lines() only hints the CPU about upcoming memory accesses.
             unsafe {
                 // Prefetch the record (may span multiple cache lines)
                 let lines = record_size.div_ceil(CACHE_LINE_SIZE);
@@ -291,6 +310,8 @@ pub mod records {
             if i + PREFETCH_DISTANCE < record_count {
                 let pf_offset = (i + PREFETCH_DISTANCE) * record_size + field_offset;
                 if pf_offset + 8 <= data.len() {
+                    // SAFETY: We verified pf_offset + 8 <= data.len(), so the pointer is valid.
+                    // prefetch() only hints the CPU, it doesn't dereference the pointer.
                     unsafe {
                         prefetch(data.as_ptr().add(pf_offset), PrefetchHint::Temporal);
                     }

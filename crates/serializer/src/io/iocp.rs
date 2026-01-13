@@ -30,8 +30,10 @@ pub struct IocpIO {
     _phantom: std::marker::PhantomData<()>,
 }
 
-// Safety: The completion_port HANDLE is thread-safe when used correctly
+// SAFETY: The completion_port HANDLE is thread-safe when used correctly
 // with IOCP operations. We only use it for creating the port and closing it.
+// Windows HANDLE types are designed to be thread-safe for these operations.
+// The IOCP handle can be safely shared across threads as per Windows API documentation.
 #[cfg(all(target_os = "windows", feature = "async-io"))]
 unsafe impl Send for IocpIO {}
 #[cfg(all(target_os = "windows", feature = "async-io"))]
@@ -45,6 +47,9 @@ impl IocpIO {
     /// Returns an error if IOCP creation fails.
     #[cfg(all(target_os = "windows", feature = "async-io"))]
     pub fn new() -> io::Result<Self> {
+        // SAFETY: CreateIoCompletionPort is a Windows API function that creates an IOCP handle.
+        // We pass INVALID_HANDLE_VALUE to create a new completion port not associated with a file.
+        // The function returns a valid HANDLE or null on failure, which we check.
         unsafe {
             let completion_port =
                 CreateIoCompletionPort(INVALID_HANDLE_VALUE, ptr::null_mut(), 0, 0);
@@ -79,6 +84,9 @@ impl IocpIO {
 #[cfg(all(target_os = "windows", feature = "async-io"))]
 impl Drop for IocpIO {
     fn drop(&mut self) {
+        // SAFETY: CloseHandle is a Windows API function that closes a HANDLE.
+        // We check that completion_port is not null before calling CloseHandle.
+        // After this call, the HANDLE is invalid, but we're in Drop so the struct is being destroyed.
         unsafe {
             if !self.completion_port.is_null() {
                 CloseHandle(self.completion_port);

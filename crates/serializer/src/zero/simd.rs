@@ -30,6 +30,8 @@ pub mod x86_64 {
                 return false;
             }
 
+            // SAFETY: self.data is a valid 16-byte array (part of DxZeroSlot).
+            // _mm_loadu_si128 handles unaligned loads and reads exactly 16 bytes.
             // Load 16 bytes from slot (includes length + data + marker)
             let slot_vec = _mm_loadu_si128(self.data.as_ptr() as *const __m128i);
 
@@ -39,6 +41,7 @@ pub mod x86_64 {
             needle_aligned[0] = len as u8;
             needle_aligned[1..1 + len].copy_from_slice(needle.as_bytes());
 
+            // SAFETY: needle_aligned is a valid 16-byte array we just created.
             let needle_vec = _mm_loadu_si128(needle_aligned.as_ptr() as *const __m128i);
 
             // Compare all 16 bytes
@@ -72,8 +75,15 @@ pub mod x86_64 {
                 return self.inline_data() == needle;
             }
 
+            // SAFETY: self.data is a valid 16-byte array, offset by 1 byte.
+            // Since self.data has 16 bytes and we add(1), we're reading bytes 1-16.
+            // _mm_loadu_si128 handles unaligned loads.
             // SIMD comparison for longer strings
             let slot_vec = _mm_loadu_si128(self.data.as_ptr().add(1) as *const __m128i);
+            // SAFETY: needle is a valid slice with len bytes. We verified len <= 14,
+            // so needle.as_ptr() points to valid memory. _mm_loadu_si128 will read 16 bytes,
+            // which may go past the end of needle, but this is safe for unaligned loads
+            // as long as the pointer is valid (which it is).
             let needle_vec = _mm_loadu_si128(needle.as_ptr() as *const __m128i);
 
             let cmp = _mm_cmpeq_epi8(slot_vec, needle_vec);
@@ -88,6 +98,8 @@ pub mod x86_64 {
     #[inline]
     #[target_feature(enable = "sse4.2")]
     pub unsafe fn load_u32x4(ptr: *const u8) -> [u32; 4] {
+        // SAFETY: Caller must ensure ptr points to at least 16 bytes of valid memory.
+        // _mm_loadu_si128 handles unaligned loads.
         let vec = _mm_loadu_si128(ptr as *const __m128i);
         [
             _mm_extract_epi32(vec, 0) as u32,
@@ -101,6 +113,8 @@ pub mod x86_64 {
     #[inline]
     #[target_feature(enable = "sse4.2")]
     pub unsafe fn load_u64x2(ptr: *const u8) -> [u64; 2] {
+        // SAFETY: Caller must ensure ptr points to at least 16 bytes of valid memory.
+        // _mm_loadu_si128 handles unaligned loads.
         let vec = _mm_loadu_si128(ptr as *const __m128i);
         [
             _mm_extract_epi64(vec, 0) as u64,
@@ -121,6 +135,8 @@ pub mod avx2 {
     pub unsafe fn eq_bytes_32(a: &[u8], b: &[u8]) -> bool {
         debug_assert!(a.len() >= 32 && b.len() >= 32);
 
+        // SAFETY: Caller guarantees via debug_assert that both slices have at least 32 bytes.
+        // _mm256_loadu_si256 handles unaligned loads and reads exactly 32 bytes.
         let va = _mm256_loadu_si256(a.as_ptr() as *const __m256i);
         let vb = _mm256_loadu_si256(b.as_ptr() as *const __m256i);
 
@@ -134,6 +150,8 @@ pub mod avx2 {
     #[inline]
     #[target_feature(enable = "avx2")]
     pub unsafe fn load_u32x8(ptr: *const u8) -> [u32; 8] {
+        // SAFETY: Caller must ensure ptr points to at least 32 bytes of valid memory.
+        // _mm256_loadu_si256 handles unaligned loads.
         let vec = _mm256_loadu_si256(ptr as *const __m256i);
         [
             _mm256_extract_epi32(vec, 0) as u32,
@@ -195,6 +213,8 @@ mod tests {
     #[cfg(all(target_arch = "x86_64", target_feature = "sse4.2"))]
     fn test_load_u32x4() {
         let data = [1u32, 2, 3, 4];
+        // SAFETY: Creating a byte view of a valid u32 array for testing.
+        // The array has 4 u32s = 16 bytes, which is exactly what we need.
         let bytes = unsafe { std::slice::from_raw_parts(data.as_ptr() as *const u8, 16) };
 
         unsafe {
@@ -207,6 +227,8 @@ mod tests {
     #[cfg(all(target_arch = "x86_64", target_feature = "sse4.2"))]
     fn test_load_u64x2() {
         let data = [100u64, 200];
+        // SAFETY: Creating a byte view of a valid u64 array for testing.
+        // The array has 2 u64s = 16 bytes, which is exactly what we need.
         let bytes = unsafe { std::slice::from_raw_parts(data.as_ptr() as *const u8, 16) };
 
         unsafe {

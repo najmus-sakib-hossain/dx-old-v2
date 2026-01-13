@@ -291,6 +291,8 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET < data.len()`
     #[inline(always)]
     pub unsafe fn read_u8_unchecked<const OFFSET: usize>(&self) -> u8 {
+        // SAFETY: Caller guarantees OFFSET is within bounds.
+        // get_unchecked bypasses bounds checking for maximum performance.
         unsafe { *self.data.get_unchecked(OFFSET) }
     }
 
@@ -300,6 +302,8 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET + 1 < data.len()`
     #[inline(always)]
     pub unsafe fn read_u16_unchecked<const OFFSET: usize>(&self) -> u16 {
+        // SAFETY: Caller guarantees OFFSET + 1 is within bounds.
+        // We use read_unaligned to handle potentially misaligned data.
         unsafe {
             let ptr = self.data.as_ptr().add(OFFSET) as *const u16;
             ptr.read_unaligned()
@@ -312,6 +316,9 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET + 3 < data.len()`
     #[inline(always)]
     pub unsafe fn read_u32_unchecked<const OFFSET: usize>(&self) -> u32 {
+        // SAFETY: Caller guarantees OFFSET + 3 is within bounds.
+        // We use read_unaligned to handle potentially misaligned data.
+        // from_le converts from little-endian byte order.
         unsafe {
             let ptr = self.data.as_ptr().add(OFFSET) as *const u32;
             u32::from_le(ptr.read_unaligned())
@@ -324,6 +331,9 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET + 7 < data.len()`
     #[inline(always)]
     pub unsafe fn read_u64_unchecked<const OFFSET: usize>(&self) -> u64 {
+        // SAFETY: Caller guarantees OFFSET + 7 is within bounds.
+        // We use read_unaligned to handle potentially misaligned data.
+        // from_le converts from little-endian byte order.
         unsafe {
             let ptr = self.data.as_ptr().add(OFFSET) as *const u64;
             u64::from_le(ptr.read_unaligned())
@@ -336,6 +346,8 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET + 7 < data.len()`
     #[inline(always)]
     pub unsafe fn read_i64_unchecked<const OFFSET: usize>(&self) -> i64 {
+        // SAFETY: Caller guarantees OFFSET + 7 is within bounds.
+        // We delegate to read_u64_unchecked which handles the unsafe pointer operations.
         unsafe { self.read_u64_unchecked::<OFFSET>() as i64 }
     }
 
@@ -345,6 +357,9 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET + 3 < data.len()`
     #[inline(always)]
     pub unsafe fn read_f32_unchecked<const OFFSET: usize>(&self) -> f32 {
+        // SAFETY: Caller guarantees OFFSET + 3 is within bounds.
+        // We delegate to read_u32_unchecked which handles the unsafe pointer operations.
+        // from_bits reinterprets the u32 bit pattern as f32.
         unsafe {
             let bits = self.read_u32_unchecked::<OFFSET>();
             f32::from_bits(bits)
@@ -357,6 +372,9 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET + 7 < data.len()`
     #[inline(always)]
     pub unsafe fn read_f64_unchecked<const OFFSET: usize>(&self) -> f64 {
+        // SAFETY: Caller guarantees OFFSET + 7 is within bounds.
+        // We delegate to read_u64_unchecked which handles the unsafe pointer operations.
+        // from_bits reinterprets the u64 bit pattern as f64.
         unsafe {
             let bits = self.read_u64_unchecked::<OFFSET>();
             f64::from_bits(bits)
@@ -369,6 +387,8 @@ impl<'a> QuantumReader<'a> {
     /// Caller must ensure `OFFSET < data.len()`
     #[inline(always)]
     pub unsafe fn read_bool_unchecked<const OFFSET: usize>(&self) -> bool {
+        // SAFETY: Caller guarantees OFFSET is within bounds.
+        // get_unchecked bypasses bounds checking. We interpret non-zero as true.
         unsafe { *self.data.get_unchecked(OFFSET) != 0 }
     }
 }

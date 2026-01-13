@@ -8,6 +8,32 @@
 //! - Type hints (%i, %s, %f, %b, %x, %#)
 //! - Anchor references (@)
 //! - DX ∞: Base62 integers (%x), Auto-increment (%#)
+//!
+//! ## Thread Safety
+//!
+//! The [`Parser`] struct is **not** thread-safe (`Send` but not `Sync`) because it
+//! maintains mutable parsing state. However, the module-level [`parse()`] function
+//! is completely stateless and can be called concurrently from multiple threads:
+//!
+//! ```rust
+//! use std::thread;
+//! use serializer::parse;
+//!
+//! // Safe: each thread creates its own Parser internally
+//! let handles: Vec<_> = (0..4).map(|i| {
+//!     thread::spawn(move || {
+//!         let input = format!("key{}:value{}", i, i);
+//!         parse(input.as_bytes())
+//!     })
+//! }).collect();
+//!
+//! for handle in handles {
+//!     assert!(handle.join().unwrap().is_ok());
+//! }
+//! ```
+//!
+//! For parallel parsing, create a separate [`Parser`] instance per thread rather
+//! than sharing one instance.
 
 use crate::base62::decode_base62;
 use crate::error::{DxError, Result};
@@ -660,6 +686,61 @@ _ Bob";
             if let Some(DxValue::Table(table)) = obj.get("data") {
                 assert_eq!(table.rows[1][0], DxValue::Int(1)); // Ditto copies from above
             }
+        }
+    }
+
+    // ==========================================================================
+    // Thread Safety Compile-Time Assertions
+    // ==========================================================================
+
+    /// Compile-time assertion that DxValue implements Send
+    fn _assert_dx_value_send<T: Send>() {}
+
+    /// Compile-time assertion that DxValue implements Sync
+    fn _assert_dx_value_sync<T: Sync>() {}
+
+    #[test]
+    fn test_dx_value_is_send_sync() {
+        // These function calls verify at compile time that DxValue is Send + Sync
+        _assert_dx_value_send::<DxValue>();
+        _assert_dx_value_sync::<DxValue>();
+    }
+
+    #[test]
+    fn test_parser_is_send() {
+        // Parser should be Send (can be moved between threads)
+        fn assert_send<T: Send>() {}
+        assert_send::<Parser<'_>>();
+    }
+
+    #[test]
+    fn test_parse_is_stateless() {
+        // Verify that parse() can be called from multiple threads
+        // by running the same input through multiple threads and
+        // verifying consistent results
+        use std::sync::Arc;
+        use std::thread;
+
+        let input = Arc::new(b"name:Test\nvalue:42".to_vec());
+        let num_threads = 4;
+
+        let handles: Vec<_> = (0..num_threads)
+            .map(|_| {
+                let input_clone = Arc::clone(&input);
+                thread::spawn(move || parse(&input_clone))
+            })
+            .collect();
+
+        let results: Vec<_> = handles
+            .into_iter()
+            .map(|h| h.join().expect("Thread panicked"))
+            .collect();
+
+        // All results should be identical
+        let first = results[0].as_ref().expect("First parse failed");
+        for (i, result) in results.iter().enumerate().skip(1) {
+            let value = result.as_ref().expect(&format!("Parse {} failed", i));
+            assert_eq!(first, value, "Thread {} produced different result", i);
         }
     }
 }

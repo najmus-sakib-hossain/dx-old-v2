@@ -31,6 +31,8 @@ pub enum DxError {
     MissingClosingBracket { bracket: char, pos: usize },
     /// Invalid nested structure
     InvalidNesting { msg: String, pos: usize },
+    /// Recursion limit exceeded
+    RecursionLimitExceeded { depth: usize, max: usize },
 }
 
 impl fmt::Display for DxError {
@@ -66,6 +68,9 @@ impl fmt::Display for DxError {
             }
             DxError::InvalidNesting { msg, pos } => {
                 write!(f, "invalid nesting at position {}: {}", pos, msg)
+            }
+            DxError::RecursionLimitExceeded { depth, max } => {
+                write!(f, "recursion limit exceeded: depth {} exceeds maximum of {}", depth, max)
             }
         }
     }

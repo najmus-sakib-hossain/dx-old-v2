@@ -1085,6 +1085,67 @@ mod thread_safety_props {
                 }
             }
         }
+
+        /// Feature: serializer-production-hardening, Property 6: Thread Safety
+        /// Validates: Requirements 13.3
+        ///
+        /// For any valid input, calling parse() concurrently from multiple threads
+        /// SHALL not cause data races, undefined behavior, or inconsistent results.
+        #[test]
+        fn prop_parse_thread_safety_comprehensive(input in concurrent_parse_input()) {
+            let input = Arc::new(input);
+            let num_threads = 8; // Use more threads for comprehensive testing
+
+            // First, parse sequentially to get expected result
+            let expected = parse(input.as_bytes());
+
+            // Now parse concurrently from multiple threads
+            let handles: Vec<_> = (0..num_threads)
+                .map(|_| {
+                    let input_clone = Arc::clone(&input);
+                    thread::spawn(move || parse(input_clone.as_bytes()))
+                })
+                .collect();
+
+            // Collect all results
+            let results: Vec<_> = handles
+                .into_iter()
+                .map(|h| h.join())
+                .collect();
+
+            // All threads should complete without panicking
+            for (i, result) in results.iter().enumerate() {
+                prop_assert!(
+                    result.is_ok(),
+                    "Thread {} panicked during parsing",
+                    i
+                );
+            }
+
+            // All results should be consistent with the sequential result
+            for (i, result) in results.into_iter().enumerate() {
+                let concurrent_result = result.unwrap();
+                match (&expected, &concurrent_result) {
+                    (Ok(exp), Ok(conc)) => {
+                        prop_assert_eq!(
+                            exp, conc,
+                            "Thread {} produced different result than sequential parse",
+                            i
+                        );
+                    }
+                    (Err(_), Err(_)) => {
+                        // Both errored, which is consistent
+                    }
+                    _ => {
+                        prop_assert!(
+                            false,
+                            "Thread {} result differs in success/failure from sequential",
+                            i
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[cfg(test)]

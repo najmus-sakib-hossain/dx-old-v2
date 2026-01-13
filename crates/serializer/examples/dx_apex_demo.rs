@@ -1,11 +1,23 @@
 //! DX-Apex Demonstration - 5× Better Than TOON
 //!
 //! This shows how DX-Apex binary format achieves 5-6× better token efficiency than TOON
+//!
+//! Note: This example requires the `legacy` feature to be enabled.
+//! Run with: cargo run --example dx_apex_demo --features legacy
 
-use serializer::converters::dx_apex::{apex_text_equivalent, encode_apex};
-use serializer::converters::dx_hyper::encode_hyper;
+#[cfg(feature = "legacy")]
+use serializer::legacy::dx_apex::{apex_text_equivalent, encode_apex};
+#[cfg(feature = "legacy")]
+use serializer::legacy::dx_hyper::encode_hyper;
 use serializer::types::{DxArray, DxObject, DxValue};
 
+#[cfg(not(feature = "legacy"))]
+fn main() {
+    println!("This example requires the 'legacy' feature.");
+    println!("Run with: cargo run --example dx_apex_demo --features legacy");
+}
+
+#[cfg(feature = "legacy")]
 fn main() {
     println!("╔═══════════════════════════════════════════════════════════╗");
     println!("║   DX-Apex: 5× Better Than TOON Achievement               ║");
@@ -16,6 +28,7 @@ fn main() {
     demo_comparison();
 }
 
+#[cfg(feature = "legacy")]
 fn demo_employee_records() {
     println!("📊 Employee Records (100 employees)\n");
 
@@ -88,6 +101,7 @@ fn demo_employee_records() {
     }
 }
 
+#[cfg(feature = "legacy")]
 fn demo_comparison() {
     println!("📈 Complete Format Comparison\n");
 
@@ -118,6 +132,7 @@ fn demo_comparison() {
 }
 
 // Helper functions
+#[cfg(feature = "legacy")]
 fn make_employee_data(count: usize) -> DxValue {
     let mut employees = Vec::new();
 
@@ -156,6 +171,7 @@ fn make_employee_data(count: usize) -> DxValue {
     DxValue::Object(root)
 }
 
+#[cfg(feature = "legacy")]
 fn estimate_toon_size(value: &DxValue) -> usize {
     // TOON format estimation: array[N]{fields}: format
     match value {
@@ -185,6 +201,7 @@ fn estimate_toon_size(value: &DxValue) -> usize {
     }
 }
 
+#[cfg(feature = "legacy")]
 fn estimate_json_size(value: &DxValue) -> usize {
     // JSON format estimation
     match value {
@@ -220,6 +237,7 @@ fn estimate_json_size(value: &DxValue) -> usize {
     }
 }
 
+#[cfg(feature = "legacy")]
 fn estimate_tokens(text: &str) -> usize {
     // GPT-5 o200k_base approximation
     (text.len() as f64 * 0.75) as usize

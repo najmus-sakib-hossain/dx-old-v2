@@ -30,6 +30,8 @@ pub fn from_bytes<T>(bytes: &[u8]) -> Result<&T> {
         });
     }
 
+    // SAFETY: We verified that bytes.len() >= size_of::<T>(), so there are enough bytes.
+    // The caller is responsible for ensuring proper alignment (checked separately via check_alignment).
     // Zero-copy cast (the magic happens here)
     Ok(unsafe { &*(bytes.as_ptr() as *const T) })
 }

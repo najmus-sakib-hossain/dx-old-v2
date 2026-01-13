@@ -50,6 +50,9 @@ impl<'a> DxZeroBuilder<'a> {
     /// Write fixed field at offset (direct memory write)
     #[inline]
     pub fn write_fixed<T: Copy>(&mut self, offset: usize, value: T) {
+        // SAFETY: Creating a byte view of a Copy type T.
+        // &value is a valid reference to T, and we're creating a byte slice of exactly size_of::<T>() bytes.
+        // This is safe because T is Copy, so it has no drop glue or references.
         let bytes = unsafe {
             std::slice::from_raw_parts(&value as *const T as *const u8, std::mem::size_of::<T>())
         };
@@ -163,6 +166,9 @@ impl<'a> DxZeroBuilder<'a> {
     /// Write array to slot (similar to bytes)
     #[inline]
     pub fn write_array<T: Copy>(&mut self, slot_offset: usize, values: &[T]) {
+        // SAFETY: Creating a byte view of a slice of Copy types.
+        // values.as_ptr() is a valid pointer to the slice, and we're creating a byte slice
+        // of exactly size_of_val(values) bytes. This is safe because T is Copy.
         let bytes = unsafe {
             std::slice::from_raw_parts(values.as_ptr() as *const u8, std::mem::size_of_val(values))
         };

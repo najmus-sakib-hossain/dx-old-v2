@@ -2,6 +2,18 @@
 //!
 //! This module defines the internal representation (IR) that serves as the "hub"
 //! for converting between LLM, Human, and Machine formats.
+//!
+//! ## Thread Safety
+//!
+//! All types in this module implement `Send + Sync` and can be safely shared
+//! between threads:
+//!
+//! - [`DxDocument`]: The main document type, safe for concurrent read access
+//! - [`DxSection`]: Section data, safe for concurrent read access
+//! - [`DxLlmValue`]: Value enum, all variants are thread-safe
+//!
+//! For mutation, clone the document or use appropriate synchronization primitives
+//! like `Arc<Mutex<DxDocument>>` or `Arc<RwLock<DxDocument>>`.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -268,5 +280,33 @@ mod tests {
         assert_eq!(format!("{}", DxLlmValue::Bool(false)), "false");
         assert_eq!(format!("{}", DxLlmValue::Null), "null");
         assert_eq!(format!("{}", DxLlmValue::Ref("A".to_string())), "^A");
+    }
+
+    // =========================================================================
+    // Thread Safety Compile-Time Assertions
+    // =========================================================================
+
+    /// Compile-time assertion that a type implements Send
+    fn _assert_send<T: Send>() {}
+
+    /// Compile-time assertion that a type implements Sync
+    fn _assert_sync<T: Sync>() {}
+
+    #[test]
+    fn test_dx_document_is_send_sync() {
+        _assert_send::<DxDocument>();
+        _assert_sync::<DxDocument>();
+    }
+
+    #[test]
+    fn test_dx_section_is_send_sync() {
+        _assert_send::<DxSection>();
+        _assert_sync::<DxSection>();
+    }
+
+    #[test]
+    fn test_dx_llm_value_is_send_sync() {
+        _assert_send::<DxLlmValue>();
+        _assert_sync::<DxLlmValue>();
     }
 }

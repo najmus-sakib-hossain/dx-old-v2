@@ -95,9 +95,15 @@ impl DxArena {
         let size = core::mem::size_of::<T>();
         self.ensure_capacity(size);
 
+        // SAFETY: We just ensured capacity for size bytes via ensure_capacity.
+        // self.offset is within bounds of the buffer, and we're adding size bytes.
+        // The resulting pointer is valid for writes of size bytes.
         let ptr = unsafe { self.buffer.as_mut_ptr().add(self.offset) as *mut T };
         self.offset += size;
 
+        // SAFETY: ptr points to valid, properly aligned memory of size bytes.
+        // We own the buffer mutably, so there are no aliasing issues.
+        // The memory is uninitialized, but T may be any type (caller's responsibility to initialize).
         unsafe { &mut *ptr }
     }
 

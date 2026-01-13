@@ -342,6 +342,10 @@ mod zero_copy_format {
 
         builder.finish();
 
+        // SAFETY: We just wrote these values using the builder at known offsets.
+        // buffer.as_ptr().add(4) points to the start of the fixed fields region (after 4-byte header).
+        // We're reading i32 at offset 0, f64 at offset 4, and u8 at offset 12, which match
+        // what we wrote with write_i32(0, ...), write_f64(4, ...), and write_bool(12, ...).
         unsafe {
             let ptr = buffer.as_ptr().add(4);
             let id = *(ptr as *const i32);

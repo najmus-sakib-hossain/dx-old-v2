@@ -19,14 +19,19 @@ use indexmap::IndexMap;
 pub struct Parser<'a> {
     lexer: Lexer<'a>,
     current: Token,
+    recursion_depth: usize,
 }
 
 impl<'a> Parser<'a> {
     /// Create a new parser for the given input
     pub fn new(input: &'a str) -> Result<Self, DxError> {
-        let mut lexer = Lexer::new(input);
+        let mut lexer = Lexer::<'a>::new(input);
         let current = lexer.next_token()?;
-        Ok(Parser { lexer, current })
+        Ok(Parser {
+            lexer,
+            current,
+            recursion_depth: 0,
+        })
     }
 
     /// Get the current position for error reporting
@@ -380,7 +385,16 @@ impl<'a> Parser<'a> {
 
     /// Parse a single value
     fn parse_value(&mut self) -> Result<DxValue, DxError> {
-        match &self.current {
+        // Security: Check recursion depth
+        self.recursion_depth += 1;
+        if self.recursion_depth > crate::error::MAX_RECURSION_DEPTH {
+            return Err(DxError::RecursionLimitExceeded {
+                depth: self.recursion_depth,
+                max: crate::error::MAX_RECURSION_DEPTH,
+            });
+        }
+
+        let result = match &self.current {
             Token::True => {
                 self.advance()?;
                 Ok(DxValue::Bool(true))
@@ -429,7 +443,10 @@ impl<'a> Parser<'a> {
                 Ok(DxValue::Array(values))
             }
             _ => Ok(DxValue::Null),
-        }
+        };
+
+        self.recursion_depth -= 1;
+        result
     }
 
     /// Parse a simple dx object (convenience method)

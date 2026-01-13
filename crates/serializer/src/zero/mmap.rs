@@ -66,6 +66,10 @@ impl DxMmap {
     /// - The data must be valid for type T
     #[inline(always)]
     pub unsafe fn get<T>(&self, offset: usize) -> &T {
+        // SAFETY: Caller guarantees that:
+        // - offset is valid (offset + size_of::<T>() <= self.len())
+        // - data at offset is properly aligned for T
+        // - data represents a valid value of type T
         unsafe {
             let ptr = self.as_bytes().as_ptr().add(offset) as *const T;
             &*ptr
@@ -183,6 +187,8 @@ impl<'a> DxMmapBatch<'a> {
         if index + lines_ahead < self.count {
             let offset = self.base_offset + ((index + lines_ahead) * self.record_size);
             if offset < self.mmap.len() {
+                // SAFETY: We verified that offset < self.mmap.len(), so the pointer is valid.
+                // _mm_prefetch only reads the pointer value for cache hinting, it doesn't dereference it.
                 unsafe {
                     let ptr = self.mmap.as_bytes().as_ptr().add(offset);
                     #[cfg(target_feature = "sse")]

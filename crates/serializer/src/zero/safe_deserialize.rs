@@ -94,9 +94,10 @@ impl<'a> SafeDeserializer<'a> {
         // Validate before any unsafe operation
         check_cast::<T>(slice)?;
 
-        // SAFETY: We verified:
-        // - slice.len() >= size_of::<T>() (via check_cast -> check_size)
-        // - slice.as_ptr() is aligned to align_of::<T>() (via check_cast -> check_alignment)
+        // SAFETY: We verified via check_cast that:
+        // - slice.len() >= size_of::<T>() (sufficient bytes available)
+        // - slice.as_ptr() is aligned to align_of::<T>() (proper alignment)
+        // Therefore, casting the pointer to *const T and dereferencing is safe.
         let value = unsafe { &*(slice.as_ptr() as *const T) };
         self.position += size_of::<T>();
         Ok(value)
@@ -110,7 +111,10 @@ impl<'a> SafeDeserializer<'a> {
         let slice = &self.buffer[self.position..];
         check_cast::<T>(slice)?;
 
-        // SAFETY: We verified size and alignment via check_cast
+        // SAFETY: We verified via check_cast that:
+        // - slice.len() >= size_of::<T>() (sufficient bytes available)
+        // - slice.as_ptr() is aligned to align_of::<T>() (proper alignment)
+        // Therefore, casting the pointer to *const T and dereferencing is safe.
         Ok(unsafe { &*(slice.as_ptr() as *const T) })
     }
 
@@ -136,9 +140,10 @@ impl<'a> SafeDeserializer<'a> {
         check_bounds(0, size, slice.len())?;
         check_alignment::<T>(slice.as_ptr())?;
 
-        // SAFETY: We verified:
-        // - slice.len() >= count * size_of::<T>() (via check_bounds)
-        // - slice.as_ptr() is aligned to align_of::<T>() (via check_alignment)
+        // SAFETY: We verified via check_bounds and check_alignment that:
+        // - slice.len() >= count * size_of::<T>() (sufficient bytes for all elements)
+        // - slice.as_ptr() is aligned to align_of::<T>() (proper alignment)
+        // Therefore, creating a slice of T from the pointer is safe.
         let values = unsafe { std::slice::from_raw_parts(slice.as_ptr() as *const T, count) };
         self.position += size;
         Ok(values)

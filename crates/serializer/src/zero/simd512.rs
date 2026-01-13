@@ -17,11 +17,15 @@ pub mod avx512 {
     #[inline]
     #[target_feature(enable = "avx512f")]
     pub unsafe fn sum_u64s(data: &[u64]) -> u64 {
+        // SAFETY: _mm512_setzero_si512 is always safe
         let mut sum = _mm512_setzero_si512();
         let chunks = data.chunks_exact(8);
         let remainder = chunks.remainder();
 
         for chunk in chunks {
+            // SAFETY: chunk is guaranteed to be exactly 8 u64s by chunks_exact,
+            // so chunk.as_ptr() points to valid memory of at least 64 bytes.
+            // _mm512_loadu_si512 handles unaligned loads safely.
             let v = _mm512_loadu_si512(chunk.as_ptr() as *const _);
             sum = _mm512_add_epi64(sum, v);
         }
@@ -41,6 +45,8 @@ pub mod avx512 {
     #[inline]
     #[target_feature(enable = "avx512f")]
     unsafe fn horizontal_sum_512(v: __m512i) -> u64 {
+        // SAFETY: All AVX-512 intrinsics are safe when the target_feature is enabled.
+        // We're just performing arithmetic operations on SIMD registers.
         // Extract high and low 256-bit halves
         let lo = _mm512_castsi512_si256(v);
         let hi = _mm512_extracti64x4_epi64(v, 1);
@@ -66,11 +72,15 @@ pub mod avx512 {
     #[inline]
     #[target_feature(enable = "avx512f")]
     pub unsafe fn sum_u32s(data: &[u32]) -> u64 {
+        // SAFETY: _mm512_setzero_si512 is always safe
         let mut sum = _mm512_setzero_si512();
         let chunks = data.chunks_exact(16);
         let remainder = chunks.remainder();
 
         for chunk in chunks {
+            // SAFETY: chunk is guaranteed to be exactly 16 u32s by chunks_exact,
+            // so chunk.as_ptr() points to valid memory of at least 64 bytes.
+            // _mm512_loadu_si512 handles unaligned loads safely.
             let v = _mm512_loadu_si512(chunk.as_ptr() as *const _);
             // Widen to 64-bit to avoid overflow
             let lo = _mm512_cvtepu32_epi64(_mm512_castsi512_si256(v));
@@ -94,6 +104,8 @@ pub mod avx512 {
     pub unsafe fn eq_bytes_64(a: &[u8], b: &[u8]) -> bool {
         debug_assert!(a.len() >= 64 && b.len() >= 64);
 
+        // SAFETY: Caller guarantees via debug_assert that both slices have at least 64 bytes.
+        // _mm512_loadu_si512 handles unaligned loads and reads exactly 64 bytes.
         let va = _mm512_loadu_si512(a.as_ptr() as *const _);
         let vb = _mm512_loadu_si512(b.as_ptr() as *const _);
 
@@ -107,6 +119,8 @@ pub mod avx512 {
     pub unsafe fn find_byte_64(haystack: &[u8], needle: u8) -> Option<usize> {
         debug_assert!(haystack.len() >= 64);
 
+        // SAFETY: Caller guarantees via debug_assert that haystack has at least 64 bytes.
+        // _mm512_loadu_si512 handles unaligned loads and reads exactly 64 bytes.
         let v = _mm512_loadu_si512(haystack.as_ptr() as *const _);
         let target = _mm512_set1_epi8(needle as i8);
 
@@ -122,6 +136,9 @@ pub mod avx512 {
     #[inline]
     #[target_feature(enable = "avx512f")]
     pub unsafe fn load_u64x8(ptr: *const u8) -> [u64; 8] {
+        // SAFETY: Caller must ensure ptr points to at least 64 bytes of valid memory.
+        // _mm512_loadu_si512 handles unaligned loads.
+        // transmute from __m512i to [u64; 8] is safe as they have the same size and alignment.
         let v = _mm512_loadu_si512(ptr as *const _);
         std::mem::transmute(v)
     }
@@ -130,6 +147,9 @@ pub mod avx512 {
     #[inline]
     #[target_feature(enable = "avx512f")]
     pub unsafe fn store_u64x8(ptr: *mut u8, values: [u64; 8]) {
+        // SAFETY: Caller must ensure ptr points to at least 64 bytes of writable memory.
+        // transmute from [u64; 8] to __m512i is safe as they have the same size and alignment.
+        // _mm512_storeu_si512 handles unaligned stores.
         let v: __m512i = std::mem::transmute(values);
         _mm512_storeu_si512(ptr as *mut _, v);
     }
@@ -146,15 +166,20 @@ pub mod avx2_fallback {
     #[cfg(target_feature = "avx2")]
     #[target_feature(enable = "avx2")]
     pub unsafe fn sum_u64s(data: &[u64]) -> u64 {
+        // SAFETY: _mm256_setzero_si256 is always safe
         let mut sum = _mm256_setzero_si256();
         let chunks = data.chunks_exact(4);
         let remainder = chunks.remainder();
 
         for chunk in chunks {
+            // SAFETY: chunk is guaranteed to be exactly 4 u64s by chunks_exact,
+            // so chunk.as_ptr() points to valid memory of at least 32 bytes.
+            // _mm256_loadu_si256 handles unaligned loads safely.
             let v = _mm256_loadu_si256(chunk.as_ptr() as *const _);
             sum = _mm256_add_epi64(sum, v);
         }
 
+        // SAFETY: All AVX2 intrinsics are safe when the target_feature is enabled.
         // Horizontal sum
         let lo = _mm256_castsi256_si128(sum);
         let hi = _mm256_extracti128_si256(sum, 1);
@@ -274,6 +299,9 @@ pub mod dispatch {
     pub fn sum_u64s(data: &[u64]) -> u64 {
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
         {
+            // SAFETY: We're inside a cfg block that guarantees avx512f is available at compile time.
+            // The function is marked with #[target_feature(enable = "avx512f")] which ensures
+            // the CPU supports AVX-512 instructions.
             unsafe { super::avx512::sum_u64s(data) }
         }
 
@@ -283,6 +311,9 @@ pub mod dispatch {
             not(target_feature = "avx512f")
         ))]
         {
+            // SAFETY: We're inside a cfg block that guarantees avx2 is available at compile time.
+            // The function is marked with #[target_feature(enable = "avx2")] which ensures
+            // the CPU supports AVX2 instructions.
             unsafe { super::avx2_fallback::sum_u64s(data) }
         }
 
@@ -306,6 +337,8 @@ pub mod dispatch {
                 SimdLevel::Avx512 => {
                     #[cfg(target_feature = "avx512f")]
                     {
+                        // SAFETY: Runtime detection confirmed AVX-512 is available.
+                        // The function is marked with #[target_feature(enable = "avx512f")].
                         unsafe { super::avx512::sum_u64s(data) }
                     }
                     #[cfg(not(target_feature = "avx512f"))]
@@ -316,6 +349,8 @@ pub mod dispatch {
                 SimdLevel::Avx2 => {
                     #[cfg(target_feature = "avx2")]
                     {
+                        // SAFETY: Runtime detection confirmed AVX2 is available.
+                        // The function is marked with #[target_feature(enable = "avx2")].
                         unsafe { super::avx2_fallback::sum_u64s(data) }
                     }
                     #[cfg(not(target_feature = "avx2"))]
@@ -337,6 +372,8 @@ pub mod dispatch {
     pub fn sum_u32s(data: &[u32]) -> u64 {
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
         {
+            // SAFETY: We're inside a cfg block that guarantees avx512f is available at compile time.
+            // The function is marked with #[target_feature(enable = "avx512f")].
             unsafe { super::avx512::sum_u32s(data) }
         }
 
@@ -364,6 +401,8 @@ pub mod dispatch {
                 let chunks = a.len() / 64;
                 for i in 0..chunks {
                     let offset = i * 64;
+                    // SAFETY: We calculated chunks = a.len() / 64, so offset + 64 <= a.len() and b.len().
+                    // The slices &a[offset..] and &b[offset..] both have at least 64 bytes remaining.
                     if !unsafe { super::avx512::eq_bytes_64(&a[offset..], &b[offset..]) } {
                         return false;
                     }
@@ -391,6 +430,8 @@ pub mod dispatch {
                 let chunks = haystack.len() / 64;
                 for i in 0..chunks {
                     let offset = i * 64;
+                    // SAFETY: We calculated chunks = haystack.len() / 64, so offset + 64 <= haystack.len().
+                    // The slice &haystack[offset..] has at least 64 bytes remaining.
                     if let Some(pos) =
                         unsafe { super::avx512::find_byte_64(&haystack[offset..], needle) }
                     {
