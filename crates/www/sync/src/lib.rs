@@ -8,8 +8,6 @@
 //! - Throughput: 100,000 messages/sec
 //! - Concurrent connections: 1,000,000
 
-// Allow unused variables for API completeness
-#![allow(unused_variables)]
 #![forbid(unsafe_code)]
 
 use dashmap::DashMap;
@@ -91,7 +89,7 @@ impl ChannelManager {
     }
 
     /// Unsubscribe from a channel
-    pub fn unsubscribe(&self, channel_id: ChannelId, subscriber_id: u64) {
+    pub fn unsubscribe(&self, channel_id: ChannelId, _subscriber_id: u64) {
         if let Some(mut subs) = self.channels.get_mut(&channel_id) {
             // In a real implementation, we'd track subscriber IDs
             // For now, we'll just clear disconnected channels

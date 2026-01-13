@@ -10,9 +10,8 @@
 //! - Safe mutex wrappers that recover from poisoning
 //! - Structured error types with codes and recovery suggestions
 
-// Allow dead_code for API completeness
-#![allow(dead_code)]
-#![allow(clippy::collapsible_if)]
+// Clippy configuration
+#![allow(clippy::collapsible_if)] // Intentional style choice for readability
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
@@ -67,6 +66,7 @@ pub enum BoundaryState {
 /// Uses SafeMutex to recover gracefully from poisoning instead of panicking.
 #[derive(Clone)]
 pub struct ErrorBoundary {
+    #[allow(dead_code)] // Stored for debugging and future use
     component_id: u16,
     state: Arc<SafeMutex<BoundaryState>>,
     error: Arc<SafeMutex<Option<ComponentError>>>,
