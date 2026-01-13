@@ -635,7 +635,8 @@ pub fn dx_to_json(dx: &str) -> Result<String, JsValue> {
     use crate::parser::parse;
     use crate::types::DxValue;
 
-    let value = parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
+    let value =
+        parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
     dx_value_to_json(&value).map_err(|e| JsValue::from_str(&e))
 }
 
@@ -648,7 +649,8 @@ pub fn dx_to_json(dx: &str) -> Result<String, JsValue> {
 pub fn dx_to_yaml(dx: &str) -> Result<String, JsValue> {
     use crate::parser::parse;
 
-    let value = parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
+    let value =
+        parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
     dx_value_to_yaml(&value).map_err(|e| JsValue::from_str(&e))
 }
 
@@ -661,7 +663,8 @@ pub fn dx_to_yaml(dx: &str) -> Result<String, JsValue> {
 pub fn dx_to_toml(dx: &str) -> Result<String, JsValue> {
     use crate::parser::parse;
 
-    let value = parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
+    let value =
+        parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
     dx_value_to_toml(&value).map_err(|e| JsValue::from_str(&e))
 }
 
@@ -684,7 +687,8 @@ use crate::types::DxValue;
 #[allow(dead_code)]
 fn dx_value_to_json(value: &DxValue) -> Result<String, String> {
     let json_value = dx_value_to_serde_json(value)?;
-    serde_json::to_string_pretty(&json_value).map_err(|e| format!("JSON serialization error: {}", e))
+    serde_json::to_string_pretty(&json_value)
+        .map_err(|e| format!("JSON serialization error: {}", e))
 }
 
 /// Convert DxValue to serde_json::Value
@@ -694,11 +698,9 @@ fn dx_value_to_serde_json(value: &DxValue) -> Result<serde_json::Value, String> 
         DxValue::Null => Ok(serde_json::Value::Null),
         DxValue::Bool(b) => Ok(serde_json::Value::Bool(*b)),
         DxValue::Int(i) => Ok(serde_json::Value::Number(serde_json::Number::from(*i))),
-        DxValue::Float(f) => {
-            serde_json::Number::from_f64(*f)
-                .map(serde_json::Value::Number)
-                .ok_or_else(|| "Invalid float value".to_string())
-        }
+        DxValue::Float(f) => serde_json::Number::from_f64(*f)
+            .map(serde_json::Value::Number)
+            .ok_or_else(|| "Invalid float value".to_string()),
         DxValue::String(s) => Ok(serde_json::Value::String(s.clone())),
         DxValue::Array(arr) => {
             let items: Result<Vec<_>, _> = arr.values.iter().map(dx_value_to_serde_json).collect();
@@ -738,7 +740,11 @@ fn dx_value_to_yaml(value: &DxValue) -> Result<String, String> {
 }
 
 #[allow(dead_code)]
-fn dx_value_to_yaml_impl(value: &DxValue, output: &mut String, indent: usize) -> Result<(), String> {
+fn dx_value_to_yaml_impl(
+    value: &DxValue,
+    output: &mut String,
+    indent: usize,
+) -> Result<(), String> {
     let indent_str = "  ".repeat(indent);
 
     match value {
@@ -748,7 +754,12 @@ fn dx_value_to_yaml_impl(value: &DxValue, output: &mut String, indent: usize) ->
         DxValue::Float(f) => output.push_str(&f.to_string()),
         DxValue::String(s) => {
             // Quote strings that need it
-            if s.contains(':') || s.contains('#') || s.contains('\n') || s.starts_with(' ') || s.ends_with(' ') {
+            if s.contains(':')
+                || s.contains('#')
+                || s.contains('\n')
+                || s.starts_with(' ')
+                || s.ends_with(' ')
+            {
                 output.push('"');
                 output.push_str(&s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"));
                 output.push('"');
@@ -817,7 +828,7 @@ fn dx_value_to_yaml_impl(value: &DxValue, output: &mut String, indent: usize) ->
 #[allow(dead_code)]
 fn dx_value_to_toml(value: &DxValue) -> Result<String, String> {
     let mut output = String::new();
-    
+
     match value {
         DxValue::Object(obj) => {
             // First pass: simple key-value pairs
@@ -829,7 +840,7 @@ fn dx_value_to_toml(value: &DxValue) -> Result<String, String> {
                     output.push('\n');
                 }
             }
-            
+
             // Second pass: nested objects as sections
             for (k, v) in obj.iter() {
                 if let DxValue::Object(nested) = v {
@@ -845,7 +856,7 @@ fn dx_value_to_toml(value: &DxValue) -> Result<String, String> {
                     }
                 }
             }
-            
+
             // Third pass: arrays
             for (k, v) in obj.iter() {
                 if let DxValue::Array(arr) = v {
@@ -865,7 +876,7 @@ fn dx_value_to_toml(value: &DxValue) -> Result<String, String> {
             return Err("TOML root must be an object".to_string());
         }
     }
-    
+
     Ok(output)
 }
 

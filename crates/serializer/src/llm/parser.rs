@@ -91,7 +91,9 @@ pub enum ParseError {
     #[error("Table too large: {rows} rows exceeds maximum of {max} rows")]
     TableTooLarge { rows: usize, max: usize },
 
-    #[error("Reference expansion limit exceeded: {expansions} expansions exceeds maximum of {max}")]
+    #[error(
+        "Reference expansion limit exceeded: {expansions} expansions exceeds maximum of {max}"
+    )]
     ExpansionLimitExceeded { expansions: usize, max: usize },
 }
 
@@ -403,7 +405,13 @@ impl LlmParser {
         for section in resolved.sections.values_mut() {
             for row in &mut section.rows {
                 for value in row.iter_mut() {
-                    Self::resolve_value(value, &doc.refs, 0, &mut total_expansions, MAX_EXPANSIONS)?;
+                    Self::resolve_value(
+                        value,
+                        &doc.refs,
+                        0,
+                        &mut total_expansions,
+                        MAX_EXPANSIONS,
+                    )?;
                 }
             }
         }

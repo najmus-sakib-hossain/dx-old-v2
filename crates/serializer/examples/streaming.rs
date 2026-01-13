@@ -89,16 +89,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let parse_elapsed = start.elapsed();
 
     if let DxValue::Object(obj) = &parsed {
-        println!(
-            "   Parsed {} fields in {:?}",
-            obj.fields.len(),
-            parse_elapsed
-        );
+        println!("   Parsed {} fields in {:?}", obj.fields.len(), parse_elapsed);
         println!(
             "   Throughput: {:.2} MB/s",
             (kv_data.len() as f64 / 1_000_000.0) / parse_elapsed.as_secs_f64()
         );
-        
+
         // Verify a sample
         if let Some(DxValue::Int(val)) = obj.get("item100") {
             println!("   Sample verification: item100 = {} (expected 1000)", val);
@@ -116,36 +112,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut doc = DxDocument::new();
 
     // Add metadata
-    doc.context
-        .insert("type".to_string(), DxLlmValue::Str("batch".to_string()));
-    doc.context
-        .insert("version".to_string(), DxLlmValue::Str("1.0".to_string()));
+    doc.context.insert("type".to_string(), DxLlmValue::Str("batch".to_string()));
+    doc.context.insert("version".to_string(), DxLlmValue::Str("1.0".to_string()));
 
     // Add many items incrementally
     let item_count = 1000;
     for i in 0..item_count {
         let key = format!("item_{}", i);
-        doc.context
-            .insert(key, DxLlmValue::Num(i as f64 * 1.5));
+        doc.context.insert(key, DxLlmValue::Num(i as f64 * 1.5));
     }
 
     let build_elapsed = start.elapsed();
-    println!(
-        "   Built document with {} fields in {:?}",
-        doc.context.len(),
-        build_elapsed
-    );
+    println!("   Built document with {} fields in {:?}", doc.context.len(), build_elapsed);
 
     // Serialize the large document
     let start = Instant::now();
     let serialized = serializer::serialize(&doc);
     let serialize_elapsed = start.elapsed();
 
-    println!(
-        "   Serialized to {} bytes in {:?}",
-        serialized.len(),
-        serialize_elapsed
-    );
+    println!("   Serialized to {} bytes in {:?}", serialized.len(), serialize_elapsed);
 
     // =========================================================================
     // Part 5: Buffered File I/O Pattern

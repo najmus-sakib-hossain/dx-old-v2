@@ -3,7 +3,7 @@
 //! This example demonstrates the SerializerBuilder fluent API
 //! for configuring serialization options.
 
-use serializer::{SerializerBuilder, DxDocument, DxLlmValue, DxSection};
+use serializer::{DxDocument, DxLlmValue, DxSection, SerializerBuilder};
 
 fn main() {
     // Create a sample document
@@ -19,25 +19,19 @@ fn main() {
 
     // 2. Human-friendly configuration
     println!("2. Human-Friendly Configuration:");
-    let human_serializer = SerializerBuilder::new()
-        .for_humans()
-        .build();
+    let human_serializer = SerializerBuilder::new().for_humans().build();
     let human_output = human_serializer.format_human_unchecked(&doc);
     println!("{}\n", human_output);
 
     // 3. Compact configuration
     println!("3. Compact Configuration:");
-    let compact_serializer = SerializerBuilder::new()
-        .for_compact()
-        .build();
+    let compact_serializer = SerializerBuilder::new().for_compact().build();
     let compact_output = compact_serializer.format_human_unchecked(&doc);
     println!("{}\n", compact_output);
 
     // 4. Table configuration (for multi-row sections)
     println!("4. Table Configuration:");
-    let table_serializer = SerializerBuilder::new()
-        .for_tables()
-        .build();
+    let table_serializer = SerializerBuilder::new().for_tables().build();
     let table_output = table_serializer.format_human_unchecked(&doc);
     println!("{}\n", table_output);
 
@@ -79,23 +73,30 @@ fn create_sample_document() -> DxDocument {
     // Add context (configuration)
     doc.context.insert("nm".to_string(), DxLlmValue::Str("MyApp".to_string()));
     doc.context.insert("v".to_string(), DxLlmValue::Str("1.0.0".to_string()));
-    doc.context.insert("tt".to_string(), DxLlmValue::Str("Sample Application".to_string()));
+    doc.context
+        .insert("tt".to_string(), DxLlmValue::Str("Sample Application".to_string()));
     doc.context.insert("ac".to_string(), DxLlmValue::Bool(true));
     doc.context.insert("ct".to_string(), DxLlmValue::Num(42.0));
-    
+
     // Add array
-    doc.context.insert("ed".to_string(), DxLlmValue::Arr(vec![
-        DxLlmValue::Str("neovim".to_string()),
-        DxLlmValue::Str("vscode".to_string()),
-        DxLlmValue::Str("emacs".to_string()),
-    ]));
+    doc.context.insert(
+        "ed".to_string(),
+        DxLlmValue::Arr(vec![
+            DxLlmValue::Str("neovim".to_string()),
+            DxLlmValue::Str("vscode".to_string()),
+            DxLlmValue::Str("emacs".to_string()),
+        ]),
+    );
 
     // Add workspace array
-    doc.context.insert("ws".to_string(), DxLlmValue::Arr(vec![
-        DxLlmValue::Str("@/frontend".to_string()),
-        DxLlmValue::Str("@/backend".to_string()),
-        DxLlmValue::Str("@/mobile".to_string()),
-    ]));
+    doc.context.insert(
+        "ws".to_string(),
+        DxLlmValue::Arr(vec![
+            DxLlmValue::Str("@/frontend".to_string()),
+            DxLlmValue::Str("@/backend".to_string()),
+            DxLlmValue::Str("@/mobile".to_string()),
+        ]),
+    );
 
     // Add a section with multiple rows (like rules)
     let mut rules_section = DxSection::new(vec![
@@ -104,21 +105,21 @@ fn create_sample_document() -> DxDocument {
         "ct".to_string(),
         "ac".to_string(),
     ]);
-    
+
     rules_section.rows.push(vec![
         DxLlmValue::Num(1.0),
         DxLlmValue::Str("no-console".to_string()),
         DxLlmValue::Str("suspicious".to_string()),
         DxLlmValue::Bool(true),
     ]);
-    
+
     rules_section.rows.push(vec![
         DxLlmValue::Num(2.0),
         DxLlmValue::Str("no-eval".to_string()),
         DxLlmValue::Str("security".to_string()),
         DxLlmValue::Bool(true),
     ]);
-    
+
     rules_section.rows.push(vec![
         DxLlmValue::Num(3.0),
         DxLlmValue::Str("prefer-const".to_string()),
@@ -134,7 +135,7 @@ fn create_sample_document() -> DxDocument {
         "container".to_string(),
         "tools".to_string(),
     ]);
-    
+
     forge_section.rows.push(vec![
         DxLlmValue::Str("https://github.com/user/myapp".to_string()),
         DxLlmValue::Null,

@@ -376,7 +376,7 @@ impl AbbrevDict {
         add("recom", "recommended");
         add("fmtr", "formatter");
         add("pfx", "prefix");
-        add("cat", "category");
+        // "cat" -> "category" removed - duplicate of "ca" -> "category" in CLASSIFICATION section
         add("docs", "documentation");
         add("warn", "warning");
         add("err", "error");

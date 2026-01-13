@@ -133,7 +133,7 @@ impl HumanParser {
                 let key = line.trim_end_matches(':').trim();
                 let compressed_key = self.abbrev.compress(key);
                 i += 1;
-                
+
                 // Collect array items
                 let mut items = Vec::new();
                 while i < lines.len() {
@@ -150,7 +150,7 @@ impl HumanParser {
                         break;
                     }
                 }
-                
+
                 if !items.is_empty() {
                     doc.context.insert(compressed_key, DxLlmValue::Arr(items));
                 }

@@ -215,7 +215,7 @@ pub use binary_output::{
     get_binary_path, hash_path, is_cache_valid, read_binary, write_binary, BinaryConfig,
 };
 pub use compress::{compress_to_writer, format_machine};
-pub use converters::{convert_to_dx, json_to_dx, toml_to_dx, toon_to_dx, dx_to_toon, yaml_to_dx};
+pub use converters::{convert_to_dx, dx_to_toon, json_to_dx, toml_to_dx, toon_to_dx, yaml_to_dx};
 pub use encoder::{encode, encode_to_writer, Encoder};
 pub use error::{DxError, Result};
 pub use formatter::{format_human, HumanFormatter as BinaryHumanFormatter};
@@ -250,9 +250,8 @@ pub use llm::{
 
 // Re-export utility types
 pub use llm::{
-    CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult,
-    PrettyPrintError, PrettyPrinter, PrettyPrinterConfig,
-    TableWrapper, TableWrapperConfig,
+    CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult, PrettyPrintError,
+    PrettyPrinter, PrettyPrinterConfig, TableWrapper, TableWrapperConfig,
 };
 
 // Re-export token counting types

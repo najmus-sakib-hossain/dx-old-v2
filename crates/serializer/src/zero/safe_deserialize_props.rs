@@ -6,8 +6,8 @@
 
 #[cfg(test)]
 mod property_tests {
-    use crate::zero::safe_deserialize::SafeDeserializer;
     use crate::safety::SafetyError;
+    use crate::zero::safe_deserialize::SafeDeserializer;
     use proptest::prelude::*;
     use std::mem::{align_of, size_of};
 

@@ -5,11 +5,11 @@
 
 #[cfg(test)]
 mod property_tests {
-    use proptest::prelude::*;
     use crate::converters::json::json_to_dx;
-    use crate::converters::yaml::yaml_to_dx;
     use crate::converters::toml::toml_to_dx;
-    use crate::converters::toon::{toon_to_dx, dx_to_toon};
+    use crate::converters::toon::{dx_to_toon, toon_to_dx};
+    use crate::converters::yaml::yaml_to_dx;
+    use proptest::prelude::*;
 
     // ========================================================================
     // Helper Strategies
@@ -40,12 +40,12 @@ mod property_tests {
             val2 in prop::string::string_regex("[a-zA-Z]{1,10}").unwrap()
         ) {
             prop_assume!(key1 != key2);
-            
+
             let json = format!(r#"{{"{}": {}, "{}": "{}"}}"#, key1, val1, key2, val2);
             let result = json_to_dx(&json);
-            
+
             prop_assert!(result.is_ok(), "JSON parsing should succeed: {:?}", result.err());
-            
+
             let dx = result.unwrap();
             // Verify the DX output contains the values
             prop_assert!(dx.contains(&val1.to_string()) || dx.contains(&key1),
@@ -62,7 +62,7 @@ mod property_tests {
                 .collect::<Vec<_>>()
                 .join(", ");
             let json = format!(r#"{{"numbers": [{}]}}"#, array_str);
-            
+
             let result = json_to_dx(&json);
             prop_assert!(result.is_ok(), "JSON array parsing should succeed");
         }
@@ -76,7 +76,7 @@ mod property_tests {
         ) {
             let json = format!(r#"{{"{outer_key}": {{"{inner_key}": {value}}}}}"#);
             let result = json_to_dx(&json);
-            
+
             prop_assert!(result.is_ok(), "Nested JSON parsing should succeed: {:?}", result.err());
         }
     }
@@ -96,7 +96,7 @@ mod property_tests {
         ) {
             let yaml = format!("{}: {}", key, value);
             let result = yaml_to_dx(&yaml);
-            
+
             prop_assert!(result.is_ok(), "YAML parsing should succeed: {:?}", result.err());
         }
 
@@ -109,7 +109,7 @@ mod property_tests {
         ) {
             let yaml = format!("{}:\n  {}: {}", parent, child, value);
             let result = yaml_to_dx(&yaml);
-            
+
             prop_assert!(result.is_ok(), "Nested YAML parsing should succeed: {:?}", result.err());
         }
 
@@ -124,7 +124,7 @@ mod property_tests {
                 .collect::<Vec<_>>()
                 .join("\n");
             let yaml = format!("{}:\n{}", key, list_items);
-            
+
             let result = yaml_to_dx(&yaml);
             prop_assert!(result.is_ok(), "YAML list parsing should succeed: {:?}", result.err());
         }
@@ -145,7 +145,7 @@ mod property_tests {
         ) {
             let toml = format!("{} = \"{}\"", key, value);
             let result = toml_to_dx(&toml);
-            
+
             prop_assert!(result.is_ok(), "TOML parsing should succeed: {:?}", result.err());
         }
 
@@ -158,7 +158,7 @@ mod property_tests {
         ) {
             let toml = format!("[{}]\n{} = {}", section, key, value);
             let result = toml_to_dx(&toml);
-            
+
             prop_assert!(result.is_ok(), "TOML section parsing should succeed: {:?}", result.err());
         }
 
@@ -173,7 +173,7 @@ mod property_tests {
                 .collect::<Vec<_>>()
                 .join(", ");
             let toml = format!("{} = [{}]", key, array_str);
-            
+
             let result = toml_to_dx(&toml);
             prop_assert!(result.is_ok(), "TOML array parsing should succeed: {:?}", result.err());
         }
@@ -199,13 +199,13 @@ mod property_tests {
         ) {
             // Create a simple DX document with string and integer values
             let dx_input = format!("{}:{}\ncount:{}", key, str_value, int_value);
-            
+
             // Convert DX -> TOON
             let toon_result = dx_to_toon(&dx_input);
             prop_assert!(toon_result.is_ok(), "DX to TOON conversion should succeed: {:?}", toon_result.err());
-            
+
             let toon = toon_result.unwrap();
-            
+
             // Verify TOON contains the values
             prop_assert!(toon.contains(&str_value), "TOON should contain string value");
             prop_assert!(toon.contains(&int_value.to_string()), "TOON should contain integer value");
@@ -219,9 +219,9 @@ mod property_tests {
         ) {
             let toon = format!("{} \"{}\"", key, value);
             let result = toon_to_dx(&toon);
-            
+
             prop_assert!(result.is_ok(), "TOON parsing should succeed: {:?}", result.err());
-            
+
             let dx = result.unwrap();
             // Verify the DX output contains the value
             prop_assert!(dx.contains(&value), "DX output should contain the value");
@@ -235,7 +235,7 @@ mod property_tests {
         ) {
             let toon = format!("{} {}", key, value);
             let result = toon_to_dx(&toon);
-            
+
             prop_assert!(result.is_ok(), "TOON number parsing should succeed: {:?}", result.err());
         }
 
@@ -248,7 +248,7 @@ mod property_tests {
             let bool_str = if value { "true" } else { "false" };
             let toon = format!("{} {}", key, bool_str);
             let result = toon_to_dx(&toon);
-            
+
             prop_assert!(result.is_ok(), "TOON boolean parsing should succeed: {:?}", result.err());
         }
     }

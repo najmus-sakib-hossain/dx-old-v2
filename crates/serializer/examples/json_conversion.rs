@@ -19,8 +19,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut doc = DxDocument::new();
     doc.context.insert("name".to_string(), DxLlmValue::Str("my-app".to_string()));
     doc.context.insert("version".to_string(), DxLlmValue::Str("1.0.0".to_string()));
-    doc.context.insert("description".to_string(), DxLlmValue::Str("A sample application".to_string()));
-    doc.context.insert("author".to_string(), DxLlmValue::Str("Developer".to_string()));
+    doc.context
+        .insert("description".to_string(), DxLlmValue::Str("A sample application".to_string()));
+    doc.context
+        .insert("author".to_string(), DxLlmValue::Str("Developer".to_string()));
 
     // Equivalent JSON would be:
     let json_equivalent = r#"{
@@ -112,8 +114,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("--- Example 4: Round-Trip Verification ---\n");
 
     let mut original = DxDocument::new();
-    original.context.insert("name".to_string(), DxLlmValue::Str("RoundTrip".to_string()));
-    original.context.insert("version".to_string(), DxLlmValue::Str("2.0.0".to_string()));
+    original
+        .context
+        .insert("name".to_string(), DxLlmValue::Str("RoundTrip".to_string()));
+    original
+        .context
+        .insert("version".to_string(), DxLlmValue::Str("2.0.0".to_string()));
     original.context.insert("count".to_string(), DxLlmValue::Num(100.0));
     original.context.insert("enabled".to_string(), DxLlmValue::Bool(true));
 
@@ -135,13 +141,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create a larger document for comparison
     let mut large_doc = DxDocument::new();
-    large_doc.context.insert("name".to_string(), DxLlmValue::Str("large-app".to_string()));
-    large_doc.context.insert("version".to_string(), DxLlmValue::Str("3.0.0".to_string()));
-    large_doc.context.insert("description".to_string(), DxLlmValue::Str("A larger application".to_string()));
-    large_doc.context.insert("author".to_string(), DxLlmValue::Str("Team".to_string()));
-    large_doc.context.insert("license".to_string(), DxLlmValue::Str("MIT".to_string()));
-    large_doc.context.insert("repository".to_string(), DxLlmValue::Str("github.com/example/app".to_string()));
-    large_doc.context.insert("homepage".to_string(), DxLlmValue::Str("https://example.com".to_string()));
+    large_doc
+        .context
+        .insert("name".to_string(), DxLlmValue::Str("large-app".to_string()));
+    large_doc
+        .context
+        .insert("version".to_string(), DxLlmValue::Str("3.0.0".to_string()));
+    large_doc
+        .context
+        .insert("description".to_string(), DxLlmValue::Str("A larger application".to_string()));
+    large_doc
+        .context
+        .insert("author".to_string(), DxLlmValue::Str("Team".to_string()));
+    large_doc
+        .context
+        .insert("license".to_string(), DxLlmValue::Str("MIT".to_string()));
+    large_doc
+        .context
+        .insert("repository".to_string(), DxLlmValue::Str("github.com/example/app".to_string()));
+    large_doc
+        .context
+        .insert("homepage".to_string(), DxLlmValue::Str("https://example.com".to_string()));
     large_doc.context.insert("private".to_string(), DxLlmValue::Bool(false));
     large_doc.context.insert("stable".to_string(), DxLlmValue::Bool(true));
 
@@ -162,7 +182,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Large document comparison:");
     println!("  JSON: {} bytes", large_json.len());
     println!("  DX:   {} bytes", large_dx.len());
-    println!("  Savings: {} bytes ({:.1}%)", 
+    println!(
+        "  Savings: {} bytes ({:.1}%)",
         large_json.len() - large_dx.len(),
         ((large_json.len() - large_dx.len()) as f64 / large_json.len() as f64) * 100.0
     );

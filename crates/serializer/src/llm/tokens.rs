@@ -70,7 +70,12 @@ pub struct TokenInfo {
 impl TokenInfo {
     /// Create a new TokenInfo
     pub fn new(count: usize, ids: Vec<u32>, tokens: Vec<String>, model: ModelType) -> Self {
-        Self { count, ids, tokens, model }
+        Self {
+            count,
+            ids,
+            tokens,
+            model,
+        }
     }
 
     /// Create TokenInfo with just count (for models without ID access)
@@ -97,7 +102,9 @@ pub struct TokenCounter {
 impl TokenCounter {
     /// Create a new token counter
     pub fn new() -> Self {
-        Self { cache: HashMap::new() }
+        Self {
+            cache: HashMap::new(),
+        }
     }
 
     /// Count tokens for the given text and model
@@ -126,10 +133,8 @@ impl TokenCounter {
             use tiktoken_rs::o200k_base;
             if let Ok(bpe) = o200k_base() {
                 let tokens = bpe.encode_with_special_tokens(text);
-                let decoded: Vec<String> = tokens
-                    .iter()
-                    .filter_map(|&id| bpe.decode(vec![id]).ok())
-                    .collect();
+                let decoded: Vec<String> =
+                    tokens.iter().filter_map(|&id| bpe.decode(vec![id]).ok()).collect();
                 return TokenInfo::new(tokens.len(), tokens, decoded, model);
             }
         }
@@ -145,10 +150,8 @@ impl TokenCounter {
             use tiktoken_rs::cl100k_base;
             if let Ok(bpe) = cl100k_base() {
                 let tokens = bpe.encode_with_special_tokens(text);
-                let decoded: Vec<String> = tokens
-                    .iter()
-                    .filter_map(|&id| bpe.decode(vec![id]).ok())
-                    .collect();
+                let decoded: Vec<String> =
+                    tokens.iter().filter_map(|&id| bpe.decode(vec![id]).ok()).collect();
                 return TokenInfo::new(tokens.len(), tokens, decoded, model);
             }
         }
@@ -255,10 +258,10 @@ impl TokenCounter {
     /// - Other (generic model)
     pub fn count_primary_models(&self, text: &str) -> HashMap<ModelType, TokenInfo> {
         let models = [
-            ModelType::Gpt4o,      // OpenAI representative
+            ModelType::Gpt4o,         // OpenAI representative
             ModelType::ClaudeSonnet4, // Claude representative
-            ModelType::Gemini3,   // Gemini representative
-            ModelType::Other,     // Generic model
+            ModelType::Gemini3,       // Gemini representative
+            ModelType::Other,         // Generic model
         ];
 
         models.iter().map(|&model| (model, self.count(text, model))).collect()

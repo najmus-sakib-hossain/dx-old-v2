@@ -36,10 +36,16 @@ mod converter_props;
 #[deprecated(since = "0.1.0", note = "Use serializer::legacy::encode_apex instead")]
 pub use dx_apex::{apex_text_equivalent, apex_to_text, encode_apex};
 #[cfg(feature = "legacy")]
-#[deprecated(since = "0.1.0", note = "Use serializer::legacy::{encode_hyper, decode_hyper} instead")]
+#[deprecated(
+    since = "0.1.0",
+    note = "Use serializer::legacy::{encode_hyper, decode_hyper} instead"
+)]
 pub use dx_hyper::{decode_hyper, encode_hyper};
 #[cfg(feature = "legacy")]
-#[deprecated(since = "0.1.0", note = "Use serializer::legacy::{encode_ultra, decode_ultra} instead")]
+#[deprecated(
+    since = "0.1.0",
+    note = "Use serializer::legacy::{encode_ultra, decode_ultra} instead"
+)]
 pub use dx_ultra::{decode_ultra, encode_ultra};
 
 pub use json::json_to_dx;

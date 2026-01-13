@@ -712,9 +712,7 @@ mod property_tests {
             prop::collection::vec(valid_key(), 2..4),
             prop::collection::vec(dx_value(), 2..4),
         )
-            .prop_filter("schema and row same length", |(_, schema, row)| {
-                schema.len() == row.len()
-            })
+            .prop_filter("schema and row same length", |(_, schema, row)| schema.len() == row.len())
             .prop_filter("unique context keys", |(pairs, _, _)| {
                 let keys: Vec<_> = pairs.iter().map(|(k, _)| k.clone()).collect();
                 let unique: std::collections::HashSet<_> = keys.iter().collect();
@@ -764,7 +762,7 @@ mod property_tests {
                     "Key '{}' not found in round-trip document",
                     key
                 );
-                
+
                 // Compare values by type
                 let rt_value = round_trip_value.unwrap();
                 match (original_value, rt_value) {
@@ -802,7 +800,7 @@ mod property_tests {
             for (key, original_value) in &doc.context {
                 let round_trip_value = round_trip_doc.context.get(key);
                 prop_assert!(round_trip_value.is_some(), "Key '{}' not found", key);
-                
+
                 let rt_value = round_trip_value.unwrap();
                 match (original_value, rt_value) {
                     (DxLlmValue::Str(a), DxLlmValue::Str(b)) => {

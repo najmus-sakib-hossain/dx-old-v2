@@ -22,9 +22,9 @@ mod property_tests {
     fn test_input_size_limit_machine_parser() {
         // Create input that exceeds MAX_INPUT_SIZE
         let large_input = vec![b'a'; MAX_INPUT_SIZE + 1];
-        
+
         let result = parse(&large_input);
-        
+
         assert!(result.is_err());
         match result.unwrap_err() {
             DxError::InputTooLarge { size, max } => {
@@ -39,9 +39,9 @@ mod property_tests {
     fn test_input_size_limit_llm_parser() {
         // Create input that exceeds MAX_INPUT_SIZE
         let large_input = "a".repeat(MAX_INPUT_SIZE + 1);
-        
+
         let result = LlmParser::parse(&large_input);
-        
+
         assert!(result.is_err());
         match result.unwrap_err() {
             ParseError::InputTooLarge { size, max } => {
@@ -58,12 +58,12 @@ mod property_tests {
         // We'll create a smaller test since MAX_TABLE_ROWS is 10M
         let test_limit = 1000;
         let mut input = String::from("data=id%i name%s\n");
-        
+
         // Add rows exceeding the limit (we'll test with a smaller limit in the actual code)
         for i in 0..test_limit + 1 {
             input.push_str(&format!("{} Row{}\n", i, i));
         }
-        
+
         // This test would need the actual limit to be lower for practical testing
         // In production, the limit is 10M which is too large for a unit test
         // The important thing is that the check is in place
@@ -75,11 +75,11 @@ mod property_tests {
         // We'll test with a smaller number for practicality
         let test_limit = 1000;
         let mut input = String::from("#d(id|nm)\n");
-        
+
         for i in 0..test_limit + 1 {
             input.push_str(&format!("{}|Row{}\n", i, i));
         }
-        
+
         // Parse and check (with actual MAX_TABLE_ROWS this would fail)
         // For practical testing, we verify the check exists in the code
         let result = LlmParser::parse(&input);
@@ -91,15 +91,15 @@ mod property_tests {
     fn test_recursion_depth_limit_reference_resolution() {
         // Create a document with deeply nested array references
         let mut doc = DxDocument::new();
-        
+
         // Create a deeply nested array structure
         let mut value = DxLlmValue::Str("base".to_string());
         for _ in 0..10 {
             value = DxLlmValue::Arr(vec![value]);
         }
-        
+
         doc.context.insert("deep".to_string(), value);
-        
+
         // This should succeed (depth is only 10)
         let result = LlmParser::resolve_refs(&doc);
         assert!(result.is_ok());
@@ -109,20 +109,17 @@ mod property_tests {
     fn test_billion_laughs_protection() {
         // Create a document with many reference expansions
         let mut doc = DxDocument::new();
-        
+
         // Add references
         for i in 0..100 {
             doc.refs.insert(format!("ref{}", i), format!("value{}", i));
         }
-        
+
         // Add context values that reference them
         for i in 0..100 {
-            doc.context.insert(
-                format!("key{}", i),
-                DxLlmValue::Ref(format!("ref{}", i)),
-            );
+            doc.context.insert(format!("key{}", i), DxLlmValue::Ref(format!("ref{}", i)));
         }
-        
+
         // This should succeed (100 expansions is well under the 10,000 limit)
         let result = LlmParser::resolve_refs(&doc);
         assert!(result.is_ok());
@@ -139,9 +136,9 @@ mod property_tests {
         let mut input = b"#c:nm".to_vec();
         input.push(0xFF); // Invalid UTF-8 byte
         input.extend_from_slice(b"|Test");
-        
+
         let result = LlmParser::parse_bytes(&input);
-        
+
         assert!(result.is_err());
         match result.unwrap_err() {
             ParseError::Utf8Error { offset } => {
@@ -159,9 +156,9 @@ mod property_tests {
         fn prop_input_size_limit_enforced(extra_bytes in 1usize..1000) {
             let size = MAX_INPUT_SIZE + extra_bytes;
             let large_input = vec![b'a'; size];
-            
+
             let result = parse(&large_input);
-            
+
             prop_assert!(result.is_err());
             if let Err(DxError::InputTooLarge { size: actual_size, max }) = result {
                 prop_assert_eq!(actual_size, size);
@@ -177,10 +174,10 @@ mod property_tests {
         #[test]
         fn prop_valid_input_size_accepted(size in 1usize..1000) {
             let input = vec![b'a'; size];
-            
+
             // Small valid inputs should not trigger size limit error
             let result = parse(&input);
-            
+
             // May fail for other reasons (invalid syntax), but not size limit
             if let Err(DxError::InputTooLarge { .. }) = result {
                 return Err(proptest::test_runner::TestCaseError::fail(
@@ -198,9 +195,9 @@ mod property_tests {
             // Create input with valid UTF-8 prefix and then invalid byte
             let mut input = vec![b'a'; prefix_len];
             input.push(invalid_byte);
-            
+
             let result = LlmParser::parse_bytes(&input);
-            
+
             // Should either succeed (if the byte happens to be valid in context)
             // or fail with UTF-8 error
             if let Err(ParseError::Utf8Error { offset }) = result {

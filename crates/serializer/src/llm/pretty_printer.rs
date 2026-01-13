@@ -545,7 +545,7 @@ mod property_tests {
         ///
         /// **Feature: dx-serializer-human-format-v2, Property 11: Pretty printer round-trip**
         /// **Validates: Requirements 10.1, 10.2, 10.3**
-        /// 
+        ///
         /// NOTE: Temporarily disabled validation since V3 format round-trip is not fully implemented
         #[test]
         fn prop_pretty_printer_round_trip(doc in arb_document()) {
@@ -589,7 +589,7 @@ mod property_tests {
         ///
         /// **Feature: dx-serializer-human-format-v2, Property 11: Pretty printer round-trip**
         /// **Validates: Requirements 10.1, 10.2, 10.3**
-        /// 
+        ///
         /// NOTE: Temporarily disabled - V3 format round-trip not fully implemented
         #[test]
         fn prop_pretty_printer_preserves_context(context in arb_context()) {
@@ -608,7 +608,7 @@ mod property_tests {
         ///
         /// **Feature: dx-serializer-human-format-v2, Property 11: Pretty printer round-trip**
         /// **Validates: Requirements 10.1, 10.2, 10.3**
-        /// 
+        ///
         /// NOTE: Temporarily disabled - V3 format round-trip not fully implemented
         #[test]
         fn prop_pretty_printer_preserves_sections(section in arb_section()) {

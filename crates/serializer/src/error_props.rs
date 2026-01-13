@@ -8,7 +8,9 @@
 
 #[cfg(test)]
 mod property_tests {
-    use crate::error::{extract_snippet, DxError, SourceLocation, MAX_SNIPPET_LENGTH, DX_MAGIC, DX_VERSION};
+    use crate::error::{
+        extract_snippet, DxError, SourceLocation, DX_MAGIC, DX_VERSION, MAX_SNIPPET_LENGTH,
+    };
     use proptest::prelude::*;
 
     /// Generate random input with newlines for location testing
@@ -58,24 +60,24 @@ mod property_tests {
         ) {
             // Clamp offset to valid range
             let offset = offset.min(input.len().saturating_sub(1));
-            
+
             // Create a parse error with the input
             let err = DxError::parse_error(&input, offset, "test error message");
-            
+
             // (a) Line number should be >= 1
             let line = err.line();
             prop_assert!(
                 line.is_some() && line.unwrap() >= 1,
                 "Parse error should have line number >= 1, got {:?}", line
             );
-            
+
             // (b) Column number should be >= 1
             let column = err.column();
             prop_assert!(
                 column.is_some() && column.unwrap() >= 1,
                 "Parse error should have column number >= 1, got {:?}", column
             );
-            
+
             // (c) Byte offset should be >= 0 (always true for usize, but verify it's present)
             let byte_offset = err.offset();
             prop_assert!(
@@ -86,7 +88,7 @@ mod property_tests {
                 byte_offset.unwrap(), offset,
                 "Byte offset should match the input offset"
             );
-            
+
             // (d) Snippet should be non-empty (if input is non-empty) and <= 50 chars
             let snippet = err.snippet();
             prop_assert!(
@@ -116,16 +118,16 @@ mod property_tests {
             offset in 0usize..200
         ) {
             let snippet = extract_snippet(&input, offset);
-            
+
             // Snippet should never exceed MAX_SNIPPET_LENGTH
             prop_assert!(
                 snippet.len() <= MAX_SNIPPET_LENGTH,
                 "Snippet length {} exceeds max {}", snippet.len(), MAX_SNIPPET_LENGTH
             );
-            
+
             // Snippet should be valid UTF-8 (extract_snippet uses from_utf8_lossy)
             // This is implicitly true since we return a String
-            
+
             // Snippet should not contain control characters (except space/tab)
             for c in snippet.chars() {
                 prop_assert!(
@@ -145,7 +147,7 @@ mod property_tests {
         ) {
             let err = DxError::type_mismatch(&expected, &actual);
             let msg = err.to_string();
-            
+
             prop_assert!(
                 msg.contains(&expected),
                 "Type mismatch error should contain expected type '{}': {}", expected, msg

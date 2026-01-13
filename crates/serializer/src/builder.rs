@@ -73,17 +73,17 @@ pub struct SerializerBuilder {
     expand_keys: bool,
     use_list_format: bool,
     space_around_equals: bool,
-    
+
     // Pretty printer options
     validate_output: bool,
     check_round_trip: bool,
-    
+
     // Output generation options
     output_dir: Option<PathBuf>,
     generate_human: bool,
     generate_machine: bool,
     update_manifest: bool,
-    
+
     // General options
     preserve_comments: bool,
     compact_arrays: bool,
@@ -97,17 +97,17 @@ impl Default for SerializerBuilder {
             expand_keys: true,
             use_list_format: true,
             space_around_equals: true,
-            
+
             // Pretty printer defaults
             validate_output: false, // Disabled by default since V3 round-trip not fully implemented
             check_round_trip: false,
-            
+
             // Output generation defaults
             output_dir: None,
             generate_human: true,
             generate_machine: true,
             update_manifest: true,
-            
+
             // General defaults
             preserve_comments: false,
             compact_arrays: false,
@@ -414,7 +414,10 @@ impl Serializer {
     ///     .build();
     /// let human_text = serializer.format_human(&doc).unwrap();
     /// ```
-    pub fn format_human(&self, doc: &DxDocument) -> Result<String, crate::llm::pretty_printer::PrettyPrintError> {
+    pub fn format_human(
+        &self,
+        doc: &DxDocument,
+    ) -> Result<String, crate::llm::pretty_printer::PrettyPrintError> {
         self.pretty_printer.format(doc)
     }
 
@@ -443,14 +446,17 @@ impl Serializer {
     ///     .build();
     ///
     /// let result = serializer.generate_files(&doc, Path::new("config.dxs")).unwrap();
-    /// println!("Generated {} bytes human, {} bytes machine", 
+    /// println!("Generated {} bytes human, {} bytes machine",
     ///          result.human_size, result.machine_size);
     /// ```
     pub fn generate_files(
         &self,
         doc: &DxDocument,
         source_path: &std::path::Path,
-    ) -> Result<crate::llm::serializer_output::SerializerResult, crate::llm::serializer_output::SerializerOutputError> {
+    ) -> Result<
+        crate::llm::serializer_output::SerializerResult,
+        crate::llm::serializer_output::SerializerOutputError,
+    > {
         self.output_generator.process_document(doc, source_path)
     }
 
@@ -550,14 +556,15 @@ mod tests {
     fn test_serializer_human_format() {
         let mut doc = DxDocument::new();
         doc.context.insert("nm".to_string(), DxLlmValue::Str("TestApp".to_string()));
-        doc.context.insert("ed".to_string(), DxLlmValue::Arr(vec![
-            DxLlmValue::Str("neovim".to_string()),
-            DxLlmValue::Str("vscode".to_string()),
-        ]));
+        doc.context.insert(
+            "ed".to_string(),
+            DxLlmValue::Arr(vec![
+                DxLlmValue::Str("neovim".to_string()),
+                DxLlmValue::Str("vscode".to_string()),
+            ]),
+        );
 
-        let serializer = SerializerBuilder::new()
-            .for_humans()
-            .build();
+        let serializer = SerializerBuilder::new().for_humans().build();
 
         // Test human format (unchecked since validation is disabled)
         let human_text = serializer.format_human_unchecked(&doc);
@@ -571,40 +578,37 @@ mod tests {
     fn test_serializer_compact_format() {
         let mut doc = DxDocument::new();
         doc.context.insert("nm".to_string(), DxLlmValue::Str("TestApp".to_string()));
-        doc.context.insert("ed".to_string(), DxLlmValue::Arr(vec![
-            DxLlmValue::Str("neovim".to_string()),
-            DxLlmValue::Str("vscode".to_string()),
-        ]));
+        doc.context.insert(
+            "ed".to_string(),
+            DxLlmValue::Arr(vec![
+                DxLlmValue::Str("neovim".to_string()),
+                DxLlmValue::Str("vscode".to_string()),
+            ]),
+        );
 
-        let serializer = SerializerBuilder::new()
-            .for_compact()
-            .build();
+        let serializer = SerializerBuilder::new().for_compact().build();
 
         let human_text = serializer.format_human_unchecked(&doc);
         assert!(human_text.contains("nm")); // Should keep abbreviated keys
         assert!(human_text.contains("ed")); // Should keep abbreviated keys
-        // Should use inline format for arrays (pipe separator)
+                                            // Should use inline format for arrays (pipe separator)
         assert!(human_text.contains("neovim | vscode") || human_text.contains("neovim|vscode"));
     }
 
     #[test]
     fn test_serializer_with_sections() {
         let mut doc = DxDocument::new();
-        
+
         let mut section = DxSection::new(vec!["id".to_string(), "nm".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Alpha".to_string()),
-        ]);
-        section.rows.push(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Str("Beta".to_string()),
-        ]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())]);
         doc.sections.insert('d', section);
 
-        let serializer = SerializerBuilder::new()
-            .for_tables()
-            .build();
+        let serializer = SerializerBuilder::new().for_tables().build();
 
         let human_text = serializer.format_human_unchecked(&doc);
         assert!(human_text.contains("Alpha"));

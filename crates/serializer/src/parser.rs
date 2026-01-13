@@ -731,10 +731,8 @@ _ Bob";
             })
             .collect();
 
-        let results: Vec<_> = handles
-            .into_iter()
-            .map(|h| h.join().expect("Thread panicked"))
-            .collect();
+        let results: Vec<_> =
+            handles.into_iter().map(|h| h.join().expect("Thread panicked")).collect();
 
         // All results should be identical
         let first = results[0].as_ref().expect("First parse failed");

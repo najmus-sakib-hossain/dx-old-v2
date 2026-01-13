@@ -519,7 +519,7 @@ impl DxHyperDecoder {
         }))
     }
 
-// Methods reserved for future full decoder implementation
+    // Methods reserved for future full decoder implementation
     #[allow(dead_code)]
     fn parse_object(&mut self) -> Result<DxValue> {
         let mut obj = DxObject::new();

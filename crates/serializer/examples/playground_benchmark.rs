@@ -1,5 +1,3 @@
-#[cfg(feature = "legacy")]
-use serializer::legacy::dx_hyper::{decode_hyper, encode_hyper};
 /// DX-Serializer Playground Benchmark
 ///
 /// Takes dx-human.dx and creates:
@@ -11,6 +9,8 @@ use serializer::legacy::dx_hyper::{decode_hyper, encode_hyper};
 ///
 /// Note: This example requires the `legacy` feature to be enabled.
 use serializer::converters::json::json_to_dx;
+#[cfg(feature = "legacy")]
+use serializer::legacy::dx_hyper::{decode_hyper, encode_hyper};
 #[cfg(not(feature = "legacy"))]
 use serializer::types::{DxObject, DxValue};
 use std::fs;
