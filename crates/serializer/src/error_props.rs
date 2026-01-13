@@ -25,12 +25,14 @@ mod property_tests {
     }
 
     /// Generate a random byte offset within input bounds
-    fn arb_offset_for_input(input: &[u8]) -> impl Strategy<Value = usize> {
+    #[allow(dead_code)] // Used for property test generation
+    fn _arb_offset_for_input(input: &[u8]) -> impl Strategy<Value = usize> {
         0..input.len().max(1)
     }
 
     /// Generate invalid input that will cause parse errors
-    fn arb_invalid_input() -> impl Strategy<Value = Vec<u8>> {
+    #[allow(dead_code)] // Used for property test generation
+    fn _arb_invalid_input() -> impl Strategy<Value = Vec<u8>> {
         prop_oneof![
             // Invalid syntax: unclosed brackets
             Just(b"key: [unclosed".to_vec()),

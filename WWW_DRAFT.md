@@ -4,6 +4,2215 @@ Now, like the Main DX, I want to make DX WWW framework as a game changer that in
 
 Dx WWW, will be the best web framework in the world!
 It will have reactivity like svelt, simple like nuxtjs and production ready like nextjs!!!
+
+Plan:
+```markdown
+# DX WWW: The Binary Dawn Web Framework
+
+## 🌟 The Vision
+
+> **"Take what they did right. Remove what they did wrong. Add what nobody imagined."**
+
+| Framework | What They Did Right | What They Did Wrong | DX WWW Solution |
+|-----------|--------------------|--------------------|-----------------|
+| **Svelte** | Compile-time reactivity | Still has runtime, `$:` is confusing | Pure variable reactivity, zero runtime |
+| **Nuxt** | File-based routing, auto-imports | Large bundle, slow hydration | Binary routing, zero hydration |
+| **Next.js** | SSR, ISR, edge functions | Too complex, hydration mismatch | Binary streaming, SharedArrayBuffer |
+| **React** | Component model | Hooks complexity, GC overhead | No hooks, stack-only allocation |
+| **Vue** | SFC, reactivity system | `.value` everywhere, proxy overhead | No `.value`, compile-time tracking |
+
+---
+
+## 📄 The `.dx` File Format
+
+A revolutionary single-file format that combines the best of all worlds:
+
+```dx
+// app/pages/index.dx
+// ═══════════════════════════════════════════════════════════════════════════
+// DX WWW: The Binary Dawn Web Framework
+// Single-file format: Script + Template + Styles (all compile to binary)
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ┌─────────────────────────────────────────────────────────────────────────┐
+// │ SCRIPT SECTION                                                          │
+// │ Just JavaScript/TypeScript. No special syntax. No hooks. No decorators. │
+// └─────────────────────────────────────────────────────────────────────────┘
+
+// Reactive State - Just variables. Compiled to 8-byte SharedArrayBuffer slots.
+let count = 0;
+let name = "World";
+let items: string[] = [];
+
+// Computed Values - Just expressions. Compiled to dependency-tracked getters.
+const doubled = count * 2;
+const greeting = `Hello, ${name}!`;
+const itemCount = items.length;
+
+// Effects - Just function calls. Compiled to binary reactive subscriptions.
+effect(() => {
+  console.log(`Count changed to: ${count}`);
+});
+
+// Server Functions - "use server" makes it a binary RPC endpoint
+async function saveCount() {
+  "use server";
+  // This code NEVER ships to client. It's a binary endpoint.
+  await db.counters.update({ id: 1, value: count });
+  return { success: true };
+}
+
+async function loadItems() {
+  "use server";
+  return await db.items.findMany({ limit: 10 });
+}
+
+// Client Functions - Regular functions, compiled to binary handlers
+function increment() {
+  count++;
+}
+
+function addItem(text: string) {
+  items = [...items, text];
+}
+
+// Lifecycle - Simple, obvious names
+onMount(() => {
+  items = await loadItems();
+});
+
+onDestroy(() => {
+  // Cleanup
+});
+
+// Page Metadata - Compiled to binary manifest
+meta({
+  title: `${name}'s Counter`,
+  description: "A simple counter app",
+  layout: "default",
+  middleware: ["auth"]
+});
+
+<page>
+  <!-- ─────────────────────────────────────────────────────────────────────
+       TEMPLATE SECTION
+       HTML-like syntax with binary expressions. Compiles to HTIP opcodes.
+       ───────────────────────────────────────────────────────────────────── -->
+  
+  <div class="container mx-auto p-8">
+    <!-- Text Interpolation - Compiles to binary text node -->
+    <h1 class="text-4xl font-bold text-gradient">{greeting}</h1>
+    
+    <!-- DX Icon - Auto-fetched binary SVG, zero import needed -->
+    <icon name="ph:rocket-launch-duotone" class="w-12 h-12 text-primary" />
+    
+    <!-- DX UI Components - Namespaced, versioned via DX Forge -->
+    <ui:card class="mt-8">
+      <ui:card.header>
+        <ui:card.title>Counter Demo</ui:card.title>
+        <ui:card.description>Click to increment</ui:card.description>
+      </ui:card.header>
+      
+      <ui:card.content>
+        <!-- Reactive Display - Updates via binary patch, not re-render -->
+        <p class="text-6xl font-mono">{count}</p>
+        <p class="text-muted">Doubled: {doubled}</p>
+        
+        <!-- DX Media - Instant optimized image -->
+        <img 
+          src="dx:media/unsplash/random?query=technology" 
+          class="w-full rounded-lg mt-4"
+          alt="Random tech image"
+        />
+      </ui:card.content>
+      
+      <ui:card.footer class="flex gap-4">
+        <!-- Event Binding - Compiles to 4-byte handler reference -->
+        <ui:button @click={increment}>
+          <icon name="lucide:plus" class="mr-2" />
+          Increment
+        </ui:button>
+        
+        <!-- Async Handler - Auto-loading state -->
+        <ui:button variant="outline" @click={saveCount}>
+          <icon name="lucide:save" class="mr-2" />
+          Save to Server
+        </ui:button>
+      </ui:card.footer>
+    </ui:card>
+    
+    <!-- Conditional Rendering - Compiles to bit-flag check -->
+    {#if count > 10}
+      <ui:alert variant="warning" class="mt-4">
+        <icon name="lucide:alert-triangle" />
+        Count is getting high!
+      </ui:alert>
+    {/if}
+    
+    <!-- List Rendering - Compiles to pre-allocated ArrayBuffer -->
+    <ul class="mt-8 space-y-2">
+      {#each items as item, index (item)}
+        <li class="flex items-center gap-2">
+          <span class="text-muted">{index + 1}.</span>
+          <span>{item}</span>
+        </li>
+      {/each}
+    </ul>
+  </div>
+</page>
+
+<style>
+  /* ─────────────────────────────────────────────────────────────────────
+     STYLE SECTION
+     Two-way CSS communication with DX Extension
+     ───────────────────────────────────────────────────────────────────── */
+  
+  /* Custom class - write once, DX generates atomic equivalents */
+  .text-gradient {
+    @apply bg-gradient-to-r from-blue-500 to-purple-600;
+    @apply bg-clip-text text-transparent;
+  }
+  
+  /* Or use @ to transform custom CSS to atomic classes */
+  .custom-card @ {
+    /* This gets transformed to atomic classes by DX extension */
+    padding: 2rem;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    /* DX extension suggests: class="p-8 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600" */
+  }
+</style>
+```
+
+---
+
+## 🏗️ Project Structure
+
+```
+my-dx-app/
+├── dx.config.ts              # Framework configuration
+├── app/
+│   ├── root.dx               # Root layout (like Nuxt's app.vue)
+│   │
+│   ├── pages/                # File-based routing
+│   │   ├── index.dx          # → /
+│   │   ├── about.dx          # → /about
+│   │   ├── blog/
+│   │   │   ├── index.dx      # → /blog
+│   │   │   └── [slug].dx     # → /blog/:slug
+│   │   └── users/
+│   │       ├── index.dx      # → /users
+│   │       ├── [id].dx       # → /users/:id
+│   │       └── [...all].dx   # → /users/* (catch-all)
+│   │
+│   ├── layouts/              # Reusable layouts
+│   │   ├── default.dx
+│   │   ├── auth.dx
+│   │   └── dashboard.dx
+│   │
+│   ├── components/           # Shared components
+│   │   ├── Header.dx
+│   │   ├── Footer.dx
+│   │   └── UserCard.dx
+│   │
+│   ├── composables/          # Shared logic (auto-imported)
+│   │   ├── useAuth.ts
+│   │   └── useTheme.ts
+│   │
+│   └── server/               # Server-only code
+│       ├── api/              # API routes
+│       │   ├── users.get.ts  # GET /api/users
+│       │   ├── users.post.ts # POST /api/users
+│       │   └── users/
+│       │       └── [id].get.ts
+│       ├── middleware/       # Server middleware
+│       └── db.ts             # Database connection
+│
+├── public/                   # Static files
+│   ├── favicon.ico
+│   └── robots.txt
+│
+├── assets/                   # Processed assets
+│   ├── styles/               # → dx-style
+│   ├── icons/                # → dx-icon (custom icons)
+│   └── fonts/                # → dx-font
+│
+├── content/                  # → dx-markdown (content collections)
+│   ├── blog/
+│   │   └── hello-world.md
+│   └── docs/
+│
+└── .dx/                      # Binary cache (auto-generated)
+    ├── cache/
+    │   ├── routes.bin        # Binary trie
+    │   ├── styles.bin        # B-CSS
+    │   ├── icons.bin         # Binary sprites
+    │   └── manifest.dx       # Binary manifest
+    └── types/                # Auto-generated types
+        └── dx.d.ts
+```
+
+---
+
+## 🎨 DX Style: Two-Way CSS Communication
+
+The revolutionary **two-way CSS system** that makes styling intuitive:
+
+### Mode 1: Write Atomic → Get CSS
+
+```dx
+<page>
+  <!-- Write atomic classes like Tailwind -->
+  <div class="flex items-center gap-4 p-8 bg-blue-500 rounded-xl">
+    <p>Hello</p>
+  </div>
+</page>
+
+<style>
+  /* DX automatically generates transparent CSS file: */
+  /* .dx/generated/atomic.css */
+  
+  .flex { display: flex; }
+  .items-center { align-items: center; }
+  .gap-4 { gap: 1rem; }
+  .p-8 { padding: 2rem; }
+  .bg-blue-500 { background-color: #3b82f6; }
+  .rounded-xl { border-radius: 0.75rem; }
+  
+  /* You can EDIT this file! Changes sync back to your component */
+</style>
+```
+
+### Mode 2: Write Custom CSS → Get Atomic
+
+```dx
+<page>
+  <!-- Use custom class -->
+  <div class="my-hero-section">
+    <p>Hello</p>
+  </div>
+</page>
+
+<style>
+  /* Write custom CSS with @ marker for atomic transformation */
+  .my-hero-section @ {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 4rem 2rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  }
+  
+  /* DX Extension shows inline suggestion:
+     💡 Transform to atomic classes?
+     class="flex flex-col items-center justify-center min-h-screen py-16 px-8 bg-gradient-to-br from-indigo-500 to-purple-600"
+     
+     [Accept] [Ignore] [Configure]
+  */
+</style>
+```
+
+### Mode 3: Mixed Mode with Extraction
+
+```dx
+<page>
+  <!-- Mix atomic and custom -->
+  <div class="flex gap-4 my-custom-card">
+    <p class="text-lg font-bold">Title</p>
+  </div>
+</page>
+
+<style>
+  /* Custom styles that CAN'T be atomic */
+  .my-custom-card {
+    /* Keep as custom - no atomic equivalent */
+    background: conic-gradient(from 45deg, #f00, #0f0, #00f, #f00);
+    clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  }
+  
+  /* Custom styles that CAN be atomic - marked with @ */
+  .my-title @ {
+    font-size: 1.5rem;      /* → text-2xl */
+    font-weight: 700;       /* → font-bold */
+    color: #1f2937;         /* → text-gray-800 */
+  }
+</style>
+```
+
+### The Magic: Transparent Generated Files
+
+```
+my-dx-app/
+├── app/
+│   └── pages/
+│       └── index.dx              # Your source file
+│
+└── .dx/
+    └── styles/
+        ├── atomic.css            # Generated atomic classes (editable!)
+        ├── custom.css            # Non-atomic custom styles
+        └── index.dx.css.map      # Two-way sync map
+```
+
+**The `.dx/styles/atomic.css` file is EDITABLE:**
+
+```css
+/* .dx/styles/atomic.css */
+/* 🔄 Two-way sync enabled - Edit this file and changes reflect in .dx files */
+
+/* From: app/pages/index.dx */
+.flex { display: flex; }
+.gap-4 { gap: 1rem; }
+
+/* You can add custom values! */
+.gap-4 { 
+  gap: 1rem;
+  /* Added: gap: 1.25rem; ← This syncs back! */
+}
+
+/* You can add new utilities! */
+.my-shadow-magic {
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+/* ↑ Now available in all .dx files as class="my-shadow-magic" */
+```
+
+---
+
+## 🔌 DX Tools Integration
+
+### `<icon>` - DX Icon
+
+```dx
+// Zero imports. Zero configuration. Just use it.
+
+<page>
+  <!-- Heroicons -->
+  <icon name="heroicons:rocket-launch" class="w-6 h-6" />
+  <icon name="heroicons:rocket-launch-solid" class="w-6 h-6" />
+  
+  <!-- Phosphor Icons -->
+  <icon name="ph:rocket-launch" class="w-6 h-6" />
+  <icon name="ph:rocket-launch-duotone" class="w-6 h-6 text-primary" />
+  
+  <!-- Lucide -->
+  <icon name="lucide:rocket" class="w-6 h-6" />
+  
+  <!-- Simple Icons (brands) -->
+  <icon name="simple-icons:github" class="w-6 h-6" />
+  <icon name="simple-icons:twitter" class="w-6 h-6" />
+  
+  <!-- Tabler -->
+  <icon name="tabler:rocket" class="w-6 h-6" />
+  
+  <!-- Material Design -->
+  <icon name="mdi:rocket-launch" class="w-6 h-6" />
+  
+  <!-- Custom icons (from assets/icons/) -->
+  <icon name="custom:my-logo" class="w-8 h-8" />
+  
+  <!-- Dynamic icon name -->
+  <icon name={iconName} class="w-6 h-6" />
+  
+  <!-- With animation -->
+  <icon name="lucide:loader" class="w-6 h-6 animate-spin" />
+</page>
+```
+
+**How it works:**
+1. Build time: DX scans all `<icon>` usages
+2. Fetches only used icons from CDN or local cache
+3. Compiles to binary sprite (single request)
+4. Runtime: O(1) lookup by binary ID
+
+### `<ui:*>` - DX UI Components
+
+```dx
+// Namespaced components from DX UI library
+// Versioned via DX Forge - never breaking changes
+
+<page>
+  <!-- Buttons -->
+  <ui:button>Default</ui:button>
+  <ui:button variant="primary">Primary</ui:button>
+  <ui:button variant="secondary">Secondary</ui:button>
+  <ui:button variant="outline">Outline</ui:button>
+  <ui:button variant="ghost">Ghost</ui:button>
+  <ui:button variant="destructive">Destructive</ui:button>
+  <ui:button size="sm">Small</ui:button>
+  <ui:button size="lg">Large</ui:button>
+  <ui:button loading>Loading...</ui:button>
+  <ui:button disabled>Disabled</ui:button>
+  
+  <!-- Cards -->
+  <ui:card>
+    <ui:card.header>
+      <ui:card.title>Card Title</ui:card.title>
+      <ui:card.description>Card description</ui:card.description>
+    </ui:card.header>
+    <ui:card.content>
+      <p>Card content goes here</p>
+    </ui:card.content>
+    <ui:card.footer>
+      <ui:button>Action</ui:button>
+    </ui:card.footer>
+  </ui:card>
+  
+  <!-- Forms -->
+  <ui:form @submit={handleSubmit}>
+    <ui:form.field name="email" label="Email" required>
+      <ui:input type="email" placeholder="you@example.com" />
+    </ui:form.field>
+    
+    <ui:form.field name="password" label="Password" required>
+      <ui:input type="password" />
+    </ui:form.field>
+    
+    <ui:form.field name="role" label="Role">
+      <ui:select options={roles} />
+    </ui:form.field>
+    
+    <ui:form.field name="bio" label="Bio">
+      <ui:textarea rows={4} />
+    </ui:form.field>
+    
+    <ui:form.field name="newsletter" label="Subscribe to newsletter">
+      <ui:checkbox />
+    </ui:form.field>
+    
+    <ui:button type="submit">Submit</ui:button>
+  </ui:form>
+  
+  <!-- Modals -->
+  <ui:modal bind:open={showModal}>
+    <ui:modal.header>
+      <ui:modal.title>Confirm Action</ui:modal.title>
+    </ui:modal.header>
+    <ui:modal.content>
+      <p>Are you sure you want to proceed?</p>
+    </ui:modal.content>
+    <ui:modal.footer>
+      <ui:button variant="ghost" @click={() => showModal = false}>Cancel</ui:button>
+      <ui:button variant="destructive" @click={confirmAction}>Confirm</ui:button>
+    </ui:modal.footer>
+  </ui:modal>
+  
+  <!-- Dropdown -->
+  <ui:dropdown>
+    <ui:dropdown.trigger>
+      <ui:button variant="outline">
+        Options <icon name="lucide:chevron-down" class="ml-2" />
+      </ui:button>
+    </ui:dropdown.trigger>
+    <ui:dropdown.content>
+      <ui:dropdown.item @click={edit}>
+        <icon name="lucide:edit" class="mr-2" /> Edit
+      </ui:dropdown.item>
+      <ui:dropdown.item @click={duplicate}>
+        <icon name="lucide:copy" class="mr-2" /> Duplicate
+      </ui:dropdown.item>
+      <ui:dropdown.separator />
+      <ui:dropdown.item variant="destructive" @click={deleteItem}>
+        <icon name="lucide:trash" class="mr-2" /> Delete
+      </ui:dropdown.item>
+    </ui:dropdown.content>
+  </ui:dropdown>
+  
+  <!-- Tabs -->
+  <ui:tabs default="overview">
+    <ui:tabs.list>
+      <ui:tabs.trigger value="overview">Overview</ui:tabs.trigger>
+      <ui:tabs.trigger value="analytics">Analytics</ui:tabs.trigger>
+      <ui:tabs.trigger value="settings">Settings</ui:tabs.trigger>
+    </ui:tabs.list>
+    <ui:tabs.content value="overview">
+      <p>Overview content</p>
+    </ui:tabs.content>
+    <ui:tabs.content value="analytics">
+      <p>Analytics content</p>
+    </ui:tabs.content>
+    <ui:tabs.content value="settings">
+      <p>Settings content</p>
+    </ui:tabs.content>
+  </ui:tabs>
+  
+  <!-- Table -->
+  <ui:table data={users} columns={columns}>
+    <ui:table.column key="name" header="Name" sortable />
+    <ui:table.column key="email" header="Email" />
+    <ui:table.column key="role" header="Role">
+      {#snippet cell(row)}
+        <ui:badge variant={row.role === 'admin' ? 'default' : 'secondary'}>
+          {row.role}
+        </ui:badge>
+      {/snippet}
+    </ui:table.column>
+    <ui:table.column key="actions" header="">
+      {#snippet cell(row)}
+        <ui:button size="sm" variant="ghost" @click={() => editUser(row)}>
+          <icon name="lucide:edit" />
+        </ui:button>
+      {/snippet}
+    </ui:table.column>
+  </ui:table>
+  
+  <!-- Toast (imperative) -->
+  <ui:button @click={() => toast.success('Saved successfully!')}>
+    Show Toast
+  </ui:button>
+  
+  <!-- More components... -->
+  <ui:avatar src={user.avatar} fallback={user.initials} />
+  <ui:badge>New</ui:badge>
+  <ui:badge variant="destructive">Error</ui:badge>
+  <ui:progress value={75} />
+  <ui:skeleton class="h-12 w-full" />
+  <ui:switch bind:checked={darkMode} />
+  <ui:slider bind:value={volume} min={0} max={100} />
+  <ui:tooltip content="This is a tooltip">
+    <ui:button>Hover me</ui:button>
+  </ui:tooltip>
+  <ui:popover>
+    <ui:popover.trigger>
+      <ui:button>Open Popover</ui:button>
+    </ui:popover.trigger>
+    <ui:popover.content>
+      <p>Popover content</p>
+    </ui:popover.content>
+  </ui:popover>
+</page>
+```
+
+### `dx:media/*` - DX Media
+
+```dx
+<page>
+  <!-- Unsplash - Random or specific -->
+  <img src="dx:media/unsplash/random?query=technology" alt="Tech" />
+  <img src="dx:media/unsplash/photo/abc123" alt="Specific photo" />
+  
+  <!-- Pexels -->
+  <img src="dx:media/pexels/random?query=nature" alt="Nature" />
+  
+  <!-- Placeholder -->
+  <img src="dx:media/placeholder/400x300?text=No+Image" alt="Placeholder" />
+  
+  <!-- Avatar placeholder -->
+  <img src="dx:media/avatar/john-doe" alt="John Doe" />
+  <img src="dx:media/avatar?name=Jane+Smith&background=random" alt="Jane" />
+  
+  <!-- UI Faces -->
+  <img src="dx:media/faces/random" alt="Random face" />
+  
+  <!-- Icons as images -->
+  <img src="dx:media/icon/lucide/rocket?color=blue" alt="Rocket" />
+  
+  <!-- SVG patterns -->
+  <div style="background-image: url('dx:media/pattern/topography?color=gray-100')">
+    Content with pattern background
+  </div>
+  
+  <!-- Video -->
+  <video src="dx:media/video/pexels/nature" autoplay loop muted />
+  
+  <!-- With optimization options -->
+  <img 
+    src="dx:media/unsplash/photo/abc123"
+    width={800}
+    height={600} 
+    quality={85}
+    format="webp"
+    placeholder="blur"
+    alt="Optimized image"
+  />
+</page>
+```
+
+**Auto-optimization:**
+- Format negotiation (WebP/AVIF)
+- Responsive sizes
+- Lazy loading
+- Blur placeholder
+- CDN caching
+
+### DX Font
+
+```dx
+// dx.config.ts
+export default defineConfig({
+  fonts: {
+    families: ['Inter', 'Geist', 'JetBrains Mono'],
+    subset: true,  // Auto-subset to used characters
+    display: 'swap'
+  }
+})
+```
+
+```dx
+<page>
+  <!-- Just use font-family, DX handles the rest -->
+  <h1 class="font-display">Welcome</h1>
+  <p class="font-sans">Body text</p>
+  <code class="font-mono">const x = 1;</code>
+</page>
+
+<style>
+  .font-display { font-family: 'Geist', sans-serif; }
+  .font-sans { font-family: 'Inter', sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+</style>
+```
+
+**Auto-optimization:**
+- Character subset based on actual usage
+- Variable font axes
+- Preloading critical fonts
+- Binary font format
+
+### DX Serializer Integration
+
+```dx
+// All data is automatically serialized with dx-serializer
+// 73% smaller than JSON, binary protocol
+
+async function loadUsers() {
+  "use server";
+  const users = await db.users.findMany();
+  return users;  // Automatically serialized with dx-serializer
+}
+
+// Client receives binary, automatically deserialized
+let users = await loadUsers();
+```
+
+### DX Check Integration
+
+```bash
+# Runs automatically in dev mode
+dx dev
+
+# Manual check
+dx check
+
+# With auto-fix
+dx check --fix
+```
+
+```dx
+// DX Check validates your .dx files:
+// ✓ TypeScript type checking
+// ✓ Accessibility (a11y) rules
+// ✓ Performance hints
+// ✓ Best practices
+// ✓ Security checks
+
+<page>
+  <!-- ⚠️ DX Check warning: Image missing alt text -->
+  <img src="photo.jpg" />
+  
+  <!-- ✓ Fixed -->
+  <img src="photo.jpg" alt="Description" />
+  
+  <!-- ⚠️ DX Check warning: onClick on non-interactive element -->
+  <div @click={handleClick}>Click me</div>
+  
+  <!-- ✓ Fixed -->
+  <button @click={handleClick}>Click me</button>
+</page>
+```
+
+### DX Markdown / Content
+
+```dx
+// app/pages/blog/[slug].dx
+
+// Content collection type-safe
+import { getContent, getAllContent } from 'dx:content';
+
+let { slug } = params;
+
+// Load markdown as binary, auto-parsed
+let post = await getContent('blog', slug);
+
+// For SSG: generate all paths
+export async function generateStaticParams() {
+  const posts = await getAllContent('blog');
+  return posts.map(p => ({ slug: p.slug }));
+}
+
+<page>
+  <article class="prose">
+    <h1>{post.title}</h1>
+    <time>{post.date}</time>
+    
+    <!-- Render markdown content -->
+    <content:render data={post} />
+  </article>
+</page>
+```
+
+---
+
+## 🔥 Complete Syntax Reference
+
+### Reactivity
+
+```dx
+// ═══════════════════════════════════════════════════════════════════════════
+// REACTIVE STATE
+// Just variables. No ref(), no useState(), no $state.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Primitives - compiled to 8-byte SharedArrayBuffer slots
+let count = 0;
+let name = "World";
+let isActive = true;
+
+// Objects - compiled to binary struct
+let user = { name: "John", age: 30 };
+
+// Arrays - compiled to pre-allocated ArrayBuffer
+let items = ["a", "b", "c"];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// COMPUTED VALUES
+// Just expressions. Automatically tracked by compiler.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Simple computed
+const doubled = count * 2;
+const greeting = `Hello, ${name}!`;
+
+// Complex computed
+const filteredItems = items.filter(i => i.length > 2);
+const userDisplay = `${user.name} (${user.age})`;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// EFFECTS
+// Side effects when dependencies change
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Simple effect
+effect(() => {
+  console.log(`Count is now: ${count}`);
+});
+
+// Effect with cleanup
+effect(() => {
+  const interval = setInterval(() => count++, 1000);
+  return () => clearInterval(interval);  // Cleanup function
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DERIVED STATE
+// State derived from async operations
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Async derived (auto-suspense)
+let users = await fetchUsers();
+
+// With loading state
+let { data: posts, loading, error } = await fetch('/api/posts');
+```
+
+### Template Syntax
+
+```dx
+<page>
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- TEXT INTERPOLATION -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <p>{name}</p>
+  <p>{count * 2}</p>
+  <p>{greeting}</p>
+  <p>{user.name}</p>
+  
+  <!-- HTML (be careful - XSS risk) -->
+  <div>{@html rawHtml}</div>
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- ATTRIBUTE BINDING -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- Dynamic attribute -->
+  <img src={imageUrl} alt={imageAlt} />
+  
+  <!-- Boolean attribute -->
+  <button disabled={isDisabled}>Click</button>
+  
+  <!-- Class binding -->
+  <div class="base {isActive ? 'active' : ''}">...</div>
+  <div class={`base ${isActive ? 'active' : ''}`}>...</div>
+  
+  <!-- Class object syntax -->
+  <div class:active={isActive} class:error={hasError}>...</div>
+  
+  <!-- Style binding -->
+  <div style="color: {color}; font-size: {size}px">...</div>
+  <div style:color={color} style:font-size="{size}px">...</div>
+  
+  <!-- Spread attributes -->
+  <input {...inputProps} />
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- EVENT HANDLING -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- Click handler -->
+  <button @click={handleClick}>Click</button>
+  <button @click={() => count++}>Increment</button>
+  
+  <!-- With modifiers -->
+  <button @click.prevent={handleClick}>Prevent default</button>
+  <button @click.stop={handleClick}>Stop propagation</button>
+  <button @click.once={handleClick}>Fire once</button>
+  <button @click.self={handleClick}>Only if target is self</button>
+  
+  <!-- Keyboard -->
+  <input @keydown.enter={submit} />
+  <input @keydown.escape={cancel} />
+  <input @keydown.ctrl.s={save} />
+  
+  <!-- Form -->
+  <input @input={handleInput} />
+  <input @change={handleChange} />
+  <form @submit.prevent={handleSubmit}>...</form>
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- TWO-WAY BINDING -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- Input binding -->
+  <input bind:value={name} />
+  <input type="checkbox" bind:checked={isActive} />
+  <input type="number" bind:value={count} />
+  
+  <!-- Select binding -->
+  <select bind:value={selectedOption}>
+    <option value="a">A</option>
+    <option value="b">B</option>
+  </select>
+  
+  <!-- Textarea -->
+  <textarea bind:value={content} />
+  
+  <!-- Component binding -->
+  <ui:modal bind:open={showModal} />
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- CONDITIONAL RENDERING -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- If -->
+  {#if condition}
+    <p>Condition is true</p>
+  {/if}
+  
+  <!-- If-else -->
+  {#if condition}
+    <p>True</p>
+  {:else}
+    <p>False</p>
+  {/if}
+  
+  <!-- If-else if-else -->
+  {#if status === 'loading'}
+    <ui:spinner />
+  {:else if status === 'error'}
+    <ui:alert variant="error">{error}</ui:alert>
+  {:else if status === 'empty'}
+    <p>No data</p>
+  {:else}
+    <DataDisplay data={data} />
+  {/if}
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- LIST RENDERING -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- Basic list -->
+  {#each items as item}
+    <li>{item}</li>
+  {/each}
+  
+  <!-- With index -->
+  {#each items as item, index}
+    <li>{index}: {item}</li>
+  {/each}
+  
+  <!-- With key (for efficient updates) -->
+  {#each items as item (item.id)}
+    <li>{item.name}</li>
+  {/each}
+  
+  <!-- With destructuring -->
+  {#each users as { id, name, email } (id)}
+    <li>{name} - {email}</li>
+  {/each}
+  
+  <!-- Empty state -->
+  {#each items as item}
+    <li>{item}</li>
+  {:else}
+    <li>No items found</li>
+  {/each}
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- ASYNC / SUSPENSE -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- Await block -->
+  {#await fetchUsers()}
+    <ui:skeleton />
+  {:then users}
+    {#each users as user}
+      <UserCard {user} />
+    {/each}
+  {:catch error}
+    <ui:alert variant="error">{error.message}</ui:alert>
+  {/await}
+  
+  <!-- Simplified await (just loading + result) -->
+  {#await fetchUsers() then users}
+    <UserList {users} />
+  {/await}
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- SLOTS / CHILDREN -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- Default slot -->
+  <ui:card>
+    <p>This goes into the default slot</p>
+  </ui:card>
+  
+  <!-- Named slots -->
+  <ui:card>
+    {#slot header}
+      <h2>Card Title</h2>
+    {/slot}
+    
+    {#slot footer}
+      <ui:button>Action</ui:button>
+    {/slot}
+    
+    <p>Default slot content</p>
+  </ui:card>
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- SNIPPETS (Reusable template blocks) -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  {#snippet userRow(user)}
+    <tr>
+      <td>{user.name}</td>
+      <td>{user.email}</td>
+    </tr>
+  {/snippet}
+  
+  <table>
+    {#each users as user}
+      {@render userRow(user)}
+    {/each}
+  </table>
+  
+  
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- SPECIAL ELEMENTS -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  
+  <!-- Head management -->
+  <head>
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+  </head>
+  
+  <!-- Teleport / Portal -->
+  <teleport to="#modal-root">
+    <ui:modal>...</ui:modal>
+  </teleport>
+  
+  <!-- Dynamic component -->
+  <component is={currentComponent} {...props} />
+  
+  <!-- Keep-alive (preserve state) -->
+  <keep-alive>
+    <component is={activeTab} />
+  </keep-alive>
+</page>
+```
+
+### Server Functions
+
+```dx
+// ═══════════════════════════════════════════════════════════════════════════
+// SERVER FUNCTIONS
+// "use server" marks functions as server-only binary RPC endpoints
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Database operations
+async function getUsers() {
+  "use server";
+  return await db.users.findMany({
+    orderBy: { createdAt: 'desc' }
+  });
+}
+
+async function createUser(data: CreateUserInput) {
+  "use server";
+  return await db.users.create({ data });
+}
+
+async function updateUser(id: string, data: UpdateUserInput) {
+  "use server";
+  return await db.users.update({ where: { id }, data });
+}
+
+async function deleteUser(id: string) {
+  "use server";
+  await db.users.delete({ where: { id } });
+  return { success: true };
+}
+
+// With validation
+async function submitForm(formData: FormData) {
+  "use server";
+  
+  const schema = z.object({
+    email: z.string().email(),
+    name: z.string().min(2),
+  });
+  
+  const data = schema.parse(Object.fromEntries(formData));
+  
+  return await db.contacts.create({ data });
+}
+
+// With auth
+async function getSecretData() {
+  "use server";
+  
+  const session = await getSession();
+  if (!session) {
+    throw new Error('Unauthorized');
+  }
+  
+  return await db.secrets.findMany({
+    where: { userId: session.userId }
+  });
+}
+
+// Server function with revalidation
+async function updatePost(id: string, content: string) {
+  "use server";
+  
+  await db.posts.update({
+    where: { id },
+    data: { content }
+  });
+  
+  // Revalidate cache
+  revalidatePath(`/posts/${id}`);
+  
+  return { success: true };
+}
+```
+
+### Lifecycle & Hooks
+
+```dx
+// ═══════════════════════════════════════════════════════════════════════════
+// LIFECYCLE
+// Simple, obvious names
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Component mounted
+onMount(() => {
+  console.log('Component mounted');
+  
+  // Return cleanup function
+  return () => {
+    console.log('Component unmounting');
+  };
+});
+
+// Component destroyed
+onDestroy(() => {
+  console.log('Component destroyed');
+});
+
+// Before update
+beforeUpdate(() => {
+  console.log('About to update');
+});
+
+// After update
+afterUpdate(() => {
+  console.log('Just updated');
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BUILT-IN COMPOSABLES
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Router
+const router = useRouter();
+const route = useRoute();
+const { id } = useParams();
+const { q, page } = useSearchParams();
+
+// Navigate
+router.push('/users');
+router.replace('/login');
+router.back();
+
+// Head/SEO
+useHead({
+  title: 'Page Title',
+  meta: [
+    { name: 'description', content: 'Page description' }
+  ]
+});
+
+// Data fetching
+const { data, pending, error, refresh } = await useFetch('/api/users');
+const { data, execute } = useLazyFetch('/api/users');
+
+// State persistence
+const count = useLocalStorage('count', 0);
+const session = useSessionStorage('session', null);
+
+// Media queries
+const isMobile = useMediaQuery('(max-width: 768px)');
+const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+
+// Intersection observer
+const { ref, isIntersecting } = useIntersectionObserver();
+
+// Window size
+const { width, height } = useWindowSize();
+
+// Mouse position
+const { x, y } = useMouse();
+
+// Debounce
+const debouncedSearch = useDebounce(searchTerm, 300);
+
+// Interval
+useInterval(() => fetchData(), 5000);
+
+// Event listener
+useEventListener('keydown', handleKeydown);
+useEventListener(window, 'resize', handleResize);
+```
+
+### Page Configuration
+
+```dx
+// ═══════════════════════════════════════════════════════════════════════════
+// PAGE METADATA
+// Compiled to binary manifest
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Basic metadata
+meta({
+  title: "Page Title",
+  description: "Page description",
+});
+
+// Layout
+meta({
+  layout: "dashboard",  // Uses layouts/dashboard.dx
+});
+
+// Middleware
+meta({
+  middleware: ["auth", "admin"],  // Runs auth then admin middleware
+});
+
+// Route guards
+meta({
+  guard: () => {
+    const { isAdmin } = useAuth();
+    return isAdmin;  // Redirect to 403 if false
+  },
+  redirectTo: "/unauthorized",
+});
+
+// SSR mode
+meta({
+  ssr: true,         // Enable SSR
+  // OR
+  prerender: true,   // Static generation
+  // OR
+  spa: true,         // Client-only
+  // OR
+  liveview: true,    // LiveView mode (binary WebSocket)
+});
+
+// Caching
+meta({
+  cache: {
+    maxAge: 3600,           // 1 hour
+    staleWhileRevalidate: 86400,  // 1 day
+  },
+});
+
+// Full example
+meta({
+  title: () => `${user.name}'s Profile`,  // Dynamic title
+  description: "User profile page",
+  layout: "dashboard",
+  middleware: ["auth"],
+  ssr: true,
+  cache: { maxAge: 300 },
+  guard: () => !!user,
+  redirectTo: "/login",
+});
+```
+
+---
+
+## 🧩 Component Definition
+
+```dx
+// app/components/UserCard.dx
+// ═══════════════════════════════════════════════════════════════════════════
+// COMPONENT DEFINITION
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Props with types and defaults
+interface Props {
+  user: User;
+  variant?: 'default' | 'compact' | 'full';
+  showActions?: boolean;
+}
+
+let { 
+  user, 
+  variant = 'default', 
+  showActions = true 
+}: Props = props;
+
+// Events
+const dispatch = createEventDispatcher<{
+  edit: User;
+  delete: string;
+}>();
+
+function handleEdit() {
+  dispatch('edit', user);
+}
+
+function handleDelete() {
+  dispatch('delete', user.id);
+}
+
+// Expose methods to parent
+export function refresh() {
+  // Refresh logic
+}
+
+<component>
+  <ui:card class="user-card" class:compact={variant === 'compact'}>
+    <div class="flex items-center gap-4">
+      <ui:avatar src={user.avatar} fallback={user.initials} />
+      
+      <div class="flex-1">
+        <h3 class="font-semibold">{user.name}</h3>
+        <p class="text-muted text-sm">{user.email}</p>
+      </div>
+      
+      {#if showActions}
+        <div class="flex gap-2">
+          <ui:button size="sm" variant="ghost" @click={handleEdit}>
+            <icon name="lucide:edit" />
+          </ui:button>
+          <ui:button size="sm" variant="ghost" @click={handleDelete}>
+            <icon name="lucide:trash" class="text-destructive" />
+          </ui:button>
+        </div>
+      {/if}
+    </div>
+    
+    {#if variant === 'full'}
+      <ui:separator class="my-4" />
+      <div class="grid grid-cols-2 gap-4 text-sm">
+        <div>
+          <span class="text-muted">Role</span>
+          <p>{user.role}</p>
+        </div>
+        <div>
+          <span class="text-muted">Joined</span>
+          <p>{formatDate(user.createdAt)}</p>
+        </div>
+      </div>
+    {/if}
+    
+    <!-- Slot for extra content -->
+    <slot />
+  </ui:card>
+</component>
+
+<style>
+  .user-card {
+    @apply transition-shadow hover:shadow-lg;
+  }
+  
+  .user-card.compact {
+    @apply p-2;
+  }
+</style>
+```
+
+**Usage:**
+
+```dx
+<page>
+  <UserCard 
+    {user} 
+    variant="full" 
+    @edit={handleEdit}
+    @delete={handleDelete}
+  >
+    <p class="mt-4 text-muted">Extra content via slot</p>
+  </UserCard>
+</page>
+```
+
+---
+
+## 📁 Layout System
+
+```dx
+// app/layouts/dashboard.dx
+// ═══════════════════════════════════════════════════════════════════════════
+// LAYOUT COMPONENT
+// ═══════════════════════════════════════════════════════════════════════════
+
+const { user } = useAuth();
+const route = useRoute();
+
+let sidebarOpen = true;
+
+<layout>
+  <div class="min-h-screen flex">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-gray-900 text-white" class:hidden={!sidebarOpen}>
+      <div class="p-4">
+        <icon name="custom:logo" class="w-8 h-8" />
+        <span class="ml-2 font-bold">DX App</span>
+      </div>
+      
+      <nav class="mt-8">
+        <a 
+          href="/dashboard" 
+          class="nav-link"
+          class:active={route.path === '/dashboard'}
+        >
+          <icon name="lucide:home" class="mr-2" />
+          Dashboard
+        </a>
+        <a 
+          href="/dashboard/users" 
+          class="nav-link"
+          class:active={route.path.startsWith('/dashboard/users')}
+        >
+          <icon name="lucide:users" class="mr-2" />
+          Users
+        </a>
+        <a 
+          href="/dashboard/settings" 
+          class="nav-link"
+          class:active={route.path.startsWith('/dashboard/settings')}
+        >
+          <icon name="lucide:settings" class="mr-2" />
+          Settings
+        </a>
+      </nav>
+    </aside>
+    
+    <!-- Main content -->
+    <div class="flex-1 flex flex-col">
+      <!-- Header -->
+      <header class="h-16 border-b flex items-center justify-between px-4">
+        <ui:button variant="ghost" @click={() => sidebarOpen = !sidebarOpen}>
+          <icon name="lucide:menu" />
+        </ui:button>
+        
+        <ui:dropdown>
+          <ui:dropdown.trigger>
+            <ui:avatar src={user.avatar} class="cursor-pointer" />
+          </ui:dropdown.trigger>
+          <ui:dropdown.content>
+            <ui:dropdown.item href="/profile">Profile</ui:dropdown.item>
+            <ui:dropdown.item href="/settings">Settings</ui:dropdown.item>
+            <ui:dropdown.separator />
+            <ui:dropdown.item @click={logout}>Logout</ui:dropdown.item>
+          </ui:dropdown.content>
+        </ui:dropdown>
+      </header>
+      
+      <!-- Page content (slot) -->
+      <main class="flex-1 p-6 bg-gray-50">
+        <slot />
+      </main>
+    </div>
+  </div>
+</layout>
+
+<style>
+  .nav-link {
+    @apply flex items-center px-4 py-2 text-gray-300 hover:bg-gray-800 hover:text-white;
+  }
+  
+  .nav-link.active {
+    @apply bg-gray-800 text-white border-l-4 border-primary;
+  }
+</style>
+```
+
+---
+
+## 🌐 API Routes
+
+```typescript
+// app/server/api/users.get.ts
+// GET /api/users
+
+import { defineHandler } from 'dx';
+
+export default defineHandler(async (event) => {
+  const query = getQuery(event);
+  const { page = 1, limit = 10 } = query;
+  
+  const users = await db.users.findMany({
+    skip: (page - 1) * limit,
+    take: limit,
+    orderBy: { createdAt: 'desc' }
+  });
+  
+  return users;  // Serialized with dx-serializer
+});
+```
+
+```typescript
+// app/server/api/users.post.ts
+// POST /api/users
+
+import { defineHandler, readBody, createError } from 'dx';
+import { z } from 'zod';
+
+const CreateUserSchema = z.object({
+  email: z.string().email(),
+  name: z.string().min(2),
+  role: z.enum(['user', 'admin']).default('user'),
+});
+
+export default defineHandler(async (event) => {
+  const session = await requireAuth(event);  // Throws 401 if not authenticated
+  
+  const body = await readValidatedBody(event, CreateUserSchema);
+  
+  // Check if email exists
+  const existing = await db.users.findUnique({ where: { email: body.email } });
+  if (existing) {
+    throw createError({
+      statusCode: 400,
+      message: 'Email already exists'
+    });
+  }
+  
+  const user = await db.users.create({ data: body });
+  
+  return user;
+});
+```
+
+```typescript
+// app/server/api/users/[id].get.ts
+// GET /api/users/:id
+
+import { defineHandler, getRouterParam, createError } from 'dx';
+
+export default defineHandler(async (event) => {
+  const id = getRouterParam(event, 'id');
+  
+  const user = await db.users.findUnique({ where: { id } });
+  
+  if (!user) {
+    throw createError({
+      statusCode: 404,
+      message: 'User not found'
+    });
+  }
+  
+  return user;
+});
+```
+
+```typescript
+// app/server/api/users/[id].patch.ts
+// PATCH /api/users/:id
+
+import { defineHandler, getRouterParam, readBody } from 'dx';
+
+export default defineHandler(async (event) => {
+  const id = getRouterParam(event, 'id');
+  const body = await readBody(event);
+  
+  const user = await db.users.update({
+    where: { id },
+    data: body
+  });
+  
+  return user;
+});
+```
+
+```typescript
+// app/server/api/users/[id].delete.ts
+// DELETE /api/users/:id
+
+import { defineHandler, getRouterParam } from 'dx';
+
+export default defineHandler(async (event) => {
+  const id = getRouterParam(event, 'id');
+  
+  await db.users.delete({ where: { id } });
+  
+  return { success: true };
+});
+```
+
+---
+
+## 🔧 Configuration (dx.config.ts)
+
+```typescript
+import { defineConfig } from 'dx';
+
+export default defineConfig({
+  // ═══════════════════════════════════════════════════════════════════════
+  // App Configuration
+  // ═══════════════════════════════════════════════════════════════════════
+  app: {
+    name: 'My DX App',
+    head: {
+      title: 'My DX App',
+      meta: [
+        { charset: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' }
+      ]
+    }
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // Binary Dawn Configuration
+  // ═══════════════════════════════════════════════════════════════════════
+  binary: {
+    runtime: 'auto',  // 'auto' | 'micro' (338B) | 'macro' (7.5KB)
+    protocol: 'hbtp', // Binary transfer protocol
+    teleportation: true,
+    sharedMemory: true
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // Rendering
+  // ═══════════════════════════════════════════════════════════════════════
+  ssr: {
+    mode: 'hybrid',  // 'hybrid' | 'spa' | 'ssg' | 'ssr'
+    streaming: true,
+    botDetection: true
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // DX Style (B-CSS)
+  // ═══════════════════════════════════════════════════════════════════════
+  style: {
+    preset: 'tailwind',
+    theme: {
+      colors: {
+        primary: '#3b82f6',
+        secondary: '#8b5cf6'
+      }
+    },
+    // Two-way CSS sync
+    twoWaySync: true,
+    // Transparent CSS output directory
+    outputDir: '.dx/styles'
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // DX Icon
+  // ═══════════════════════════════════════════════════════════════════════
+  icons: {
+    sets: ['heroicons', 'lucide', 'phosphor', 'simple-icons'],
+    customDir: 'assets/icons',
+    defaultSize: 24
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // DX Font
+  // ═══════════════════════════════════════════════════════════════════════
+  fonts: {
+    families: ['Inter', 'Geist', 'JetBrains Mono'],
+    subset: true,
+    display: 'swap'
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // DX Media
+  // ═══════════════════════════════════════════════════════════════════════
+  media: {
+    optimize: true,
+    formats: ['webp', 'avif'],
+    placeholder: 'blur',
+    providers: {
+      unsplash: { accessKey: process.env.UNSPLASH_KEY }
+    }
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // DX UI Components
+  // ═══════════════════════════════════════════════════════════════════════
+  ui: {
+    prefix: 'ui',
+    theme: 'default'
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // DX Check (Linter)
+  // ═══════════════════════════════════════════════════════════════════════
+  check: {
+    enabled: true,
+    rules: 'recommended',
+    autoFix: true
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // DX Content (Markdown)
+  // ═══════════════════════════════════════════════════════════════════════
+  content: {
+    sources: ['content/'],
+    markdown: {
+      highlight: true,
+      toc: true
+    }
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // Server
+  // ═══════════════════════════════════════════════════════════════════════
+  server: {
+    port: 3000,
+    host: '0.0.0.0'
+  },
+  
+  // ═══════════════════════════════════════════════════════════════════════
+  // Build
+  // ═══════════════════════════════════════════════════════════════════════
+  build: {
+    analyze: true,
+    sourceMaps: 'hidden'
+  }
+});
+```
+
+---
+
+## 🎯 Full Example: E-commerce Dashboard
+
+```dx
+// app/pages/dashboard/products/index.dx
+
+import { Product, Category } from '~/types';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════════
+
+let products: Product[] = [];
+let categories: Category[] = [];
+let selectedCategory = '';
+let searchQuery = '';
+let sortBy = 'name';
+let sortOrder: 'asc' | 'desc' = 'asc';
+let showCreateModal = false;
+let editingProduct: Product | null = null;
+
+// Computed
+const filteredProducts = products
+  .filter(p => 
+    (!selectedCategory || p.categoryId === selectedCategory) &&
+    (!searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase()))
+  )
+  .sort((a, b) => {
+    const modifier = sortOrder === 'asc' ? 1 : -1;
+    return a[sortBy] > b[sortBy] ? modifier : -modifier;
+  });
+
+const totalValue = products.reduce((sum, p) => sum + p.price * p.stock, 0);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SERVER FUNCTIONS
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function loadProducts() {
+  "use server";
+  return await db.products.findMany({
+    include: { category: true }
+  });
+}
+
+async function loadCategories() {
+  "use server";
+  return await db.categories.findMany();
+}
+
+async function createProduct(data: CreateProductInput) {
+  "use server";
+  const product = await db.products.create({ data });
+  revalidatePath('/dashboard/products');
+  return product;
+}
+
+async function updateProduct(id: string, data: UpdateProductInput) {
+  "use server";
+  const product = await db.products.update({ where: { id }, data });
+  revalidatePath('/dashboard/products');
+  return product;
+}
+
+async function deleteProduct(id: string) {
+  "use server";
+  await db.products.delete({ where: { id } });
+  revalidatePath('/dashboard/products');
+  return { success: true };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CLIENT FUNCTIONS
+// ═══════════════════════════════════════════════════════════════════════════
+
+function openEditModal(product: Product) {
+  editingProduct = product;
+}
+
+function closeModal() {
+  showCreateModal = false;
+  editingProduct = null;
+}
+
+async function handleDelete(id: string) {
+  if (confirm('Are you sure you want to delete this product?')) {
+    await deleteProduct(id);
+    products = products.filter(p => p.id !== id);
+    toast.success('Product deleted');
+  }
+}
+
+async function handleSubmit(data: ProductFormData) {
+  if (editingProduct) {
+    const updated = await updateProduct(editingProduct.id, data);
+    products = products.map(p => p.id === updated.id ? updated : p);
+    toast.success('Product updated');
+  } else {
+    const created = await createProduct(data);
+    products = [...products, created];
+    toast.success('Product created');
+  }
+  closeModal();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LIFECYCLE
+// ═══════════════════════════════════════════════════════════════════════════
+
+onMount(async () => {
+  [products, categories] = await Promise.all([
+    loadProducts(),
+    loadCategories()
+  ]);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// METADATA
+// ═══════════════════════════════════════════════════════════════════════════
+
+meta({
+  title: 'Products | Dashboard',
+  layout: 'dashboard',
+  middleware: ['auth', 'admin']
+});
+
+<page>
+  <div class="space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-3xl font-bold">Products</h1>
+        <p class="text-muted">Manage your product inventory</p>
+      </div>
+      
+      <ui:button @click={() => showCreateModal = true}>
+        <icon name="lucide:plus" class="mr-2" />
+        Add Product
+      </ui:button>
+    </div>
+    
+    <!-- Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <ui:card>
+        <ui:card.content class="flex items-center gap-4">
+          <div class="p-3 bg-blue-100 rounded-lg">
+            <icon name="lucide:package" class="w-6 h-6 text-blue-600" />
+          </div>
+          <div>
+            <p class="text-sm text-muted">Total Products</p>
+            <p class="text-2xl font-bold">{products.length}</p>
+          </div>
+        </ui:card.content>
+      </ui:card>
+      
+      <ui:card>
+        <ui:card.content class="flex items-center gap-4">
+          <div class="p-3 bg-green-100 rounded-lg">
+            <icon name="lucide:dollar-sign" class="w-6 h-6 text-green-600" />
+          </div>
+          <div>
+            <p class="text-sm text-muted">Total Value</p>
+            <p class="text-2xl font-bold">${totalValue.toLocaleString()}</p>
+          </div>
+        </ui:card.content>
+      </ui:card>
+      
+      <ui:card>
+        <ui:card.content class="flex items-center gap-4">
+          <div class="p-3 bg-yellow-100 rounded-lg">
+            <icon name="lucide:alert-triangle" class="w-6 h-6 text-yellow-600" />
+          </div>
+          <div>
+            <p class="text-sm text-muted">Low Stock</p>
+            <p class="text-2xl font-bold">
+              {products.filter(p => p.stock < 10).length}
+            </p>
+          </div>
+        </ui:card.content>
+      </ui:card>
+      
+      <ui:card>
+        <ui:card.content class="flex items-center gap-4">
+          <div class="p-3 bg-purple-100 rounded-lg">
+            <icon name="lucide:layers" class="w-6 h-6 text-purple-600" />
+          </div>
+          <div>
+            <p class="text-sm text-muted">Categories</p>
+            <p class="text-2xl font-bold">{categories.length}</p>
+          </div>
+        </ui:card.content>
+      </ui:card>
+    </div>
+    
+    <!-- Filters -->
+    <ui:card>
+      <ui:card.content class="flex flex-wrap gap-4">
+        <div class="flex-1 min-w-[200px]">
+          <ui:input 
+            bind:value={searchQuery}
+            placeholder="Search products..."
+            class="w-full"
+          >
+            {#slot prefix}
+              <icon name="lucide:search" class="text-muted" />
+            {/slot}
+          </ui:input>
+        </div>
+        
+        <ui:select 
+          bind:value={selectedCategory}
+          placeholder="All Categories"
+          class="w-[200px]"
+        >
+          <ui:select.option value="">All Categories</ui:select.option>
+          {#each categories as cat}
+            <ui:select.option value={cat.id}>{cat.name}</ui:select.option>
+          {/each}
+        </ui:select>
+        
+        <ui:select 
+          bind:value={sortBy}
+          class="w-[150px]"
+        >
+          <ui:select.option value="name">Sort by Name</ui:select.option>
+          <ui:select.option value="price">Sort by Price</ui:select.option>
+          <ui:select.option value="stock">Sort by Stock</ui:select.option>
+        </ui:select>
+        
+        <ui:button 
+          variant="ghost"
+          @click={() => sortOrder = sortOrder === 'asc' ? 'desc' : 'asc'}
+        >
+          <icon 
+            name={sortOrder === 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down'} 
+          />
+        </ui:button>
+      </ui:card.content>
+    </ui:card>
+    
+    <!-- Products Table -->
+    <ui:card>
+      <ui:table>
+        <ui:table.header>
+          <ui:table.row>
+            <ui:table.head class="w-[80px]">Image</ui:table.head>
+            <ui:table.head>Name</ui:table.head>
+            <ui:table.head>Category</ui:table.head>
+            <ui:table.head class="text-right">Price</ui:table.head>
+            <ui:table.head class="text-right">Stock</ui:table.head>
+            <ui:table.head>Status</ui:table.head>
+            <ui:table.head class="w-[100px]"></ui:table.head>
+          </ui:table.row>
+        </ui:table.header>
+        
+        <ui:table.body>
+          {#each filteredProducts as product (product.id)}
+            <ui:table.row>
+              <ui:table.cell>
+                <img 
+                  src="dx:media/placeholder/80x80?text={product.name[0]}"
+                  alt={product.name}
+                  class="w-12 h-12 rounded-lg object-cover"
+                />
+              </ui:table.cell>
+              
+              <ui:table.cell>
+                <div>
+                  <p class="font-medium">{product.name}</p>
+                  <p class="text-sm text-muted truncate max-w-[200px]">
+                    {product.description}
+                  </p>
+                </div>
+              </ui:table.cell>
+              
+              <ui:table.cell>
+                <ui:badge variant="outline">{product.category.name}</ui:badge>
+              </ui:table.cell>
+              
+              <ui:table.cell class="text-right font-mono">
+                ${product.price.toFixed(2)}
+              </ui:table.cell>
+              
+              <ui:table.cell class="text-right">
+                {product.stock}
+              </ui:table.cell>
+              
+              <ui:table.cell>
+                {#if product.stock === 0}
+                  <ui:badge variant="destructive">Out of Stock</ui:badge>
+                {:else if product.stock < 10}
+                  <ui:badge variant="warning">Low Stock</ui:badge>
+                {:else}
+                  <ui:badge variant="success">In Stock</ui:badge>
+                {/if}
+              </ui:table.cell>
+              
+              <ui:table.cell>
+                <ui:dropdown>
+                  <ui:dropdown.trigger>
+                    <ui:button variant="ghost" size="sm">
+                      <icon name="lucide:more-horizontal" />
+                    </ui:button>
+                  </ui:dropdown.trigger>
+                  <ui:dropdown.content>
+                    <ui:dropdown.item @click={() => openEditModal(product)}>
+                      <icon name="lucide:edit" class="mr-2" />
+                      Edit
+                    </ui:dropdown.item>
+                    <ui:dropdown.item>
+                      <icon name="lucide:copy" class="mr-2" />
+                      Duplicate
+                    </ui:dropdown.item>
+                    <ui:dropdown.separator />
+                    <ui:dropdown.item 
+                      variant="destructive"
+                      @click={() => handleDelete(product.id)}
+                    >
+                      <icon name="lucide:trash" class="mr-2" />
+                      Delete
+                    </ui:dropdown.item>
+                  </ui:dropdown.content>
+                </ui:dropdown>
+              </ui:table.cell>
+            </ui:table.row>
+          {:else}
+            <ui:table.row>
+              <ui:table.cell colspan={7} class="text-center py-12">
+                <icon name="lucide:package-x" class="w-12 h-12 mx-auto text-muted mb-4" />
+                <p class="text-muted">No products found</p>
+                <ui:button 
+                  variant="outline" 
+                  class="mt-4"
+                  @click={() => { searchQuery = ''; selectedCategory = ''; }}
+                >
+                  Clear Filters
+                </ui:button>
+              </ui:table.cell>
+            </ui:table.row>
+          {/each}
+        </ui:table.body>
+      </ui:table>
+    </ui:card>
+    
+    <!-- Create/Edit Modal -->
+    <ui:modal bind:open={showCreateModal || !!editingProduct} @close={closeModal}>
+      <ui:modal.header>
+        <ui:modal.title>
+          {editingProduct ? 'Edit Product' : 'Create Product'}
+        </ui:modal.title>
+        <ui:modal.description>
+          {editingProduct 
+            ? 'Update the product information below' 
+            : 'Fill in the details to create a new product'
+          }
+        </ui:modal.description>
+      </ui:modal.header>
+      
+      <ui:modal.content>
+        <ProductForm 
+          product={editingProduct}
+          categories={categories}
+          @submit={handleSubmit}
+          @cancel={closeModal}
+        />
+      </ui:modal.content>
+    </ui:modal>
+  </div>
+</page>
+
+<style>
+  /* Custom styles with @ for atomic transformation */
+  .product-card @ {
+    transition: all 0.2s ease;
+  }
+  
+  .product-card:hover @ {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+  }
+</style>
+```
+
+---
+
+## 🚀 CLI Commands
+
+```bash
+# Create new project
+dx create my-app
+dx create my-app --template dashboard
+dx create my-app --template blog
+dx create my-app --template saas
+
+# Development
+dx dev                    # Start dev server
+dx dev --port 4000       # Custom port
+dx dev --https           # Enable HTTPS
+
+# Building
+dx build                  # Production build
+dx build --analyze       # With bundle analysis
+dx preview               # Preview production build
+
+# DX UI Components
+dx ui add button          # Add component
+dx ui add card modal     # Add multiple
+dx ui list               # List available
+dx ui update             # Update to latest
+
+# DX Icons
+dx icon add heroicons    # Add icon set
+dx icon search "arrow"   # Search icons
+dx icon list             # List all
+
+# DX Fonts
+dx font add inter        # Add font
+dx font analyze          # Analyze usage
+dx font subset           # Optimize fonts
+
+# DX Media
+dx media optimize        # Optimize all images
+
+# DX Check
+dx check                 # Run linter
+dx check --fix          # Auto-fix issues
+dx fmt                   # Format code
+
+# Content
+dx content build        # Build content
+dx content validate     # Validate
+
+# Database
+dx db migrate           # Run migrations
+dx db seed              # Seed data
+dx db types             # Generate types
+
+# Deployment
+dx deploy               # Auto-detect platform
+dx deploy --platform vercel
+dx deploy --platform cloudflare
+
+# Utilities
+dx info                 # Project info
+dx clean                # Clean cache
+dx upgrade              # Update DX
+dx doctor               # Diagnose issues
+```
+
+---
+
+## 🏆 Why DX WWW is the Best
+
+| Feature | Next.js | Nuxt | SvelteKit | **DX WWW** |
+|---------|---------|------|-----------|------------|
+| **Bundle Size** | 140KB | 85KB | 45KB | **7.5KB** |
+| **First Paint** | 400ms | 300ms | 200ms | **30ms** |
+| **Reactivity** | Runtime hooks | Runtime proxy | Compile-time | **Pure compile-time** |
+| **Hydration** | Full hydration | Partial | Partial | **Zero hydration** |
+| **CSS** | CSS-in-JS/modules | Scoped CSS | Scoped CSS | **B-CSS (binary)** |
+| **Icons** | Manual import | Plugin | Plugin | **Built-in, binary** |
+| **Media** | Manual | Plugin | Plugin | **Built-in, optimized** |
+| **Fonts** | Manual | Plugin | Plugin | **Built-in, subset** |
+| **Linting** | ESLint | ESLint | ESLint | **100x faster** |
+| **Data Format** | JSON | JSON | JSON | **73% smaller** |
+| **DX** | Complex | Simple | Good | **Perfect** |
+
+---
+
+## 🌟 The DX WWW Philosophy
+
+> **"Write code like it's 2030, but ship it today."**
+
+1. **Just Variables** - No hooks, no `.value`, no `$:`. Just JavaScript variables.
+2. **Just Templates** - HTML you already know, with minimal syntax additions.
+3. **Just CSS** - Write it your way, DX handles the rest.
+4. **Just Fast** - Binary everything, zero overhead.
+5. **Just Works** - Batteries included, no configuration hell.
+
+**DX WWW: The best web framework for 2026 and beyond.**
+```
+
 ```markdown
 # Dx: The Binary-First Development Experience
 

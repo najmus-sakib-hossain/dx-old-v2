@@ -576,7 +576,7 @@ mod tests {
 2 "Ridge Overlook" 9.2]"#;
         let result = parse(input).unwrap();
 
-        if let DxValue::Table { name, schema, rows } = &result[0] {
+        if let DxValue::Table { name, schema: _, rows } = &result[0] {
             assert_eq!(name, "hikes");
             assert_eq!(rows.len(), 2);
             assert_eq!(rows[0][1].as_str(), Some("Blue Lake Trail"));

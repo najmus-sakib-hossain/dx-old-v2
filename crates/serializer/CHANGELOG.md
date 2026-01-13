@@ -149,3 +149,6 @@ Initial production-ready release of dx-serializer.
 - Async I/O backends fall back to sequential operations
 - Machine format uses little-endian; big-endian requires byte swapping
 - Inline strings limited to 14 bytes in Machine format
+
+[Unreleased]: https://github.com/nicobako/dx/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/nicobako/dx/releases/tag/v0.1.0

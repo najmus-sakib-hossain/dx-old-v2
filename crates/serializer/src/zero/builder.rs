@@ -248,6 +248,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // Using 3.14 intentionally for test data
     fn test_builder_multiple_fields() {
         let mut buffer = Vec::new();
         let mut builder = DxZeroBuilder::new(&mut buffer, 17, 2);

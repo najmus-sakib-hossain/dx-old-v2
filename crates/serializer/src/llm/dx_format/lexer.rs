@@ -312,6 +312,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // Using 3.14 intentionally for test data
     fn test_numbers() {
         let mut lexer = Lexer::new("42 3.14 -100 8080");
         assert_eq!(lexer.next_token().unwrap(), Token::Number(42.0));

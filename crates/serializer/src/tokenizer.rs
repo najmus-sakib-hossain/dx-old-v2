@@ -397,6 +397,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // Using 3.14 intentionally for test data
     fn test_numbers() {
         let input = b"123 -456 3.14 -2.5 1e10";
         let mut tok = Tokenizer::new(input);

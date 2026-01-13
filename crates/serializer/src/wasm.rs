@@ -684,6 +684,7 @@ pub fn dx_to_toon_wasm(dx: &str) -> Result<String, JsValue> {
 use crate::types::DxValue;
 
 /// Convert DxValue to JSON string
+#[cfg(feature = "converters")]
 #[allow(dead_code)]
 fn dx_value_to_json(value: &DxValue) -> Result<String, String> {
     let json_value = dx_value_to_serde_json(value)?;
@@ -692,6 +693,7 @@ fn dx_value_to_json(value: &DxValue) -> Result<String, String> {
 }
 
 /// Convert DxValue to serde_json::Value
+#[cfg(feature = "converters")]
 #[allow(dead_code)]
 fn dx_value_to_serde_json(value: &DxValue) -> Result<serde_json::Value, String> {
     match value {
@@ -1126,12 +1128,14 @@ mod property_tests {
     }
 
     /// Generate a boolean value in LLM format (+ or -)
-    fn llm_bool() -> impl Strategy<Value = String> {
+    #[allow(dead_code)] // Used for property test generation
+    fn _llm_bool() -> impl Strategy<Value = String> {
         prop::bool::ANY.prop_map(|b| if b { "+".to_string() } else { "-".to_string() })
     }
 
     /// Generate a context section in LLM format: #c:key|val;key|val
-    fn llm_context_section() -> impl Strategy<Value = String> {
+    #[allow(dead_code)] // Used for property test generation
+    fn _llm_context_section() -> impl Strategy<Value = String> {
         prop::collection::vec((valid_abbrev_key(), simple_value()), 1..4).prop_map(|pairs| {
             let content: String = pairs
                 .into_iter()
@@ -1143,7 +1147,8 @@ mod property_tests {
     }
 
     /// Generate a data section in LLM format: #d(schema)\nrow\nrow
-    fn llm_data_section() -> impl Strategy<Value = String> {
+    #[allow(dead_code)] // Used for property test generation
+    fn _llm_data_section() -> impl Strategy<Value = String> {
         (
             prop::string::string_regex("[a-z]").unwrap(), // section id (single letter)
             prop::collection::vec(valid_abbrev_key(), 2..4), // schema columns
@@ -1158,8 +1163,9 @@ mod property_tests {
     }
 
     /// Generate valid LLM format content
-    fn valid_llm_content() -> impl Strategy<Value = String> {
-        prop_oneof![llm_context_section(), llm_data_section(),]
+    #[allow(dead_code)] // Used for property test generation
+    fn _valid_llm_content() -> impl Strategy<Value = String> {
+        prop_oneof![_llm_context_section(), _llm_data_section(),]
     }
 
     // Feature: dx-serializer-extension-fix, Property 1: LLM to Human to LLM Round-Trip
@@ -1337,9 +1343,9 @@ mod string_preservation_tests {
             let quoted = smart_quote(&url);
 
             // Extract the content (remove quotes if present)
-            let extracted = if quoted.starts_with('"') && quoted.ends_with('"') {
-                quoted[1..quoted.len()-1].to_string()
-            } else if quoted.starts_with('\'') && quoted.ends_with('\'') {
+            let extracted = if (quoted.starts_with('"') && quoted.ends_with('"'))
+                || (quoted.starts_with('\'') && quoted.ends_with('\''))
+            {
                 quoted[1..quoted.len()-1].to_string()
             } else {
                 quoted.clone()

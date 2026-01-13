@@ -423,7 +423,7 @@ mod tests {
     #[test]
     fn test_compress_repetitive_data() {
         // Highly compressible data
-        let original: Vec<u8> = std::iter::repeat(b'A').take(1000).collect();
+        let original: Vec<u8> = std::iter::repeat_n(b'A', 1000).collect();
         let compressed = DxCompressed::compress(&original);
 
         println!(

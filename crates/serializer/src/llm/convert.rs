@@ -706,7 +706,8 @@ mod property_tests {
     }
 
     /// Generate a DxDocument with context and a data section
-    fn dx_document_with_section() -> impl Strategy<Value = DxDocument> {
+    #[allow(dead_code)] // Used for property test generation
+    fn _dx_document_with_section() -> impl Strategy<Value = DxDocument> {
         (
             prop::collection::vec((valid_key(), dx_value()), 1..3),
             prop::collection::vec(valid_key(), 2..4),

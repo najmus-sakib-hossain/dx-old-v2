@@ -272,6 +272,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // Using 3.14 intentionally for test data
     fn test_dx_llm_value_display() {
         assert_eq!(format!("{}", DxLlmValue::Str("hello".to_string())), "hello");
         assert_eq!(format!("{}", DxLlmValue::Num(42.0)), "42");
