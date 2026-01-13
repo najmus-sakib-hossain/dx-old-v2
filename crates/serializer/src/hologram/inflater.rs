@@ -166,8 +166,8 @@ impl Inflater {
         };
 
         // Table row: >val|val|val
-        if trimmed.starts_with('>') {
-            let values = trimmed[1..].split('|').map(|s| s.trim().to_string()).collect();
+        if let Some(rest) = trimmed.strip_prefix('>') {
+            let values = rest.split('|').map(|s| s.trim().to_string()).collect();
             return DenseElement::TableRow { values };
         }
 
@@ -393,8 +393,8 @@ impl Inflater {
         let mappings = Mappings::get();
 
         // Handle prefix inheritance (^key)
-        let (prefix, rest) = if key.starts_with('^') {
-            ("^", &key[1..])
+        let (prefix, rest) = if let Some(stripped) = key.strip_prefix('^') {
+            ("^", stripped)
         } else {
             ("", key)
         };
@@ -585,8 +585,8 @@ impl Inflater {
         }
 
         // Reference: *ref → →ref
-        if v.starts_with('*') {
-            return format!("{}{}", self.config.arrow_char, &v[1..]);
+        if let Some(rest) = v.strip_prefix('*') {
+            return format!("{}{}", self.config.arrow_char, rest);
         }
 
         // Quoted string - show without quotes for simple strings
@@ -606,6 +606,8 @@ impl Inflater {
 struct TableContext {
     key: String,
     columns: Vec<String>,
+    // Reserved for future table validation (row count verification)
+    #[allow(dead_code)]
     expected_rows: usize,
     rows: Vec<Vec<String>>,
     comment: Option<CommentAnchor>,

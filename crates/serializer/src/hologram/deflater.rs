@@ -46,6 +46,8 @@ use std::fmt::Write;
 
 /// Deflater: Transforms human-pretty format to LLM-dense format
 pub struct Deflater {
+    // Reserved for future configuration options (e.g., custom mappings, output style)
+    #[allow(dead_code)]
     config: HologramConfig,
 }
 
@@ -138,15 +140,15 @@ impl Deflater {
         }
 
         // Comment: // text
-        if trimmed.starts_with("//") {
-            let text = trimmed[2..].trim().to_string();
+        if let Some(rest) = trimmed.strip_prefix("//") {
+            let text = rest.trim().to_string();
             return PrettyElement::Comment { text };
         }
 
         // Section marker: ▼ key or ▾ key or > key (ASCII mode)
         if trimmed.starts_with('▼') || trimmed.starts_with('▾') || trimmed.starts_with("> ") {
-            let content = if trimmed.starts_with("> ") {
-                &trimmed[2..]
+            let content = if let Some(rest) = trimmed.strip_prefix("> ") {
+                rest
             } else {
                 &trimmed[3..] // Skip UTF-8 char + space
             }
@@ -193,8 +195,8 @@ impl Deflater {
 
         // Bullet item: • item or - item or · item
         if trimmed.starts_with('•') || trimmed.starts_with("- ") || trimmed.starts_with('·') {
-            let value = if trimmed.starts_with("- ") {
-                trimmed[2..].trim()
+            let value = if let Some(rest) = trimmed.strip_prefix("- ") {
+                rest.trim()
             } else {
                 trimmed[3..].trim() // Skip UTF-8 char + space
             }
@@ -357,8 +359,8 @@ impl Deflater {
             // Bullet item
             if trimmed.starts_with('•') || trimmed.starts_with("- ") || trimmed.starts_with('·')
             {
-                let value = if trimmed.starts_with("- ") {
-                    trimmed[2..].trim()
+                let value = if let Some(rest) = trimmed.strip_prefix("- ") {
+                    rest.trim()
                 } else {
                     // Handle multi-byte chars
                     let char_len = trimmed.chars().next().map(|c| c.len_utf8()).unwrap_or(1);
@@ -504,8 +506,8 @@ impl Deflater {
         }
 
         // Reference arrows: →ref → *ref
-        if v.starts_with('→') {
-            return format!("*{}", &v[3..]); // UTF-8: → is 3 bytes
+        if let Some(rest) = v.strip_prefix('→') {
+            return format!("*{}", rest);
         }
 
         // String with spaces or special chars - quote it
@@ -525,8 +527,8 @@ impl Deflater {
         let mappings = Mappings::get();
 
         // Handle prefix inheritance (^key)
-        let (prefix, rest) = if key.starts_with('^') {
-            ("^", &key[1..])
+        let (prefix, rest) = if let Some(stripped) = key.strip_prefix('^') {
+            ("^", stripped)
         } else {
             ("", key)
         };
@@ -551,10 +553,10 @@ impl Deflater {
 
     /// Find next non-empty, non-comment content
     fn find_next_content<'a>(&self, lines: &[&'a str], from_idx: usize) -> Option<&'a str> {
-        for i in from_idx..lines.len() {
-            let line = lines[i].trim();
-            if !line.is_empty() && !line.starts_with("//") {
-                return Some(line);
+        for line in lines.iter().skip(from_idx) {
+            let trimmed = line.trim();
+            if !trimmed.is_empty() && !trimmed.starts_with("//") {
+                return Some(trimmed);
             }
         }
         None

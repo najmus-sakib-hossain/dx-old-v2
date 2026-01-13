@@ -8,6 +8,9 @@ use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, DxError>;
 
+/// Maximum length for error snippets (characters of context around error)
+pub const MAX_SNIPPET_LENGTH: usize = 50;
+
 /// Source location information for parse errors
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceLocation {
@@ -60,6 +63,33 @@ impl fmt::Display for SourceLocation {
     }
 }
 
+/// Extract a snippet of input around the error location
+///
+/// Returns up to MAX_SNIPPET_LENGTH characters centered around the offset,
+/// with invalid UTF-8 bytes replaced with replacement characters.
+pub fn extract_snippet(input: &[u8], offset: usize) -> String {
+    if input.is_empty() {
+        return String::new();
+    }
+
+    // Clamp offset to valid range
+    let offset = offset.min(input.len().saturating_sub(1));
+
+    // Calculate start and end positions for the snippet
+    let half_len = MAX_SNIPPET_LENGTH / 2;
+    let start = offset.saturating_sub(half_len);
+    let end = (offset + half_len).min(input.len());
+
+    // Extract the slice
+    let slice = &input[start..end];
+
+    // Convert to string, replacing invalid UTF-8
+    String::from_utf8_lossy(slice)
+        .chars()
+        .filter(|c| !c.is_control() || *c == ' ' || *c == '\t')
+        .collect()
+}
+
 /// Magic bytes for DX binary format
 pub const DX_MAGIC: [u8; 2] = [0x5A, 0x44]; // "ZD" in ASCII
 
@@ -83,11 +113,13 @@ pub enum DxError {
     #[error("Unexpected end of input at position {0}")]
     UnexpectedEof(usize),
 
-    /// Parse error with location information
-    #[error("Parse error at {location}: {message}")]
+    /// Parse error with location information and snippet
+    #[error("Parse error at {location}: {message}\n  --> {snippet}")]
     ParseError {
         location: SourceLocation,
         message: String,
+        /// Snippet of the problematic input (up to 50 chars)
+        snippet: String,
     },
 
     /// Invalid syntax at a specific position
@@ -100,8 +132,8 @@ pub enum DxError {
     SchemaError(String),
 
     /// Type mismatch during parsing or conversion
-    #[error("Type mismatch: expected {expected}, got {got}")]
-    TypeMismatch { expected: String, got: String },
+    #[error("Type mismatch: expected {expected}, found {actual}")]
+    TypeMismatch { expected: String, actual: String },
 
     // === Reference Errors ===
     /// Unknown alias reference
@@ -165,7 +197,7 @@ pub enum DxError {
     DecompressionError(String),
 
     // === I/O Errors ===
-    /// General I/O error
+    /// General I/O error (wraps std::io::Error message)
     #[error("IO error: {0}")]
     Io(String),
 
@@ -201,11 +233,33 @@ pub enum DxError {
 }
 
 impl DxError {
-    /// Create a parse error with location information
+    /// Create a parse error with location information and snippet
     pub fn parse_error(input: &[u8], offset: usize, message: impl Into<String>) -> Self {
         DxError::ParseError {
             location: SourceLocation::from_offset(input, offset),
             message: message.into(),
+            snippet: extract_snippet(input, offset),
+        }
+    }
+
+    /// Create a parse error with explicit location and snippet
+    pub fn parse_error_with_location(
+        location: SourceLocation,
+        message: impl Into<String>,
+        snippet: impl Into<String>,
+    ) -> Self {
+        DxError::ParseError {
+            location,
+            message: message.into(),
+            snippet: snippet.into(),
+        }
+    }
+
+    /// Create a type mismatch error
+    pub fn type_mismatch(expected: impl Into<String>, actual: impl Into<String>) -> Self {
+        DxError::TypeMismatch {
+            expected: expected.into(),
+            actual: actual.into(),
         }
     }
 
@@ -289,6 +343,24 @@ impl DxError {
         }
     }
 
+    /// Get the snippet if available
+    pub fn snippet(&self) -> Option<&str> {
+        match self {
+            DxError::ParseError { snippet, .. } => Some(snippet),
+            _ => None,
+        }
+    }
+
+    /// Get line number if available (1-indexed)
+    pub fn line(&self) -> Option<usize> {
+        self.location().map(|loc| loc.line)
+    }
+
+    /// Get column number if available (1-indexed)
+    pub fn column(&self) -> Option<usize> {
+        self.location().map(|loc| loc.column)
+    }
+
     /// Check if this is a recoverable error
     pub fn is_recoverable(&self) -> bool {
         matches!(
@@ -354,13 +426,52 @@ mod tests {
         let input = b"key: value\nbad line here";
         let err = DxError::parse_error(input, 15, "unexpected token");
 
-        if let DxError::ParseError { location, message } = &err {
+        if let DxError::ParseError {
+            location,
+            message,
+            snippet,
+        } = &err
+        {
             assert_eq!(location.line, 2);
             assert_eq!(location.column, 5);
             assert_eq!(message, "unexpected token");
+            assert!(!snippet.is_empty());
         } else {
             panic!("Expected ParseError");
         }
+    }
+
+    #[test]
+    fn test_parse_error_snippet() {
+        let input = b"key: value\nbad line here with more content";
+        let err = DxError::parse_error(input, 15, "unexpected token");
+
+        let snippet = err.snippet().unwrap();
+        assert!(!snippet.is_empty());
+        assert!(snippet.len() <= MAX_SNIPPET_LENGTH);
+    }
+
+    #[test]
+    fn test_extract_snippet() {
+        let input = b"hello world this is a test";
+        let snippet = extract_snippet(input, 6);
+        assert!(!snippet.is_empty());
+        assert!(snippet.contains("world"));
+    }
+
+    #[test]
+    fn test_extract_snippet_empty_input() {
+        let input = b"";
+        let snippet = extract_snippet(input, 0);
+        assert!(snippet.is_empty());
+    }
+
+    #[test]
+    fn test_type_mismatch_error() {
+        let err = DxError::type_mismatch("int", "string");
+        let msg = err.to_string();
+        assert!(msg.contains("expected int"));
+        assert!(msg.contains("found string"));
     }
 
     #[test]
@@ -382,5 +493,92 @@ mod tests {
         assert_eq!(DxError::UnexpectedEof(42).offset(), Some(42));
         assert_eq!(DxError::utf8_error(10).offset(), Some(10));
         assert_eq!(DxError::SchemaError("test".into()).offset(), None);
+    }
+
+    #[test]
+    fn test_error_line_column() {
+        let input = b"line1\nline2\nline3";
+        let err = DxError::parse_error(input, 8, "test");
+
+        assert_eq!(err.line(), Some(2));
+        assert_eq!(err.column(), Some(3));
+    }
+
+    #[test]
+    fn test_error_line_column_none() {
+        let err = DxError::SchemaError("test".into());
+        assert_eq!(err.line(), None);
+        assert_eq!(err.column(), None);
+    }
+
+    #[test]
+    fn test_std_error_implementation() {
+        // Verify that DxError implements std::error::Error
+        fn assert_error<E: std::error::Error>(_: &E) {}
+
+        let err = DxError::parse_error(b"test input", 5, "test error");
+        assert_error(&err);
+
+        let err = DxError::type_mismatch("int", "string");
+        assert_error(&err);
+
+        let err = DxError::utf8_error(10);
+        assert_error(&err);
+
+        let err = DxError::Io("file not found".to_string());
+        assert_error(&err);
+    }
+
+    #[test]
+    fn test_error_display_is_actionable() {
+        // Parse error should include location and snippet
+        let input = b"key: value\nbad line here";
+        let err = DxError::parse_error(input, 15, "unexpected token");
+        let msg = err.to_string();
+        assert!(msg.contains("line"));
+        assert!(msg.contains("column"));
+        assert!(msg.contains("unexpected token"));
+
+        // Type mismatch should include both types
+        let err = DxError::type_mismatch("integer", "string");
+        let msg = err.to_string();
+        assert!(msg.contains("integer"));
+        assert!(msg.contains("string"));
+
+        // Buffer error should include sizes
+        let err = DxError::buffer_too_small(100, 50);
+        let msg = err.to_string();
+        assert!(msg.contains("100"));
+        assert!(msg.contains("50"));
+
+        // Security limit errors should include limits
+        let err = DxError::input_too_large(200_000_000);
+        let msg = err.to_string();
+        assert!(msg.contains("200000000"));
+        assert!(msg.contains(&MAX_INPUT_SIZE.to_string()));
+    }
+
+    #[test]
+    fn test_error_from_io() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
+        let dx_err: DxError = io_err.into();
+        match dx_err {
+            DxError::Io(msg) => assert!(msg.contains("not found")),
+            _ => panic!("Expected Io error"),
+        }
+    }
+
+    #[test]
+    fn test_error_from_utf8() {
+        // Create invalid UTF-8
+        let invalid = vec![0xFF, 0xFE];
+        let result = std::str::from_utf8(&invalid);
+        if let Err(utf8_err) = result {
+            let dx_err: DxError = utf8_err.into();
+            match dx_err {
+                DxError::Utf8Error { offset } => assert_eq!(offset, 0),
+                _ => panic!("Expected Utf8Error"),
+            }
+        }
     }
 }

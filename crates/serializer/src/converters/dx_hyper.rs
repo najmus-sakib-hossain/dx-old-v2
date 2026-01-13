@@ -309,25 +309,23 @@ impl DxHyperEncoder {
         }
 
         // Check if uniform table
-        if let Some(first_obj) = arr.first() {
-            if let DxValue::Object(first_map) = first_obj {
-                let is_uniform = arr.iter().all(|item| {
-                    if let DxValue::Object(map) = item {
-                        map.fields.len() == first_map.fields.len()
-                            && map
-                                .fields
-                                .iter()
-                                .zip(first_map.fields.iter())
-                                .all(|((k1, _), (k2, _))| k1 == k2)
-                    } else {
-                        false
-                    }
-                });
-
-                if is_uniform && first_map.fields.len() > 1 {
-                    self.encode_table(arr);
-                    return;
+        if let Some(DxValue::Object(first_map)) = arr.first() {
+            let is_uniform = arr.iter().all(|item| {
+                if let DxValue::Object(map) = item {
+                    map.fields.len() == first_map.fields.len()
+                        && map
+                            .fields
+                            .iter()
+                            .zip(first_map.fields.iter())
+                            .all(|((k1, _), (k2, _))| k1 == k2)
+                } else {
+                    false
                 }
+            });
+
+            if is_uniform && first_map.fields.len() > 1 {
+                self.encode_table(arr);
+                return;
             }
         }
 
@@ -521,6 +519,8 @@ impl DxHyperDecoder {
         }))
     }
 
+// Methods reserved for future full decoder implementation
+    #[allow(dead_code)]
     fn parse_object(&mut self) -> Result<DxValue> {
         let mut obj = DxObject::new();
 
@@ -729,6 +729,8 @@ impl DxHyperDecoder {
         }
     }
 
+    // Reserved for future full decoder implementation
+    #[allow(dead_code)]
     fn is_at_end(&self) -> bool {
         self.pos >= self.input.len()
     }

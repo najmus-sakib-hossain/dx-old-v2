@@ -6,9 +6,10 @@ use indexmap::IndexMap;
 use std::fmt;
 
 /// A value in the dx format
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum DxValue {
     /// Null value (empty string in output)
+    #[default]
     Null,
     /// Boolean value (true/false)
     Bool(bool),
@@ -167,12 +168,6 @@ impl DxValue {
             DxValue::Object(obj) => Some(obj),
             _ => None,
         }
-    }
-}
-
-impl Default for DxValue {
-    fn default() -> Self {
-        DxValue::Null
     }
 }
 

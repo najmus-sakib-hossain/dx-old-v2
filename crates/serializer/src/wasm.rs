@@ -236,6 +236,8 @@ impl Default for SerializerConfig {
 /// with validation support. Uses the llm module for format conversion.
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub struct DxSerializer {
+    // Reserved for future configuration options (e.g., custom formatting, validation rules)
+    #[allow(dead_code)]
     config: SerializerConfig,
 }
 
@@ -674,16 +676,19 @@ pub fn dx_to_toon_wasm(dx: &str) -> Result<String, JsValue> {
 }
 
 // Helper functions for format conversion (non-WASM)
+// Reserved for future public API to convert DxValue to various formats
 
 use crate::types::DxValue;
 
 /// Convert DxValue to JSON string
+#[allow(dead_code)]
 fn dx_value_to_json(value: &DxValue) -> Result<String, String> {
     let json_value = dx_value_to_serde_json(value)?;
     serde_json::to_string_pretty(&json_value).map_err(|e| format!("JSON serialization error: {}", e))
 }
 
 /// Convert DxValue to serde_json::Value
+#[allow(dead_code)]
 fn dx_value_to_serde_json(value: &DxValue) -> Result<serde_json::Value, String> {
     match value {
         DxValue::Null => Ok(serde_json::Value::Null),
@@ -725,12 +730,14 @@ fn dx_value_to_serde_json(value: &DxValue) -> Result<serde_json::Value, String> 
 }
 
 /// Convert DxValue to YAML string
+#[allow(dead_code)]
 fn dx_value_to_yaml(value: &DxValue) -> Result<String, String> {
     let mut output = String::new();
     dx_value_to_yaml_impl(value, &mut output, 0)?;
     Ok(output)
 }
 
+#[allow(dead_code)]
 fn dx_value_to_yaml_impl(value: &DxValue, output: &mut String, indent: usize) -> Result<(), String> {
     let indent_str = "  ".repeat(indent);
 
@@ -807,6 +814,7 @@ fn dx_value_to_yaml_impl(value: &DxValue, output: &mut String, indent: usize) ->
 }
 
 /// Convert DxValue to TOML string
+#[allow(dead_code)]
 fn dx_value_to_toml(value: &DxValue) -> Result<String, String> {
     let mut output = String::new();
     
@@ -861,6 +869,7 @@ fn dx_value_to_toml(value: &DxValue) -> Result<String, String> {
     Ok(output)
 }
 
+#[allow(dead_code)]
 fn dx_value_to_toml_value(value: &DxValue, output: &mut String) -> Result<(), String> {
     match value {
         DxValue::Null => output.push_str("\"\""),

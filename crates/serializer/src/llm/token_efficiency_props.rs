@@ -14,9 +14,10 @@
 //! output SHALL be at most one-third (≤33%) of the token count of the equivalent TOON format output.
 
 #[cfg(test)]
+#[cfg(feature = "legacy")]
 mod property_tests {
-    use crate::converters::dx_ultra::encode_ultra;
-    use crate::llm::tokens::{TokenCounter, ModelType};
+    use crate::legacy::dx_ultra::encode_ultra;
+    use crate::llm::tokens::{ModelType, TokenCounter};
     use crate::types::{DxArray, DxObject, DxValue};
     use proptest::prelude::*;
 

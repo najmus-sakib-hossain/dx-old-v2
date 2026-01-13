@@ -26,7 +26,6 @@ path = "src/lib.rs"
 crate-type = ["rlib"]
 
 [dependencies]
-dx-safety = { path = "../dx/dx-safety" }
 bytemuck = { version = "1.18", features = ["derive"] }
 bytes = "1.5"
 rustc-hash = "1.1"
@@ -79,7 +78,9 @@ async-io = ["io-uring", "windows-sys"]
 tiktoken = ["tiktoken-rs"]
 tokenizers-hf = ["tokenizers"]
 token-counting = ["tiktoken", "tokenizers-hf"]
-full = ["converters", "compression", "async-io", "watch", "token-counting"]
+# Legacy formats (DX-Ultra, DX-Hyper, DX-Apex) - use only for backward compatibility
+legacy = []
+full = ["converters", "compression", "async-io", "watch", "token-counting", "legacy"]
 
 [[bench]]
 name = "dx_vs_toon"

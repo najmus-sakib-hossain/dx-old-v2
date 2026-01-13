@@ -2,9 +2,20 @@
 ///
 /// This demonstrates how DX-Hyper achieves 5× better token efficiency than TOON
 /// using only keyboard characters and aggressive compression techniques.
-use serializer::converters::dx_hyper::{decode_hyper, encode_hyper};
+///
+/// Note: This example requires the `legacy` feature to be enabled.
+/// Run with: cargo run --example dx_hyper_demo --features legacy
+#[cfg(feature = "legacy")]
+use serializer::legacy::dx_hyper::{decode_hyper, encode_hyper};
 use serializer::types::{DxArray, DxObject, DxValue};
 
+#[cfg(not(feature = "legacy"))]
+fn main() {
+    println!("This example requires the 'legacy' feature.");
+    println!("Run with: cargo run --example dx_hyper_demo --features legacy");
+}
+
+#[cfg(feature = "legacy")]
 fn main() {
     println!("╔═══════════════════════════════════════════════════════════╗");
     println!("║     DX-Hyper: 5× Token Efficiency Demonstration          ║");
@@ -20,6 +31,7 @@ fn main() {
 }
 
 /// Demo 1: TOON's signature hikes example
+#[cfg(feature = "legacy")]
 fn demo_hikes_example() {
     println!("📊 DEMO 1: Hiking Data (TOON's Signature Example)\n");
 
@@ -89,6 +101,7 @@ hikes[3]{id,name,distanceKm,elevationGain,who,sunny}:
     );
 }
 
+#[cfg(feature = "legacy")]
 fn make_hikes_data() -> DxValue {
     let mut root = DxObject::new();
 
@@ -155,6 +168,7 @@ fn make_hikes_data() -> DxValue {
 }
 
 /// Demo 2: Employee records with large dataset
+#[cfg(feature = "legacy")]
 fn demo_employee_records() {
     println!("📊 DEMO 2: Employee Records (Large Dataset)\n");
 
@@ -203,6 +217,7 @@ fn demo_employee_records() {
     }
 }
 
+#[cfg(feature = "legacy")]
 fn make_employee_data(count: usize) -> DxValue {
     let mut employees = Vec::new();
 
@@ -230,6 +245,7 @@ fn make_employee_data(count: usize) -> DxValue {
 }
 
 /// Demo 3: Complex nested configuration
+#[cfg(feature = "legacy")]
 fn demo_complex_config() {
     println!("📊 DEMO 3: Complex Nested Configuration\n");
 
@@ -259,6 +275,7 @@ fn demo_complex_config() {
     }
 }
 
+#[cfg(feature = "legacy")]
 fn make_complex_config() -> DxValue {
     let mut root = DxObject::new();
 
@@ -297,6 +314,7 @@ fn make_complex_config() -> DxValue {
 }
 
 /// Demo 4: Compression features showcase
+#[cfg(feature = "legacy")]
 fn demo_compression_features() {
     println!("📊 DEMO 4: Compression Features Showcase\n");
 
@@ -332,6 +350,7 @@ fn demo_compression_features() {
 }
 
 /// Estimate GPT-5 o200k_base tokens (rough approximation)
+#[cfg(feature = "legacy")]
 fn estimate_tokens(text: &str) -> usize {
     // GPT-5 o200k_base: ~0.75 tokens per byte on average
     // More accurate: count alphanumeric vs special chars
@@ -352,6 +371,7 @@ fn estimate_tokens(text: &str) -> usize {
     (tokens as f64 * 0.75) as usize
 }
 
+#[cfg(feature = "legacy")]
 fn estimate_tokens_size(byte_size: usize) -> usize {
     (byte_size as f64 * 0.75) as usize
 }

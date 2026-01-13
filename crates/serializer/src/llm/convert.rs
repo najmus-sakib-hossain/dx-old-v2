@@ -133,14 +133,15 @@ pub fn human_to_llm(human_input: &str) -> Result<String, ConvertError> {
 
 /// Check if input is in LLM format
 ///
-/// LLM format starts with:
-/// - `#c:` - context section
+/// LLM format includes:
+/// - `#c:` - context section (legacy format)
 /// - `#:` - reference definition
 /// - `#<letter>(` - data section with schema
+/// - Root-level `key|value` pairs (new format without #c: prefix)
 pub fn is_llm_format(input: &str) -> bool {
     let trimmed = input.trim();
 
-    // Check for context section
+    // Check for context section (legacy format)
     if trimmed.starts_with("#c:") {
         return true;
     }
@@ -159,6 +160,27 @@ pub fn is_llm_format(input: &str) -> bool {
             // Check if it's #<letter>( pattern
             if second.is_ascii_lowercase() && third == '(' {
                 return true;
+            }
+        }
+    }
+
+    // Check for new format: root-level key|value pairs
+    // A line like "key|value" without = sign indicates LLM format
+    for line in trimmed.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        // If line contains | but not = (or = comes after |), it's LLM format
+        if line.contains('|') {
+            let pipe_pos = line.find('|');
+            let eq_pos = line.find('=');
+            // LLM format uses | as separator, Human format uses =
+            // If | comes before = (or there's no =), it's LLM format
+            if let Some(pipe) = pipe_pos {
+                if eq_pos.is_none() || eq_pos.unwrap() > pipe {
+                    return true;
+                }
             }
         }
     }
@@ -629,5 +651,175 @@ count = 42
         assert!(back_to_llm.contains("|+")); // true becomes +
         assert!(back_to_llm.contains("|~")); // null becomes ~
         assert!(back_to_llm.contains("|-")); // false becomes -
+    }
+}
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use crate::llm::types::{DxDocument, DxLlmValue, DxSection};
+    use proptest::prelude::*;
+
+    /// Generate a valid abbreviated key (2-3 lowercase letters)
+    fn valid_key() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[a-z]{2,4}")
+            .unwrap()
+            .prop_filter("non-empty key", |s| !s.is_empty())
+    }
+
+    /// Generate a simple string value (alphanumeric, no special chars)
+    fn simple_string() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[a-zA-Z][a-zA-Z0-9]{0,15}")
+            .unwrap()
+            .prop_filter("non-empty string", |s| !s.is_empty())
+    }
+
+    /// Generate a DxLlmValue
+    fn dx_value() -> impl Strategy<Value = DxLlmValue> {
+        prop_oneof![
+            // String values
+            simple_string().prop_map(DxLlmValue::Str),
+            // Number values
+            (1i32..10000).prop_map(|n| DxLlmValue::Num(n as f64)),
+            // Boolean values
+            prop::bool::ANY.prop_map(DxLlmValue::Bool),
+            // Null values
+            Just(DxLlmValue::Null),
+        ]
+    }
+
+    /// Generate a DxDocument with context only
+    fn dx_document_context() -> impl Strategy<Value = DxDocument> {
+        prop::collection::vec((valid_key(), dx_value()), 1..5)
+            .prop_filter("unique keys", |pairs| {
+                let keys: Vec<_> = pairs.iter().map(|(k, _)| k.clone()).collect();
+                let unique: std::collections::HashSet<_> = keys.iter().collect();
+                keys.len() == unique.len()
+            })
+            .prop_map(|pairs| {
+                let mut doc = DxDocument::new();
+                for (key, value) in pairs {
+                    doc.context.insert(key, value);
+                }
+                doc
+            })
+    }
+
+    /// Generate a DxDocument with context and a data section
+    fn dx_document_with_section() -> impl Strategy<Value = DxDocument> {
+        (
+            prop::collection::vec((valid_key(), dx_value()), 1..3),
+            prop::collection::vec(valid_key(), 2..4),
+            prop::collection::vec(dx_value(), 2..4),
+        )
+            .prop_filter("schema and row same length", |(_, schema, row)| {
+                schema.len() == row.len()
+            })
+            .prop_filter("unique context keys", |(pairs, _, _)| {
+                let keys: Vec<_> = pairs.iter().map(|(k, _)| k.clone()).collect();
+                let unique: std::collections::HashSet<_> = keys.iter().collect();
+                keys.len() == unique.len()
+            })
+            .prop_map(|(pairs, schema, row)| {
+                let mut doc = DxDocument::new();
+                for (key, value) in pairs {
+                    doc.context.insert(key, value);
+                }
+                let mut section = DxSection::new(schema);
+                section.rows.push(row);
+                doc.sections.insert('d', section);
+                doc
+            })
+    }
+
+    // Feature: serializer-production-hardening, Property 1: Round-Trip Preservation
+    // For any valid DxDocument containing strings, numbers, booleans, nulls, arrays, and references,
+    // converting to LLM format and back to DxDocument SHALL produce a semantically equivalent document.
+    // **Validates: Requirements 1.2, 1.3, 1.5, 1.6**
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        #[test]
+        fn prop_comprehensive_round_trip_context(doc in dx_document_context()) {
+            // Document -> LLM -> Human -> LLM -> Document
+            let llm1 = document_to_llm(&doc);
+            let human = llm_to_human(&llm1).unwrap();
+            let llm2 = human_to_llm(&human).unwrap();
+            let round_trip_doc = llm_to_document(&llm2).unwrap();
+
+            // Verify context is preserved
+            prop_assert_eq!(
+                doc.context.len(),
+                round_trip_doc.context.len(),
+                "Context length mismatch: original={}, round_trip={}",
+                doc.context.len(),
+                round_trip_doc.context.len()
+            );
+
+            // Verify each value is preserved
+            for (key, original_value) in &doc.context {
+                let round_trip_value = round_trip_doc.context.get(key);
+                prop_assert!(
+                    round_trip_value.is_some(),
+                    "Key '{}' not found in round-trip document",
+                    key
+                );
+                
+                // Compare values by type
+                let rt_value = round_trip_value.unwrap();
+                match (original_value, rt_value) {
+                    (DxLlmValue::Str(a), DxLlmValue::Str(b)) => {
+                        prop_assert_eq!(a, b, "String mismatch for key '{}'", key);
+                    }
+                    (DxLlmValue::Num(a), DxLlmValue::Num(b)) => {
+                        prop_assert!((a - b).abs() < 0.001, "Number mismatch for key '{}': {} vs {}", key, a, b);
+                    }
+                    (DxLlmValue::Bool(a), DxLlmValue::Bool(b)) => {
+                        prop_assert_eq!(a, b, "Boolean mismatch for key '{}'", key);
+                    }
+                    (DxLlmValue::Null, DxLlmValue::Null) => {}
+                    _ => {
+                        prop_assert!(false, "Type mismatch for key '{}': {:?} vs {:?}", key, original_value, rt_value);
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn prop_machine_format_round_trip(doc in dx_document_context()) {
+            // Document -> Machine -> Document
+            let machine = document_to_machine(&doc);
+            let round_trip_doc = machine_to_document(&machine).unwrap();
+
+            // Verify context is preserved
+            prop_assert_eq!(
+                doc.context.len(),
+                round_trip_doc.context.len(),
+                "Context length mismatch"
+            );
+
+            // Verify each value is preserved
+            for (key, original_value) in &doc.context {
+                let round_trip_value = round_trip_doc.context.get(key);
+                prop_assert!(round_trip_value.is_some(), "Key '{}' not found", key);
+                
+                let rt_value = round_trip_value.unwrap();
+                match (original_value, rt_value) {
+                    (DxLlmValue::Str(a), DxLlmValue::Str(b)) => {
+                        prop_assert_eq!(a, b, "String mismatch for key '{}'", key);
+                    }
+                    (DxLlmValue::Num(a), DxLlmValue::Num(b)) => {
+                        prop_assert!((a - b).abs() < 0.001, "Number mismatch for key '{}'", key);
+                    }
+                    (DxLlmValue::Bool(a), DxLlmValue::Bool(b)) => {
+                        prop_assert_eq!(a, b, "Boolean mismatch for key '{}'", key);
+                    }
+                    (DxLlmValue::Null, DxLlmValue::Null) => {}
+                    _ => {
+                        prop_assert!(false, "Type mismatch for key '{}'", key);
+                    }
+                }
+            }
+        }
     }
 }

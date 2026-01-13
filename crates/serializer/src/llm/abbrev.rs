@@ -382,8 +382,7 @@ impl AbbrevDict {
         add("err", "error");
         add("lint", "linter");
 
-        // Drop the `add` closure to release the mutable borrow
-        drop(add);
+        // End the scope of `add` closure to release the mutable borrow
 
         // === Short aliases (expand only, don't affect compression) ===
         // "v" expands to "version" but "version" compresses to "vr"

@@ -298,14 +298,14 @@ impl LlmParser {
         }
 
         // Reference pointer
-        if s.starts_with('^') {
-            return DxLlmValue::Ref(s[1..].to_string());
+        if let Some(rest) = s.strip_prefix('^') {
+            return DxLlmValue::Ref(rest.to_string());
         }
 
         // Inline array
-        if s.starts_with('*') {
+        if let Some(rest) = s.strip_prefix('*') {
             let items: Vec<DxLlmValue> =
-                s[1..].split(',').map(|item| Self::parse_value(item.trim())).collect();
+                rest.split(',').map(|item| Self::parse_value(item.trim())).collect();
             return DxLlmValue::Arr(items);
         }
 

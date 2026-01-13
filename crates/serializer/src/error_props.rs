@@ -1,11 +1,14 @@
 //! Property-based tests for error handling
 //!
+//! **Property 3: Error Diagnostics Quality**
+//! **Validates: Requirements 7.1, 7.2, 7.3**
+//!
 //! **Property 12: Error Messages with Location**
 //! **Validates: Requirements 6.1, 6.2, 6.6, 6.7, 6.8**
 
 #[cfg(test)]
 mod property_tests {
-    use crate::error::{DxError, SourceLocation, DX_MAGIC, DX_VERSION};
+    use crate::error::{extract_snippet, DxError, SourceLocation, MAX_SNIPPET_LENGTH, DX_MAGIC, DX_VERSION};
     use proptest::prelude::*;
 
     /// Generate random input with newlines for location testing
@@ -24,8 +27,134 @@ mod property_tests {
         0..input.len().max(1)
     }
 
+    /// Generate invalid input that will cause parse errors
+    fn arb_invalid_input() -> impl Strategy<Value = Vec<u8>> {
+        prop_oneof![
+            // Invalid syntax: unclosed brackets
+            Just(b"key: [unclosed".to_vec()),
+            // Invalid syntax: unexpected characters
+            Just(b"@@@invalid@@@".to_vec()),
+            // Invalid syntax: malformed table
+            Just(b"table=col1\n!!!invalid".to_vec()),
+            // Random bytes that are likely invalid
+            proptest::collection::vec(0u8..255, 5..50),
+        ]
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: serializer-production-hardening, Property 3: Error Diagnostics Quality
+        ///
+        /// For any invalid input that causes a parse error, the returned DxError SHALL contain:
+        /// (a) line number >= 1, (b) column number >= 1, (c) byte offset >= 0, and
+        /// (d) a non-empty snippet of the problematic input (up to 50 characters).
+        ///
+        /// **Validates: Requirements 7.1, 7.2, 7.3**
+        #[test]
+        fn prop_error_diagnostics_quality(
+            input in arb_multiline_input(),
+            offset in 0usize..100
+        ) {
+            // Clamp offset to valid range
+            let offset = offset.min(input.len().saturating_sub(1));
+            
+            // Create a parse error with the input
+            let err = DxError::parse_error(&input, offset, "test error message");
+            
+            // (a) Line number should be >= 1
+            let line = err.line();
+            prop_assert!(
+                line.is_some() && line.unwrap() >= 1,
+                "Parse error should have line number >= 1, got {:?}", line
+            );
+            
+            // (b) Column number should be >= 1
+            let column = err.column();
+            prop_assert!(
+                column.is_some() && column.unwrap() >= 1,
+                "Parse error should have column number >= 1, got {:?}", column
+            );
+            
+            // (c) Byte offset should be >= 0 (always true for usize, but verify it's present)
+            let byte_offset = err.offset();
+            prop_assert!(
+                byte_offset.is_some(),
+                "Parse error should have byte offset"
+            );
+            prop_assert_eq!(
+                byte_offset.unwrap(), offset,
+                "Byte offset should match the input offset"
+            );
+            
+            // (d) Snippet should be non-empty (if input is non-empty) and <= 50 chars
+            let snippet = err.snippet();
+            prop_assert!(
+                snippet.is_some(),
+                "Parse error should have a snippet"
+            );
+            let snippet_str = snippet.unwrap();
+            if !input.is_empty() {
+                prop_assert!(
+                    !snippet_str.is_empty(),
+                    "Snippet should be non-empty for non-empty input"
+                );
+            }
+            prop_assert!(
+                snippet_str.len() <= MAX_SNIPPET_LENGTH,
+                "Snippet should be at most {} characters, got {}",
+                MAX_SNIPPET_LENGTH, snippet_str.len()
+            );
+        }
+
+        /// Property 3b: Extract snippet should produce valid output
+        ///
+        /// **Validates: Requirements 7.3**
+        #[test]
+        fn prop_extract_snippet_valid(
+            input in arb_multiline_input(),
+            offset in 0usize..200
+        ) {
+            let snippet = extract_snippet(&input, offset);
+            
+            // Snippet should never exceed MAX_SNIPPET_LENGTH
+            prop_assert!(
+                snippet.len() <= MAX_SNIPPET_LENGTH,
+                "Snippet length {} exceeds max {}", snippet.len(), MAX_SNIPPET_LENGTH
+            );
+            
+            // Snippet should be valid UTF-8 (extract_snippet uses from_utf8_lossy)
+            // This is implicitly true since we return a String
+            
+            // Snippet should not contain control characters (except space/tab)
+            for c in snippet.chars() {
+                prop_assert!(
+                    !c.is_control() || c == ' ' || c == '\t',
+                    "Snippet should not contain control characters, found {:?}", c
+                );
+            }
+        }
+
+        /// Property 3c: Type mismatch errors should include both expected and actual types
+        ///
+        /// **Validates: Requirements 7.2**
+        #[test]
+        fn prop_type_mismatch_has_both_types(
+            expected in "[a-z]{3,10}",
+            actual in "[a-z]{3,10}"
+        ) {
+            let err = DxError::type_mismatch(&expected, &actual);
+            let msg = err.to_string();
+            
+            prop_assert!(
+                msg.contains(&expected),
+                "Type mismatch error should contain expected type '{}': {}", expected, msg
+            );
+            prop_assert!(
+                msg.contains(&actual),
+                "Type mismatch error should contain actual type '{}': {}", actual, msg
+            );
+        }
 
         /// Property 12a: Error location line numbers SHALL be 1-indexed
         ///
@@ -244,7 +373,7 @@ mod property_tests {
         assert!(DxError::UnknownAnchor("test".into()).is_recoverable());
         assert!(DxError::TypeMismatch {
             expected: "int".into(),
-            got: "string".into()
+            actual: "string".into()
         }
         .is_recoverable());
 

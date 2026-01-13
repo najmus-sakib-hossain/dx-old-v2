@@ -867,15 +867,15 @@ mod error_quality_props {
 
                 // Check that error contains type information
                 match &e {
-                    DxError::TypeMismatch { expected, got } => {
+                    DxError::TypeMismatch { expected, actual } => {
                         prop_assert!(!expected.is_empty(), "Expected type should not be empty");
-                        prop_assert!(!got.is_empty(), "Got type should not be empty");
+                        prop_assert!(!actual.is_empty(), "Actual type should not be empty");
                         prop_assert!(
                             error_msg.contains(expected),
                             "Error message should contain expected type: {}", error_msg
                         );
                         prop_assert!(
-                            error_msg.contains(got),
+                            error_msg.contains(actual),
                             "Error message should contain actual type: {}", error_msg
                         );
                     }
@@ -910,9 +910,9 @@ mod error_quality_props {
                     DxError::SchemaError(msg) => {
                         prop_assert!(!msg.is_empty(), "Schema error message should not be empty");
                     }
-                    DxError::TypeMismatch { expected, got } => {
+                    DxError::TypeMismatch { expected, actual } => {
                         prop_assert!(!expected.is_empty(), "Expected type should not be empty");
-                        prop_assert!(!got.is_empty(), "Got type should not be empty");
+                        prop_assert!(!actual.is_empty(), "Actual type should not be empty");
                     }
                     _ => {
                         // Other error types are acceptable

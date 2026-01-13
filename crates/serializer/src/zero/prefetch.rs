@@ -84,6 +84,8 @@ pub unsafe fn prefetch_range(ptr: *const u8, size: usize, hint: PrefetchHint) {
 /// improving cache hit rate for sequential access patterns.
 pub struct PrefetchIter<I, T> {
     inner: I,
+    // Reserved for future adaptive prefetching based on access patterns
+    #[allow(dead_code)]
     lookahead: usize,
     _marker: std::marker::PhantomData<T>,
 }

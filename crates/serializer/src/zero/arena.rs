@@ -21,7 +21,8 @@ pub struct DxArena {
     buffer: Vec<u8>,
     /// Current write position
     offset: usize,
-    /// Capacity for auto-resize
+    /// Capacity for auto-resize (reserved for future auto-grow feature)
+    #[allow(dead_code)]
     initial_capacity: usize,
 }
 

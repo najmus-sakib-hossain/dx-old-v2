@@ -224,6 +224,8 @@ impl HumanFormatter {
     }
 
     /// Format references as [stack] section
+    /// Reserved for future human format output that includes reference sections
+    #[allow(dead_code)]
     fn format_references(&self, refs: &HashMap<String, String>) -> String {
         let mut lines: Vec<String> = Vec::new();
         lines.push("[stack]".to_string());

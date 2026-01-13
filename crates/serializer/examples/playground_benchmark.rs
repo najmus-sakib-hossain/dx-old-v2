@@ -1,4 +1,5 @@
-use serializer::converters::dx_hyper::{decode_hyper, encode_hyper};
+#[cfg(feature = "legacy")]
+use serializer::legacy::dx_hyper::{decode_hyper, encode_hyper};
 /// DX-Serializer Playground Benchmark
 ///
 /// Takes dx-human.dx and creates:
@@ -7,7 +8,10 @@ use serializer::converters::dx_hyper::{decode_hyper, encode_hyper};
 /// 3. machine.dx (DX-Zero - binary)
 ///
 /// Then benchmarks all three formats!
+///
+/// Note: This example requires the `legacy` feature to be enabled.
 use serializer::converters::json::json_to_dx;
+#[cfg(not(feature = "legacy"))]
 use serializer::types::{DxObject, DxValue};
 use std::fs;
 
@@ -225,11 +229,14 @@ fn verify_formats(human: &str, llm: &str, machine: &[u8]) {
     println!("   ✅ Parseable: LLMs can understand");
     println!("   ✅ Compact: {}% of human format size", (llm.len() * 100) / human.len());
 
-    // Test round-trip
+    // Test round-trip (only with legacy feature)
+    #[cfg(feature = "legacy")]
     match decode_hyper(llm) {
         Ok(_) => println!("   ✅ Round-trip: Decodes successfully\n"),
         Err(e) => println!("   ⚠️  Round-trip: Decode error: {}\n", e),
     }
+    #[cfg(not(feature = "legacy"))]
+    println!("   ℹ️  Round-trip: Enable 'legacy' feature to test\n");
 
     println!("🔍 Machine Format (machine.dx):");
     println!("   ✅ Binary: Raw bytes for speed");

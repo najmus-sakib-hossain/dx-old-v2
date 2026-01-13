@@ -102,6 +102,40 @@ impl HumanParser {
                         i += consumed;
                     }
                 }
+            } else if line.contains('=') && !line.starts_with('[') {
+                // V3 format: root-level key-value pairs without [config] header
+                // Parse key = value at root level as context
+                if let Some((key, value)) = self.parse_key_value(line)? {
+                    let compressed_key = self.abbrev.compress(&key);
+                    doc.context.insert(compressed_key, value);
+                }
+                i += 1;
+            } else if line.ends_with(':') && !line.contains('=') {
+                // V3 format: array with list syntax (key: followed by - items)
+                let key = line.trim_end_matches(':').trim();
+                let compressed_key = self.abbrev.compress(key);
+                i += 1;
+                
+                // Collect array items
+                let mut items = Vec::new();
+                while i < lines.len() {
+                    let item_line = lines[i].trim();
+                    if item_line.starts_with("- ") {
+                        let item_value = item_line.strip_prefix("- ").unwrap_or("").trim();
+                        items.push(self.parse_config_value(item_value)?);
+                        i += 1;
+                    } else if item_line.starts_with('-') && item_line.len() > 1 {
+                        let item_value = item_line.strip_prefix('-').unwrap_or("").trim();
+                        items.push(self.parse_config_value(item_value)?);
+                        i += 1;
+                    } else {
+                        break;
+                    }
+                }
+                
+                if !items.is_empty() {
+                    doc.context.insert(compressed_key, DxLlmValue::Arr(items));
+                }
             } else {
                 i += 1;
             }
@@ -178,10 +212,8 @@ impl HumanParser {
             }
 
             // Parse key = "value"
-            if let Some((key, value)) = self.parse_key_value(line)? {
-                if let DxLlmValue::Str(s) = value {
-                    refs.insert(key, s);
-                }
+            if let Some((key, DxLlmValue::Str(s))) = self.parse_key_value(line)? {
+                refs.insert(key, s);
             }
         }
 
@@ -234,8 +266,8 @@ impl HumanParser {
             return Ok(DxLlmValue::Bool(false));
         }
 
-        // Null
-        if s == "null" {
+        // Null (support both "null" and "none" for compatibility)
+        if s == "null" || s == "none" {
             return Ok(DxLlmValue::Null);
         }
 
@@ -392,15 +424,16 @@ impl HumanParser {
                         .map(|c| c.is_empty() || *c == "↓" || c.trim().is_empty())
                         .unwrap_or(false);
 
-                    if is_continuation && current_row_cells.is_some() {
-                        // Append to current row cells
-                        let current = current_row_cells.as_mut().unwrap();
-                        for (i, cell) in cells.iter().enumerate() {
-                            if i < current.len() && !cell.is_empty() && *cell != "↓" {
-                                if !current[i].is_empty() {
-                                    current[i].push(' ');
+                    if is_continuation {
+                        if let Some(ref mut current) = current_row_cells {
+                            // Append to current row cells
+                            for (i, cell) in cells.iter().enumerate() {
+                                if i < current.len() && !cell.is_empty() && *cell != "↓" {
+                                    if !current[i].is_empty() {
+                                        current[i].push(' ');
+                                    }
+                                    current[i].push_str(cell);
                                 }
-                                current[i].push_str(cell);
                             }
                         }
                     } else {

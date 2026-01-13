@@ -483,7 +483,7 @@ impl<'a> Parser<'a> {
                     _ => {
                         return Err(DxError::TypeMismatch {
                             expected: "int".to_string(),
-                            got: "other".to_string(),
+                            actual: "other".to_string(),
                         });
                     }
                 },
@@ -493,7 +493,7 @@ impl<'a> Parser<'a> {
                     _ => {
                         return Err(DxError::TypeMismatch {
                             expected: "float".to_string(),
-                            got: "other".to_string(),
+                            actual: "other".to_string(),
                         });
                     }
                 },
@@ -503,7 +503,7 @@ impl<'a> Parser<'a> {
                     _ => {
                         return Err(DxError::TypeMismatch {
                             expected: "bool".to_string(),
-                            got: "other".to_string(),
+                            actual: "other".to_string(),
                         });
                     }
                 },
@@ -519,7 +519,7 @@ impl<'a> Parser<'a> {
                         _ => {
                             return Err(DxError::TypeMismatch {
                                 expected: "base62".to_string(),
-                                got: "other".to_string(),
+                                actual: "other".to_string(),
                             });
                         }
                     }

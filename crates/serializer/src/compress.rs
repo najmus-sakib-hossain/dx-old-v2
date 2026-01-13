@@ -53,9 +53,9 @@ pub fn format_machine(human_dx: &str) -> Result<Vec<u8>, String> {
             let value = value.trim();
 
             // Handle prefix inheritance (^)
-            if key.starts_with('^') {
+            if let Some(rest) = key.strip_prefix('^') {
                 output.extend_from_slice(b"^");
-                let rest = key[1..].trim();
+                let rest = rest.trim();
                 let compressed = compress_full_key(rest, mappings);
                 output.extend_from_slice(compressed.as_bytes());
             } else {

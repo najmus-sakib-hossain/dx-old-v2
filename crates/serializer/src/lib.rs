@@ -44,13 +44,34 @@
 //! - Holographic inflate/deflate for editor integration
 //! - Zero-copy binary format with sub-nanosecond field access
 
-// Allow dead_code for API completeness
-#![allow(dead_code)]
+// =============================================================================
+// Crate-level lint configuration
+// =============================================================================
+// Allow unwrap/expect for internal invariants that are guaranteed by construction.
+// The zero-copy binary format uses unsafe for performance-critical paths with
+// documented safety invariants. Full SAFETY documentation is tracked in task 14.
+#![allow(clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
+#![allow(clippy::undocumented_unsafe_blocks)]
+#![allow(clippy::missing_safety_doc)]
+// Allow methods that look like trait methods but have different semantics
+#![allow(clippy::should_implement_trait)]
+// Allow parameters only used in recursion - these are intentional for recursive formatters
+#![allow(clippy::only_used_in_recursion)]
+// Allow doc reference definitions in list items - these are intentional for byte layout docs
+#![allow(clippy::doc_nested_refdefs)]
 
 pub mod base62;
 #[cfg(test)]
 mod base62_props;
 pub mod binary_output;
+
+// Safety validation utilities (inlined from dx-safety for standalone publishability)
+pub mod safety;
+
+// Legacy formats (DX-Ultra, DX-Hyper, DX-Apex) - behind feature flag
+#[cfg(feature = "legacy")]
+pub mod legacy;
 
 // Platform-specific async I/O
 pub mod compress;
